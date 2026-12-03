@@ -23,6 +23,7 @@ const DEFAULT_POLICY: RulePolicyPayload = {
   privacy_policy: "busy_only",
   sync_all_day_events: true,
   sync_birthdays: false,
+  include_guest_list: false,
   tentative_events: "mark",
   unanswered_invitations: "as_tentative",
 }

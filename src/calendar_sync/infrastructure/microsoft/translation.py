@@ -16,6 +16,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from calendar_sync.application.sync.errors import UnsupportedProjection
+from calendar_sync.domain.guests import Guest
 from calendar_sync.domain.model import (
     AllDayRange,
     CalendarEndpoint,
@@ -61,7 +62,7 @@ EXPAND = (
 """What every read expands, so a Managed Projection is known wherever it is read."""
 SELECT = (
     "id,changeKey,type,seriesMasterId,originalStart,originalStartTimeZone,isCancelled,isAllDay,"
-    "start,end,subject,body,location,recurrence,responseStatus,attendees,isOnlineMeeting,"
+    "start,end,subject,body,location,recurrence,responseStatus,attendees,hideAttendees,organizer,isOnlineMeeting,"
     "onlineMeeting,onlineMeetingUrl,webLink,lastModifiedDateTime"
 )
 EXCEPTION_ATTENDEES = "exceptionOccurrences"
@@ -109,6 +110,7 @@ def to_domain_event(
     event_id = _required(item, "id")
     cancelled = item.get("isCancelled") is True
     recurrence, zone = _recurrence(item)
+    guests, shareable_guests = (None, ()) if cancelled else _guests(item)
     return CalendarEvent(
         reference=EventRef(endpoint, EventId(event_id)),
         time=_time(item, zone),
@@ -121,7 +123,9 @@ def to_domain_event(
         occurrence=_occurrence(item, series_zone),
         managed_origin=_origin(item),
         web_link=_web_link(item.get("webLink")),
-        guests=None if cancelled else _guests(item.get("attendees")),
+        guests=guests,
+        shareable_guests=shareable_guests,
+        has_native_attendees=_has_native_attendees(item),
         conferencing=None if cancelled else _conferencing(item),
         response=_RESPONSES.get(_response(item), InvitationResponse.ACCEPTED),
     )
@@ -346,19 +350,36 @@ def exceptions_have_attendees(item: Mapping[str, Any]) -> bool | None:
     return any(each["attendees"] for each in exceptions)
 
 
-def _guests(attendees: object) -> tuple[str, ...]:
-    """Attendee addresses, only to describe a Source Change; never projected."""
-    if not isinstance(attendees, list):
-        return ()
-    addresses = {
-        str(address["address"]).strip().lower()
-        for attendee in attendees
-        if isinstance(attendee, Mapping)
-        and isinstance(address := attendee.get("emailAddress"), Mapping)
-        and isinstance(address.get("address"), str)
-        and address["address"].strip()
-    }
-    return tuple(sorted(addresses))
+def _has_native_attendees(item: Mapping[str, Any]) -> bool:
+    attendees = item.get("attendees")
+    return bool(isinstance(attendees, list) and attendees) or "attendees@odata.nextLink" in item
+
+
+def _guests(item: Mapping[str, Any]) -> tuple[tuple[str, ...] | None, tuple[Guest, ...]]:
+    """Identify guests for Activity and make only a complete, visible list shareable."""
+    attendees = item.get("attendees")
+    if not isinstance(attendees, list) or "attendees@odata.nextLink" in item:
+        return None, ()
+    records = tuple(_guest(attendee) for attendee in attendees)
+    guests = {guest for guest in records if guest is not None}
+    addresses = tuple(sorted({guest.email for guest in guests}))
+    if item.get("hideAttendees") is not False or None in records:
+        return addresses, ()
+    organizer = _guest(item.get("organizer"))
+    shareable = (
+        guests
+        if organizer is None
+        else {guest for guest in guests if guest.email != organizer.email}
+    )
+    return addresses, tuple(sorted(shareable))
+
+
+def _guest(attendee: object) -> Guest | None:
+    if isinstance(attendee, Mapping) and isinstance(
+        address := attendee.get("emailAddress"), Mapping
+    ):
+        return Guest.from_values(address.get("address"), address.get("name"))
+    return None
 
 
 def _conferencing(item: Mapping[str, Any]) -> tuple[str, ...]:

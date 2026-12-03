@@ -207,6 +207,7 @@ def test_create_cross_account_rule_through_api(tmp_path: Path) -> None:
         assert response.json()["unanswered_invitations"] == "as_tentative"
         # New rules leave out the birthdays a provider keeps among calendar events.
         assert response.json()["sync_birthdays"] is False
+        assert response.json()["include_guest_list"] is False
 
 
 def test_activity_and_incidents_require_admin_and_return_operational_data(
@@ -1796,6 +1797,7 @@ def test_policy_edit_pauses_rule_and_blocks_enable_until_previewed(tmp_path: Pat
                 "tentative_events": "skip",
                 "unanswered_invitations": "wait",
                 "sync_birthdays": True,
+                "include_guest_list": True,
             },
         )
         enable = client.post("/api/v1/rules/rule-1/enable")
@@ -1819,6 +1821,7 @@ def test_policy_edit_pauses_rule_and_blocks_enable_until_previewed(tmp_path: Pat
     assert edited.json()["tentative_events"] == "skip"
     assert edited.json()["unanswered_invitations"] == "wait"
     assert edited.json()["sync_birthdays"] is True
+    assert edited.json()["include_guest_list"] is True
     assert edited.json()["reprojection_required"] is True
     assert enable.status_code == 409
     assert enable.json()["code"] == "invalid_state_transition"

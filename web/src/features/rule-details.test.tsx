@@ -87,6 +87,7 @@ const enabledRule: RuleDetail = {
   tentative_events: "mark",
   unanswered_invitations: "wait",
   sync_birthdays: false,
+  include_guest_list: false,
   state: "enabled",
   reprojection_required: false,
   stop_cause: null,
@@ -304,6 +305,23 @@ describe("RuleDetailsView", () => {
     click([...container.querySelectorAll("button")].find((button) => button.textContent === "Change policy") ?? null)
     choose("#edit-privacy-policy", "copy_details")
     expect(container.textContent).toContain("The plan hold ends. This rule will no longer resume by itself. Preview it, then start it within your plan's rule limit.")
+  })
+
+  it("offers guest descriptions only with details and explains access before saving", async () => {
+    await renderDetails(testI18n(), enabledRule)
+    click(container.querySelector('[aria-controls="policy-form"]'))
+    expect(container.querySelector("#edit-include-guest-list")).toBeNull()
+
+    choose("#edit-privacy-policy", "copy_details")
+    const checkbox = container.querySelector<HTMLInputElement>("#edit-include-guest-list")
+    expect(checkbox?.checked).toBe(false)
+    act(() => checkbox?.click())
+    expect(container.textContent).toContain("Anyone who can read event details in Work")
+    expect(container.textContent).toContain("Show guest lists in Work")
+
+    choose("#edit-privacy-policy", "busy_only")
+    choose("#edit-privacy-policy", "copy_details")
+    expect(container.querySelector<HTMLInputElement>("#edit-include-guest-list")?.checked).toBe(false)
   })
 
   it("renders the rule's facts, runs, and commands in English", async () => {

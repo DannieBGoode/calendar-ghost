@@ -697,13 +697,13 @@ LIVE_OCCURRENCE_PAGE_SIZE = 250
 LIVE_WINDOW_MARGIN = timedelta(days=2)
 # Instance listings run under the rule's write lock, so a long expansion is read only this far.
 OCCURRENCE_PAGE_LIMIT = 20
-# Only what translation reads. Guests and conferencing are never projected; they are read so a
-# Source Change can be described (ADR 0017), and an omitted field would read as removed. The
+# Only what translation reads. Guest addresses and conferencing describe Source Changes (ADR 0017).
+# Guest names and visibility are used by the optional guest list in a Details Projection. The
 # calendar's own attendee entry carries its Invitation Response (ADR 0018).
 OCCURRENCE_EXCEPTION_FIELDS = (
     "items(id,etag,updated,status,start,end,summary,description,location,recurringEventId,"
-    "originalStartTime,extendedProperties,htmlLink,attendees(email,self,responseStatus),"
-    "attendeesOmitted,conferenceData(entryPoints(uri)),hangoutLink),nextPageToken"
+    "originalStartTime,extendedProperties,htmlLink,attendees(email,displayName,self,responseStatus,organizer,additionalGuests),"
+    "attendeesOmitted,guestsCanSeeOtherGuests,conferenceData(entryPoints(uri)),hangoutLink),nextPageToken"
 )
 # What deciding whether a rule projects an instance reads: its time and its own answer (ADR 0018).
 LIVE_OCCURRENCE_FIELDS = "items(id,status,start,end,attendees(self,responseStatus)),nextPageToken"

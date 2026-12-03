@@ -13,6 +13,7 @@ from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.email_changes import SqliteEmailChangeProofs
 from calendar_sync.infrastructure.security import CredentialCipher, token_hash
 from tests.adapters.test_password_reset_store import ResetClock, _sqlite_identity
+from tests.adapters.test_user_migration import LATEST_VERSION
 from tests.adapters.test_users_store import FIRST, SECOND, SequentialIds
 from tests.contracts.persistence import CredentialPersistenceHarness
 
@@ -366,7 +367,10 @@ def test_email_change_migration_upgrade_restart_and_preservation(
     initialize_database(path)
     initialize_database(path)
     with transaction(path) as connection:
-        assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 39
+        assert (
+            connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
+            == LATEST_VERSION
+        )
         assert not connection.execute("PRAGMA foreign_key_check").fetchall()
         assert not connection.execute("SELECT * FROM email_change_proofs").fetchall()
     if version:

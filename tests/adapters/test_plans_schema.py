@@ -156,13 +156,14 @@ def test_migration_34_preserves_rules_and_has_zero_default_admissions(tmp_path: 
     _release_32_records(database)
     _family_assigned(database)
     with transaction(database) as connection:
-        before = [tuple(row) for row in connection.execute("SELECT * FROM sync_rules")]
+        before = [dict(row) for row in connection.execute("SELECT * FROM sync_rules")]
     initialize_database(database)
     initialize_database(database)
     with transaction(database) as connection:
-        after = [tuple(row) for row in connection.execute("SELECT * FROM sync_rules")]
-        assert [row[:-1] for row in after] == before
-        assert [row[-1] for row in after] == [0]
+        after = [dict(row) for row in connection.execute("SELECT * FROM sync_rules")]
+        for original, migrated in zip(before, after, strict=True):
+            assert {column: migrated[column] for column in original} == original
+            assert migrated["plan_kept"] == 0
         assert [
             tuple(row)
             for row in connection.execute(

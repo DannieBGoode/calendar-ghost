@@ -84,7 +84,8 @@ machine and creates only the destination representation selected by each rule.
 - **Source authoritative:** destination edits, missing projections, and source cancellations are
   repaired during synchronization; reconciliation reports anything still different.
 - **Privacy first:** new rules default to a `Busy` projection. Detail-copying remains opt-in and
-  never copies attendees, organizer identity, conferencing data, attachments, or invitations.
+  can optionally include guest names and email addresses in the description. Calendar Ghost
+  leaves the destination attendee fields empty and sends no invitations.
 - **Cross-account and cross-provider:** source and destination calendars may belong to different
   Google or Microsoft identities, so a personal Google calendar can show as busy time in Outlook.
 - **Safe activation:** every rule must pass a side-effect-free preview before it can be enabled.
@@ -430,7 +431,7 @@ creating a duplicate. See [the synchronization model](docs/sync-model.md) for th
 - The account access check requests calendar metadata and, from one calendar, event IDs only. It
   does not retain event data or make provider writes.
 - Google writes use `sendUpdates=none`, Outlook projections are appointments with no attendees and
-  ask for no responses, and no projection contains attendees or invitation data, so no write emails
+  ask for no responses, and no projection contains native attendees or invitation data, so no write emails
   anyone.
 - Calendar views and the operational API require a signed-in session, and answer 404 for another person's
   records. Failed sign-ins are throttled per email and per client address, and unusable invitation

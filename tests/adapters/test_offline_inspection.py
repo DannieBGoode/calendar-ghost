@@ -12,7 +12,12 @@ from calendar_sync.infrastructure.persistence.connections import open_connection
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.restoration import SqliteRestoreStore
 from calendar_sync.infrastructure.security import CredentialCipher
+from tests.adapters.test_user_migration import LATEST_VERSION
 from tests.users import add_account, add_user
+
+_DELETE_LATEST = (
+    "DELETE FROM schema_migrations WHERE version = (SELECT MAX(version) FROM schema_migrations)"
+)
 
 
 def _cipher() -> CredentialCipher:
@@ -57,8 +62,11 @@ def test_inspect_rejects_missing_extra_and_future_migration_versions(
     path = _database(tmp_path)
     statements = {
         "middle": "DELETE FROM schema_migrations WHERE version = 20",
-        "latest": "DELETE FROM schema_migrations WHERE version = 39",
-        "future": "INSERT INTO schema_migrations VALUES (40, 'synthetic')",
+        "latest": _DELETE_LATEST,
+        "future": (
+            "INSERT INTO schema_migrations "
+            "SELECT MAX(version) + 1, 'synthetic' FROM schema_migrations"
+        ),
         "ledger": "DROP TABLE schema_migrations",
         "column": "ALTER TABLE users RENAME COLUMN credential_revision TO absent_revision",
     }
@@ -111,7 +119,7 @@ def test_inspect_authenticates_every_credential_without_output(
     store = SqliteRestoreStore(path, cipher)
     if bad == "none":
         result = store.inspect()
-        assert (result.schema_version, result.users, result.accounts) == (39, 1, 3)
+        assert (result.schema_version, result.users, result.accounts) == (LATEST_VERSION, 1, 3)
         assert result.authenticated_credentials == 3
     else:
         with pytest.raises(RestoreFailure, match=r"^key_mismatch$"):
@@ -164,7 +172,7 @@ def test_inspect_holds_one_read_snapshot_and_closes_on_failure(
         opened[0].execute("SELECT 1")
 
     with transaction(path) as writer:
-        writer.execute("DELETE FROM schema_migrations WHERE version = 39")
+        writer.execute(_DELETE_LATEST)
     _refused(path, "schema_incompatible")
     with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
         opened[1].execute("SELECT 1")

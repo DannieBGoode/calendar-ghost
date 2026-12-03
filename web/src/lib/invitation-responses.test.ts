@@ -12,6 +12,7 @@ const marked: RulePolicyPayload = {
   tentative_events: "mark",
   unanswered_invitations: "as_tentative",
   sync_birthdays: false,
+  include_guest_list: false,
 }
 
 describe("invitation responses", () => {

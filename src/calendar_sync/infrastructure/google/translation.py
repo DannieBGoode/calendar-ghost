@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from typing import Any
 
+from calendar_sync.domain.guests import Guest
 from calendar_sync.domain.model import (
     AllDayRange,
     CalendarEndpoint,
@@ -55,6 +56,7 @@ def to_domain_event(payload: Mapping[str, Any], endpoint: CalendarEndpoint) -> C
         if parsed_start is not None:
             occurrence = OccurrenceIdentity(EventId(recurring_event_id), parsed_start)
     html_link = payload.get("htmlLink")
+    guests, shareable_guests = (None, ()) if status is EventStatus.CANCELLED else _guests(payload)
 
     return CalendarEvent(
         reference=EventRef(endpoint, EventId(event_id)),
@@ -70,28 +72,39 @@ def to_domain_event(payload: Mapping[str, Any], endpoint: CalendarEndpoint) -> C
         web_link=(
             html_link if isinstance(html_link, str) and html_link.startswith("https://") else None
         ),
-        guests=None if status is EventStatus.CANCELLED else _guests(payload),
+        guests=guests,
+        shareable_guests=shareable_guests,
+        has_native_attendees=bool(payload.get("attendees") or payload.get("attendeesOmitted")),
         conferencing=None if status is EventStatus.CANCELLED else _conferencing(payload),
         response=_response(payload),
         is_birthday=payload.get("eventType") == "birthday",
     )
 
 
-def _guests(payload: Mapping[str, Any]) -> tuple[str, ...] | None:
-    """Attendee addresses; responses are not tracked, and a shortened list is unknown."""
+def _guests(payload: Mapping[str, Any]) -> tuple[tuple[str, ...] | None, tuple[Guest, ...]]:
+    """Identify guests for Activity and make only a complete, visible list shareable."""
     if payload.get("attendeesOmitted") is True:
-        return None
+        return None, ()
     attendees = payload.get("attendees")
     if not isinstance(attendees, list):
-        return ()
-    addresses = {
-        attendee["email"].strip().lower()
-        for attendee in attendees
-        if isinstance(attendee, Mapping)
-        and isinstance(attendee.get("email"), str)
-        and attendee["email"].strip()
-    }
-    return tuple(sorted(addresses))
+        return (), ()
+    addresses: set[str] = set()
+    shareable: set[Guest] = set()
+    complete = payload.get("guestsCanSeeOtherGuests") is not False
+    for attendee in attendees:
+        if not isinstance(attendee, Mapping):
+            complete = False
+            continue
+        guest = Guest.from_values(attendee.get("email"), attendee.get("displayName"))
+        if guest is None:
+            complete = False
+            continue
+        addresses.add(guest.email)
+        if attendee.get("organizer") is not True:
+            shareable.add(guest)
+        if attendee.get("additionalGuests"):
+            complete = False
+    return tuple(sorted(addresses)), tuple(sorted(shareable)) if complete else ()
 
 
 _RESPONSES = {

@@ -56,6 +56,7 @@ def test_changing_an_enabled_rule_pauses_it_and_audits_without_google_writes() -
         tentative=TentativeEventPolicy.SKIP,
         unanswered=UnansweredInvitationPolicy.WAIT,
         birthdays=BirthdayPolicy.INCLUDE,
+        include_guest_list=True,
     )
 
     stored = unit_of_work.state.rules[rule().id]
@@ -66,8 +67,10 @@ def test_changing_an_enabled_rule_pauses_it_and_audits_without_google_writes() -
     assert stored.transformation.tentative is TentativeEventPolicy.SKIP
     assert stored.transformation.unanswered is UnansweredInvitationPolicy.WAIT
     assert stored.transformation.birthdays is BirthdayPolicy.INCLUDE
+    assert stored.transformation.include_guest_list
     assert unit_of_work.state.audit[-1].detail == (
-        "privacy=copy_details, all_day=include, tentative=skip, unanswered=wait, birthdays=include"
+        "privacy=copy_details, all_day=include, tentative=skip, unanswered=wait, "
+        "birthdays=include, include_guest_list=True"
     )
 
 

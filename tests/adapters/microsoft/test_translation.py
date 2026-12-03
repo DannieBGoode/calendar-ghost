@@ -469,3 +469,31 @@ def test_a_cancelled_occurrence_is_named_by_its_series_and_start() -> None:
         start,
     )
     assert cancelled_occurrence_reference(master.reference) is None
+
+
+@pytest.mark.parametrize(
+    ("settings", "visible"),
+    [
+        ({"hideAttendees": False}, True),
+        ({"hideAttendees": True}, False),
+        ({}, False),
+        ({"hideAttendees": False, "attendees@odata.nextLink": "next"}, False),
+    ],
+)
+def test_graph_only_shares_visible_complete_guest_lists(
+    settings: dict[str, object], visible: bool
+) -> None:
+    translated = to_domain_event(
+        item(
+            attendees=[
+                {"emailAddress": {"address": "avery@example.test", "name": "Avery Chen"}},
+                {"emailAddress": {"address": "organizer@example.test", "name": "Organizer"}},
+            ],
+            organizer={"emailAddress": {"address": "organizer@example.test"}},
+            **settings,
+        ),
+        CALENDAR,
+    )
+    assert [guest.description_line() for guest in translated.shareable_guests] == (
+        ["Avery Chen (avery@example.test)"] if visible else []
+    )

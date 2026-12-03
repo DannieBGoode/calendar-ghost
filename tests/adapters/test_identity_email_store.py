@@ -20,6 +20,7 @@ from calendar_sync.infrastructure.persistence.identity_email import SqliteIdenti
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.registration import SqliteRegistrationSettings
 from calendar_sync.infrastructure.persistence.users import SqliteUserDirectory
+from tests.adapters.test_user_migration import LATEST_VERSION
 from tests.adapters.test_users_store import FIRST, NOW, SECOND, MovableClock
 from tests.identity_email_fakes import MemoryIdentityEmailTests
 
@@ -200,7 +201,10 @@ def test_identity_email_migration_fresh_upgrade_and_restart(tmp_path: Path, vers
             None,
             0,
         )
-        assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 39
+        assert (
+            connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
+            == LATEST_VERSION
+        )
 
 
 def test_identity_email_migration_rolls_back_on_fault(tmp_path: Path) -> None:

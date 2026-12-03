@@ -80,6 +80,18 @@ def test_a_projection_with_guests_is_never_updated() -> None:
     assert refused.value.reason is SyncReason.PROJECTION_HAS_GUESTS
 
 
+def test_a_projection_with_an_attendee_without_an_address_is_never_deleted() -> None:
+    provider, graph = outlook()
+    destination, source = _single(provider)
+    graph.events.stored[destination.event_id.value].fields["attendees"] = [{"emailAddress": {}}]
+
+    with pytest.raises(UnsupportedProjection) as refused:
+        provider.delete_projection(destination, source, RULE, "key-2")
+
+    assert refused.value.reason is SyncReason.PROJECTION_HAS_GUESTS
+    assert _writes(graph) == ["POST"]
+
+
 def test_a_projection_with_guests_is_never_deleted() -> None:
     provider, graph = outlook()
     destination, source = _single(provider)

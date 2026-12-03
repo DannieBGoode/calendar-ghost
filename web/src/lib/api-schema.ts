@@ -1645,6 +1645,11 @@ export interface components {
         CreateRuleRequest: {
             destination: components["schemas"]["CalendarEndpointPayload"];
             /**
+             * Include Guest List
+             * @default false
+             */
+            include_guest_list: boolean;
+            /**
              * Privacy Policy
              * @default busy_only
              * @enum {string}
@@ -2782,6 +2787,8 @@ export interface components {
             held_rules: number;
             /** Id */
             id: string;
+            /** Include Guest List */
+            include_guest_list: boolean;
             /** Initial Lookback Days */
             initial_lookback_days: number;
             /** Keeps Place */
@@ -2853,6 +2860,8 @@ export interface components {
             destination: components["schemas"]["CalendarEndpointPayload"];
             /** Id */
             id: string;
+            /** Include Guest List */
+            include_guest_list: boolean;
             /**
              * Privacy Policy
              * @enum {string}
@@ -2902,6 +2911,8 @@ export interface components {
             effective_cadence: "instant" | "not_watchable" | "waiting_for_provider" | "off_by_user" | "not_in_plan" | "no_public_address" | "not_reaching";
             /** Id */
             id: string;
+            /** Include Guest List */
+            include_guest_list: boolean;
             /** Keeps Place */
             keeps_place: boolean;
             last_sync: components["schemas"]["RunOutcomeResponse"] | null;
@@ -3217,6 +3228,11 @@ export interface components {
         };
         /** UpdateRulePolicyRequest */
         UpdateRulePolicyRequest: {
+            /**
+             * Include Guest List
+             * @default false
+             */
+            include_guest_list: boolean;
             /**
              * Privacy Policy
              * @enum {string}

@@ -49,6 +49,7 @@ _FORWARD_MIGRATIONS = (
     (37, "0037_email_changes.sql"),
     (38, "0038_open_registration.sql"),
     (39, "0039_provider_sign_in.sql"),
+    (40, "0040_guest_list.sql"),
 )
 
 

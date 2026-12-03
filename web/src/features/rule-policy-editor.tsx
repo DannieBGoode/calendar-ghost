@@ -32,12 +32,13 @@ export function PolicyEditor({
     tentative_events: detail.tentative_events,
     unanswered_invitations: detail.unanswered_invitations,
     sync_birthdays: detail.sync_birthdays,
+    include_guest_list: detail.include_guest_list,
   }
   const [open, setOpen] = useState(false)
   const [next, setNext] = useState<RulePolicyPayload>(current)
   const changed = policyChanged(current, next)
-  // Showing details to everyone who can see the destination is the one change that widens access.
-  const widens = current.privacy_policy === "busy_only" && next.privacy_policy === "copy_details"
+  const saveLabel = policySaveLabel(current, next)
+  const widens = saveLabel !== "ruleDetails.policy.save"
   const update = useMutation({
     mutationFn: () => api.updateRulePolicy(detail.id, next),
     onSuccess: async () => {
@@ -103,11 +104,7 @@ export function PolicyEditor({
           <PlanRestartNote state={detail.state} />
           <div className="form-actions">
             <Button type="submit" disabled={!changed || update.isPending}>
-              {update.isPending
-                ? t("ruleDetails.policy.saving")
-                : widens
-                  ? t("ruleDetails.policy.saveWidens", { destination: destinationName })
-                  : t("ruleDetails.policy.save")}
+              {update.isPending ? t("ruleDetails.policy.saving") : t(saveLabel, { destination: destinationName })}
             </Button>
             <Button type="button" variant="outline" onClick={cancel} disabled={update.isPending}>
               {t("ruleDetails.policy.cancel")}
@@ -117,6 +114,14 @@ export function PolicyEditor({
       )}
     </section>
   )
+}
+
+function policySaveLabel(current: RulePolicyPayload, next: RulePolicyPayload) {
+  if (!current.include_guest_list && next.include_guest_list) return "ruleDetails.policy.saveGuests"
+  if (current.privacy_policy === "busy_only" && next.privacy_policy === "copy_details") {
+    return "ruleDetails.policy.saveWidens"
+  }
+  return "ruleDetails.policy.save"
 }
 
 /**

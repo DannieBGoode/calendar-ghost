@@ -209,6 +209,9 @@ all-day occurrence is named by its date in its series' own zone.
 
 ### No mail, ever
 
+[ADR 0042](0042-show-guest-lists-in-descriptions.md) adds opt-in guest text to descriptions.
+The native attendee write restrictions below still apply.
+
 Projections never carry attendees, an online meeting, or a response request
 (`responseRequested: false`, `allowNewTimeProposals: false`); they show as busy and with normal
 sensitivity, and set no reminder. The adapter never calls `/cancel`, `/forward`, `/accept`,
@@ -248,12 +251,13 @@ cancellations. The Source Calendar's own answer is `responseStatus.response`: `a
 awaiting an answer, and `none` or anything unknown counts as accepted, as ADR 0018 decides. `showAs`
 and `sensitivity` are read as Google's transparency and visibility are, which is not at all: a rule
 projects an event the source shows as free, and a Details Projection copies a private event's title,
-as it does from Google. Attendee addresses and the online meeting's join address are read only to
-describe Source Changes, never projected. Outlook also writes an online meeting's join link, dial-in
+as it does from Google. Attendee addresses and the online meeting's join address describe Source
+Changes. ADR 0042 also allows a rule to include visible guest identities as description text.
+Outlook writes an online meeting's join link, dial-in
 numbers, and conference ID into its body
 ([online meetings](https://learn.microsoft.com/en-us/graph/outlook-calendar-online-meetings)), so an
 event that is an online meeting (`isOnlineMeeting`, `onlineMeeting`, or `onlineMeetingUrl`) reads
-with no description, and a Details Projection of it carries none.
+with no source description. A Details Projection can still generate Guest List text for it.
 
 ### Causes
 

@@ -1002,7 +1002,8 @@ def test_occurrence_exceptions_count_an_occurrence_answered_on_its_own() -> None
 
     assert exception.response is InvitationResponse.TENTATIVE
     fields = events_api.instances.call_args.kwargs["fields"]
-    assert "attendees(email,self,responseStatus)" in fields
+    assert "attendees(email,displayName,self,responseStatus,organizer,additionalGuests)" in fields
+    assert "guestsCanSeeOtherGuests" in fields
 
 
 def test_occurrence_exceptions_of_a_deleted_series_are_none() -> None:

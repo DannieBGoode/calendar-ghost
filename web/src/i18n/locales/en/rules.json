@@ -121,6 +121,10 @@
       "busyOnly": "Shown as “{title}”. Titles, descriptions, and locations stay private.",
       "copyDetails": "Each event shows its title, description, and location to everyone who can see {destination}."
     },
+    "guestList": {
+      "label": "Include guests in the description",
+      "hint": "Anyone who can read event details in {destination} can see guest names and email addresses."
+    },
     "destinationFallback": "the destination calendar",
     "allDay": {
       "label": "Sync all-day events",

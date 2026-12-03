@@ -37,6 +37,7 @@
   "privacy": {
     "busyOnly": "Busy only: titles, descriptions, and locations stay private.",
     "details": "Copies titles, descriptions, and locations to {destination}. Anyone who can see {destination} sees them.",
+    "detailsWithGuests": "Anyone who can read event details in {destination} can see titles, descriptions, locations, and any guest names and email addresses the source makes visible.",
     "withDetails": "with description and location"
   },
   "filters": {

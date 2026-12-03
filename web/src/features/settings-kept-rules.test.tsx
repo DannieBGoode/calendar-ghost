@@ -21,7 +21,7 @@ const plan: OwnPlan = {
 }
 function summary(id: string): RuleSummary {
   const endpoint = { connected_account_id: "account", calendar_id: id, calendar_name: id.toUpperCase() }
-  return { id, source: endpoint, destination: { ...endpoint, calendar_name: "Work" }, state: "enabled", keeps_place: false, privacy_policy: "busy_only", stop_cause: null, sync_all_day_events: true, sync_birthdays: false, tentative_events: "mark", unanswered_invitations: "as_tentative", effective_cadence: "instant", poll_every_minutes: 5, last_sync: null, latest_preview: null, running: null, reprojection_required: false }
+  return { id, source: endpoint, destination: { ...endpoint, calendar_name: "Work" }, state: "enabled", keeps_place: false, privacy_policy: "busy_only", stop_cause: null, sync_all_day_events: true, sync_birthdays: false, include_guest_list: false, tentative_events: "mark", unanswered_invitations: "as_tentative", effective_cadence: "instant", poll_every_minutes: 5, last_sync: null, latest_preview: null, running: null, reprojection_required: false }
 }
 let root: Root | undefined
 let container: HTMLDivElement

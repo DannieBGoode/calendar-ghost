@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from datetime import UTC, date, datetime
 
 from calendar_sync.domain.errors import DomainValidationError, OwnershipNotEstablished
+from calendar_sync.domain.guests import with_guest_list
 from calendar_sync.domain.model import (
     AllDayRange,
     CalendarEvent,
@@ -46,7 +47,11 @@ class EventProjector:
             location = ""
         else:
             title = event.title
-            description = event.description
+            description = (
+                with_guest_list(event.description, event.shareable_guests)
+                if policy.include_guest_list
+                else event.description
+            )
             location = event.location
         if policy.marks_tentative(event):
             title = _tentative_title(title, policy.content)

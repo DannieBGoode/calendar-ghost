@@ -311,3 +311,31 @@ def test_only_a_google_birthday_event_reads_as_a_birthday(
     payload = _timed() if event_type is None else _timed(eventType=event_type)
 
     assert to_domain_event(payload, endpoint("account", "calendar")).is_birthday is is_birthday
+
+
+@pytest.mark.parametrize(
+    ("settings", "visible"),
+    [
+        ({}, True),
+        ({"guestsCanSeeOtherGuests": False}, False),
+        ({"attendeesOmitted": True}, False),
+    ],
+)
+def test_google_only_shares_visible_complete_guest_lists(
+    settings: dict[str, object], visible: bool
+) -> None:
+    payload = {
+        "id": "guest-event",
+        "start": {"date": "2026-08-30"},
+        "end": {"date": "2026-08-31"},
+        "attendees": [
+            {"email": "organizer@example.test", "organizer": True},
+            {"email": "avery@example.test", "displayName": "Avery Chen"},
+        ],
+        **settings,
+    }
+    translated = to_domain_event(payload, endpoint("account", "calendar"))
+
+    assert [guest.description_line() for guest in translated.shareable_guests] == (
+        ["Avery Chen (avery@example.test)"] if visible else []
+    )

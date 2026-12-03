@@ -7,6 +7,7 @@ from enum import StrEnum
 from typing import Self
 
 from calendar_sync.domain.errors import DomainValidationError, InvalidStateTransition
+from calendar_sync.domain.guests import Guest
 
 
 def _require_non_empty(value: str, label: str) -> None:
@@ -264,10 +265,12 @@ class TransformationPolicy:
     tentative: TentativeEventPolicy = TentativeEventPolicy.MARK
     unanswered: UnansweredInvitationPolicy = UnansweredInvitationPolicy.AS_TENTATIVE
     birthdays: BirthdayPolicy = BirthdayPolicy.EXCLUDE
+    include_guest_list: bool = False
 
     def __post_init__(self) -> None:
         if self.content is ProjectionContent.BUSY_ONLY:
             _require_non_empty(self.busy_title, "busy title")
+            object.__setattr__(self, "include_guest_list", False)
 
     @property
     def includes_all_day(self) -> bool:
@@ -334,6 +337,11 @@ class CalendarEvent:
     is_birthday: bool = False
     """Whether its provider keeps it as a birthday, such as one added from a contact."""
 
+    shareable_guests: tuple[Guest, ...] = ()
+    """The guest identities the source allows the rule to show in a description."""
+    has_native_attendees: bool = False
+    """Whether the provider reported attendee records, even without usable guest addresses."""
+
     def __post_init__(self) -> None:
         _require_non_empty(self.revision, "event revision")
         if self.status is EventStatus.CONFIRMED and self.time is None:
@@ -380,11 +388,12 @@ class CalendarEvent:
             return False
         if self.status is EventStatus.CANCELLED:
             return True
-        if (self.title, self.description, self.location, self.response) != (
+        if (self.title, self.description, self.location, self.response, self.shareable_guests) != (
             series.title,
             series.description,
             series.location,
             series.response,
+            series.shareable_guests,
         ):
             return True
         time, regular, original = self.time, series.time, identity.original_start

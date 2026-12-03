@@ -579,6 +579,11 @@
           "destination": {
             "$ref": "#/components/schemas/CalendarEndpointPayload"
           },
+          "include_guest_list": {
+            "default": false,
+            "title": "Include Guest List",
+            "type": "boolean"
+          },
           "privacy_policy": {
             "default": "busy_only",
             "enum": [
@@ -4026,6 +4031,10 @@
             "title": "Id",
             "type": "string"
           },
+          "include_guest_list": {
+            "title": "Include Guest List",
+            "type": "boolean"
+          },
           "initial_lookback_days": {
             "title": "Initial Lookback Days",
             "type": "integer"
@@ -4162,6 +4171,7 @@
           "tentative_events",
           "unanswered_invitations",
           "sync_birthdays",
+          "include_guest_list",
           "state",
           "stop_cause",
           "reprojection_required",
@@ -4258,6 +4268,10 @@
             "title": "Id",
             "type": "string"
           },
+          "include_guest_list": {
+            "title": "Include Guest List",
+            "type": "boolean"
+          },
           "privacy_policy": {
             "enum": [
               "busy_only",
@@ -4327,6 +4341,7 @@
           "tentative_events",
           "unanswered_invitations",
           "sync_birthdays",
+          "include_guest_list",
           "state",
           "stop_cause",
           "reprojection_required"
@@ -4383,6 +4398,10 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "include_guest_list": {
+            "title": "Include Guest List",
+            "type": "boolean"
           },
           "keeps_place": {
             "title": "Keeps Place",
@@ -4491,6 +4510,7 @@
           "tentative_events",
           "unanswered_invitations",
           "sync_birthdays",
+          "include_guest_list",
           "state",
           "stop_cause",
           "reprojection_required",
@@ -5422,6 +5442,11 @@
       },
       "UpdateRulePolicyRequest": {
         "properties": {
+          "include_guest_list": {
+            "default": false,
+            "title": "Include Guest List",
+            "type": "boolean"
+          },
           "privacy_policy": {
             "enum": [
               "busy_only",
