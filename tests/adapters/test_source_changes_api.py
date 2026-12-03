@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from calendar_sync.bootstrap.config import Settings
@@ -11,14 +12,22 @@ from calendar_sync.bootstrap.container import build_container
 from calendar_sync.domain.audit import AuditAction, AuditEntry, AuditOutcome, RecordedEvent
 from calendar_sync.domain.changes import SourceChange, SourceObservation
 from calendar_sync.domain.model import TimedInterval
+from calendar_sync.infrastructure.clock import SystemClock
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.security import CredentialCipher, HistoryCipher
 from calendar_sync.interfaces.api.app import create_app
+from tests.fake_calendar import FixedClock
 from tests.helpers import NOW, event, rule
 from tests.users import first_user, sign_in, sqlite_units
 
 PASSWORD = "correct horse battery staple"
 KEY = CredentialCipher.generate_key()
+
+
+@pytest.fixture(autouse=True)
+def _activity_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Preserve the same age of the seeded Audit Entries when the tests run later.
+    monkeypatch.setattr(SystemClock, "now", FixedClock.now)
 
 
 def _change() -> SourceChange:
