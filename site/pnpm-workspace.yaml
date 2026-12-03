@@ -12,6 +12,10 @@ allowBuilds:
 overrides:
   # Wrangler's Miniflare pins sharp 0.35.4, which CVE-2026-96889 affects; 0.35.5 fixes it.
   sharp: 0.35.5
+  "zod@4": 4.6.6
+  "ws@8": 8.23.0
+  "undici@7": 7.30.1
+  "undici@8": 8.12.2
 minimumReleaseAgeExclude:
   # Astro 7.3.6 and the packages it brings, in use before this policy and 7 days old on 2026-10-13.
   - astro@7.3.6
