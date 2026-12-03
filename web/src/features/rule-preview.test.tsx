@@ -36,6 +36,7 @@ const previewedRule: RuleDetail = {
   tentative_events: "mark",
   unanswered_invitations: "wait",
   sync_birthdays: false,
+  include_guest_list: false,
   state: "dry_run_validated",
   reprojection_required: false,
   stop_cause: null,
@@ -373,6 +374,14 @@ describe("RulePreviewView", () => {
 
     expect(button("Start syncing and share details with Work")).toBeTruthy()
     expect(container.querySelector(".rule-preview-privacy")?.getAttribute("data-tone")).toBe("attention")
+  })
+
+  it("discloses where guest names and email addresses will be visible", async () => {
+    mockFetch({ status: 200, body: preview }, { ...previewedRule, privacy_policy: "copy_details", include_guest_list: true })
+    await renderPreview(testI18n())
+    expect(container.querySelector(".rule-preview-privacy")?.textContent).toContain(
+      "Anyone who can read event details in Work can see titles, descriptions, locations, and any guest names and email addresses",
+    )
   })
 
   it("keeps the filters through a refresh, and drops the old numbers when one fails", async () => {

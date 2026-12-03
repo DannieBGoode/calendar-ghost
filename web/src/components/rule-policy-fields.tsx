@@ -37,9 +37,14 @@ export function RulePolicyFields({
             id={privacyId}
             value={policy.privacy_policy}
             aria-describedby={`${privacyId}-hint`}
-            onChange={(event) =>
-              onChange({ ...policy, privacy_policy: event.target.value as RulePolicyPayload["privacy_policy"] })
-            }
+            onChange={(event) => {
+              const privacy = event.target.value as RulePolicyPayload["privacy_policy"]
+              onChange({
+                ...policy,
+                privacy_policy: privacy,
+                include_guest_list: privacy === "copy_details" && policy.include_guest_list,
+              })
+            }}
           >
             <option value="busy_only">{t("rules.policy.privacyOption.busyOnly")}</option>
             <option value="copy_details">{t("rules.policy.privacyOption.copyDetails")}</option>
@@ -52,6 +57,15 @@ export function RulePolicyFields({
             {privacyHint(i18n, policy.privacy_policy, destination)}
           </p>
         </div>
+        {policy.privacy_policy === "copy_details" && (
+          <PolicyCheckbox
+            id={`${idPrefix}include-guest-list`}
+            label={t("rules.policy.guestList.label")}
+            hint={t("rules.policy.guestList.hint", { destination })}
+            checked={policy.include_guest_list}
+            onChange={(checked) => onChange({ ...policy, include_guest_list: checked })}
+          />
+        )}
         <InvitationResponseFields
           idPrefix={idPrefix}
           policy={policy}

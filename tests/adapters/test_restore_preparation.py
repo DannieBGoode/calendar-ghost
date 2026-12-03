@@ -14,6 +14,7 @@ from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.restoration import SqliteRestoreStore
 from calendar_sync.infrastructure.security import CredentialCipher, ScryptPasswords
+from tests.adapters.test_user_migration import LATEST_VERSION
 from tests.helpers import NOW
 from tests.users import OTHER_USER, add_account, add_user
 
@@ -536,7 +537,10 @@ def test_prepare_refuses_schema_or_key_failure_before_backup(
     path, cipher, backup = candidate
     if change == "schema":
         with transaction(path) as connection:
-            connection.execute("DELETE FROM schema_migrations WHERE version=39")
+            connection.execute(
+                "DELETE FROM schema_migrations WHERE version = ?",
+                (LATEST_VERSION,),
+            )
     else:
         cipher = CredentialCipher(CredentialCipher.generate_key())
     before = path.read_bytes()

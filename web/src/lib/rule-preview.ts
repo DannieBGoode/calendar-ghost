@@ -174,6 +174,7 @@ export function previewSettings(detail: RuleDetail): string {
     detail.destination.connected_account_id,
     detail.destination.calendar_id,
     detail.privacy_policy,
+    detail.include_guest_list,
     detail.sync_all_day_events,
     detail.sync_birthdays,
     detail.tentative_events,

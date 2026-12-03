@@ -69,6 +69,11 @@ For each changed source event, the decision service chooses one action:
 - **Ignore** when content is current, the source is itself managed, an excluded/cancelled source has no mapping, or an unmapped single event, or every occurrence of an unmapped series, ended before the window.
 - **Conflict** only when identity or ownership is ambiguous.
 
+Guest List text in an opted-in Details Projection follows the complete, visible source list,
+including per-occurrence differences. Changing the setting requires a fresh Rule Preview. The next
+successful run removes generated guest text when the rule opts out or the source stops making the
+list visible ([ADR 0042](adr/0042-show-guest-lists-in-descriptions.md)).
+
 ## Instant Sync
 
 When an installation has a public `https` address, a rule also runs soon after its Source

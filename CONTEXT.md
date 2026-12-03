@@ -251,8 +251,11 @@ An event projection containing timing and recurrence with the title “Busy,” 
 _Avoid_: Private copy, redacted event
 
 **Details Projection**:
-An event projection containing source title, description, location, timing, and recurrence. It excludes attendees, organizer identity, conferencing links, and attachments, and never sends invitations.
+An event projection containing source title, description, location, timing, and recurrence. It may include a Guest List in the description when the rule opts in. It excludes native attendees, organizer identity, conferencing links, and attachments, and never sends invitations.
 _Avoid_: Full clone, exact copy
+
+**Guest List**:
+The names and email addresses of guests on a Native Event. A Directional Sync Rule can opt in to showing the list as text in a Details Projection's description when the source makes the complete list visible. A guest without a display name appears by email address.
 
 ## Integrity
 

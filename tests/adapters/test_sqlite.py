@@ -109,6 +109,33 @@ def test_sqlite_rule_repository_keeps_the_invitation_response_policies(tmp_path:
     assert restored == replace(waiting, transformation=TransformationPolicy())
 
 
+def test_guest_list_policy_defaults_off_on_upgrade_and_round_trips(tmp_path: Path) -> None:
+    database = tmp_path / "calendar-sync.db"
+    initialize_database(database)
+    factory = sqlite_units(database)
+    existing = replace(
+        rule(), transformation=TransformationPolicy(content=ProjectionContent.DETAILS)
+    )
+    with factory() as uow:
+        uow.rules.add(existing)
+        uow.commit()
+    with sqlite3.connect(database) as connection:
+        connection.execute("ALTER TABLE sync_rules DROP COLUMN include_guest_list")
+        connection.execute("DELETE FROM schema_migrations WHERE version = 40")
+
+    initialize_database(database)
+
+    opted_in = replace(
+        existing, transformation=replace(existing.transformation, include_guest_list=True)
+    )
+    with factory() as uow:
+        assert uow.rules.get(existing.id) == existing
+        uow.rules.save(opted_in)
+        uow.commit()
+    with factory() as uow:
+        assert uow.rules.get(existing.id) == opted_in
+
+
 def test_migration_15_gives_existing_rules_the_defaults_and_reprojects_them(
     tmp_path: Path,
 ) -> None:

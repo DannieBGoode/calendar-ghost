@@ -154,6 +154,7 @@ class ChangeSyncRulePolicy:
         tentative: TentativeEventPolicy,
         unanswered: UnansweredInvitationPolicy,
         birthdays: BirthdayPolicy,
+        include_guest_list: bool | None = None,
     ) -> SyncRule:
         # Waiting for any in-flight provider write means none happens under the old policy
         # once this returns; the run's next stop check then sees the paused rule.
@@ -169,6 +170,11 @@ class ChangeSyncRulePolicy:
                     tentative=tentative,
                     unanswered=unanswered,
                     birthdays=birthdays,
+                    include_guest_list=(
+                        rule.transformation.include_guest_list
+                        if include_guest_list is None
+                        else include_guest_list
+                    ),
                 )
             )
             if changed == rule:
@@ -183,7 +189,8 @@ class ChangeSyncRulePolicy:
                     detail=(
                         f"privacy={content.value}, all_day={all_day.value}, "
                         f"tentative={tentative.value}, unanswered={unanswered.value}, "
-                        f"birthdays={birthdays.value}"
+                        f"birthdays={birthdays.value}, "
+                        f"include_guest_list={changed.transformation.include_guest_list}"
                     ),
                 )
             )

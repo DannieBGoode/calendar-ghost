@@ -11,7 +11,8 @@ export function policyChanged(current: RulePolicyPayload, next: RulePolicyPayloa
     current.sync_all_day_events !== next.sync_all_day_events ||
     current.tentative_events !== next.tentative_events ||
     current.unanswered_invitations !== next.unanswered_invitations ||
-    current.sync_birthdays !== next.sync_birthdays
+    current.sync_birthdays !== next.sync_birthdays ||
+    current.include_guest_list !== next.include_guest_list
   )
 }
 
@@ -25,9 +26,10 @@ function stateConsequence(i18n: I18n, state: string): string {
   return i18n.t(STATE_CONSEQUENCES[state] ?? "ruleDetails.change.state.draft")
 }
 
-/** The kinds of event a rule includes or leaves out with one switch. */
+/** Policies controlled by a checkbox. */
 const INCLUSIONS = [
   { field: "sync_all_day_events", removed: "ruleDetails.change.allDayRemoved", added: "ruleDetails.change.allDayAdded" },
+  { field: "include_guest_list", removed: "ruleDetails.change.guestsRemoved", added: "ruleDetails.change.guestsAdded" },
   { field: "sync_birthdays", removed: "ruleDetails.change.birthdaysRemoved", added: "ruleDetails.change.birthdaysAdded" },
 ] as const satisfies { field: keyof RulePolicyPayload; removed: MessageKey; added: MessageKey }[]
 

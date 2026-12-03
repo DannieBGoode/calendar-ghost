@@ -946,7 +946,7 @@ def _mismatch(detail: str) -> ProjectionOwnershipMismatch:
 def _refuse_guests(event: CalendarEvent | None) -> None:
     """Refuse to change an event someone invited guests to: Outlook emails them about any update
     or deletion, and would about clearing them too. The event is left as it is (ADR 0034)."""
-    if event is not None and event.guests:
+    if event is not None and event.has_native_attendees:
         raise UnsupportedProjection(
             "Outlook would notify the guests of this event", SyncReason.PROJECTION_HAS_GUESTS
         )

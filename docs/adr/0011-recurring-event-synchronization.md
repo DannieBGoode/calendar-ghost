@@ -233,7 +233,8 @@ recorded, like a single event that ended before the window.
 
 The rule's Transformation Policy applies to the series and to every occurrence it writes.
 Busy-Only Projection copies timing, recurrence, and the busy title; Details Projection
-additionally copies title, description, and location per series and per exception. Attendees,
+additionally copies title, description, and location per series and per exception. An opted-in
+Guest List appears in each description when visible at the source (ADR 0042). Native attendees,
 organizer identity, conferencing data, attachments, and invitations are never copied.
 
 An all-day series follows the rule's All-Day Sync Policy; when excluded, the series and its

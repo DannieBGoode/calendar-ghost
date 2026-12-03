@@ -13,6 +13,7 @@ from calendar_sync.infrastructure.persistence.credentials import SqliteCredentia
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.registration import SqlitePasswordResetLinks
 from calendar_sync.infrastructure.persistence.users import SqliteSessions, SqliteUserDirectory
+from tests.adapters.test_user_migration import LATEST_VERSION
 from tests.adapters.test_users_store import FIRST, SECOND, MovableClock, SequentialIds
 from tests.contracts.persistence import CredentialPersistenceContract, CredentialPersistenceHarness
 from tests.helpers import NOW
@@ -239,7 +240,10 @@ def test_reset_migration_fresh_upgrade_restart_and_legacy_revocation(
     initialize_database(path)
     initialize_database(path)
     with transaction(path) as connection:
-        assert connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 39
+        assert (
+            connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
+            == LATEST_VERSION
+        )
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         if version:
             assert connection.execute("SELECT credential_revision FROM users").fetchone()[0] == 0

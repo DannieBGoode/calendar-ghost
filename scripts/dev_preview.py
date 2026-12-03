@@ -620,6 +620,7 @@ def build_preview_container(
             (adapters.clock.now().isoformat(),),
         )
     moment = now or adapters.clock.now()
+    preview_clock = _FixedClock(moment)
     providers = PreviewProviders()
     composed = compose(settings, adapters)
     sams = PreviewAccounts(_scenario_accounts(scenario, moment))
@@ -651,7 +652,7 @@ def build_preview_container(
                 units,
                 cast(CalendarReader, PreviewCalendar(moment)),
                 EventProjector(),
-                adapters.clock,
+                preview_clock,
                 SyncDecisionService(EventProjector(), ProjectionFingerprinter()),
                 adapters.locks,
             ),
@@ -663,14 +664,13 @@ def build_preview_container(
             get_installation_status=GetInstallationStatus(
                 services.list_sync_rules,
                 adapters.operations(user),
-                _FixedClock(moment),
-                _RecentSchedulerHeartbeat(_FixedClock(moment), _enabled_rule_ids(scenario)),
+                preview_clock,
+                _RecentSchedulerHeartbeat(preview_clock, _enabled_rule_ids(scenario)),
             ),
         )
 
     # The Operator Overview reads every User's status with the same heartbeat and pinned clock,
     # so People shows each preview User's health as their own Overview does.
-    preview_clock = _FixedClock(moment)
     statuses = UserStatuses(
         adapters.installation_units,
         adapters.locks,

@@ -972,3 +972,12 @@ also omit query strings on `/api/v1/sign-in/*`; never record request bodies, coo
 headers, or provider replies. For Nginx use `$uri` instead of `$request_uri` or `$request` in the
 access-log format, and ensure error/debug logging or a tracing agent does not restore the query.
 Apply equivalent path-only logging at each upstream proxy before enabling provider sign-in.
+
+
+### Guest List upgrade
+
+Migration 40 adds the per-rule Guest List setting with a default of off. Existing projections
+are left as they are at upgrade. Before rolling back a rule that has published guest descriptions,
+turn off the option, preview the change, and run the rule to remove that text from its projections.
+For a database rollback, stop the service and restore the pre-upgrade backup with the previous
+image. Restoring SQLite alone does not reverse writes made to Google Calendar or Outlook.

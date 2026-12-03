@@ -63,7 +63,7 @@ as Drift. It covers only mappings whose source or projection reaches the rule's 
 
 A Calendar Event is a transient provider-neutral representation. Its time is either a timezone-aware Timed Interval or an All-Day Range with an exclusive end date. Recurring events retain Event Series, Occurrence, and Occurrence Exception identity. An occurrence's original start is normalized to a UTC instant (timed series) or a date (all-day series) so both calendars identify it identically, and a timed series keeps its IANA time zone so its recurrence expands at the same local times across daylight-saving changes.
 
-Attendees, organizer identity, conferencing links, and attachments do not enter an Event Projection. A Calendar Event carries its guest addresses and conferencing entry points only so a Source Change can be described; `None` means the provider did not return them all. Event content stays out of operational persistence except the source event's title and time on each Audit Entry (ADR 0014), and the sealed Source Observations and Source Change values Activity shows (ADR 0017).
+Native attendees, organizer identity, conferencing links, and attachments do not enter an Event Projection. A Details Projection can append a Guest List as description text (ADR 0042). A Calendar Event carries shareable guest identities for projection separately from the guest addresses and conferencing entry points used to describe Source Changes. `None` for those tracked values means the provider did not return them all. Event content stays out of operational persistence except the source event's title and time on each Audit Entry (ADR 0014), and the sealed Source Observations and Source Change values Activity shows (ADR 0017).
 
 ## Source Observations and Source Changes
 

@@ -87,11 +87,11 @@ class SqliteSyncRuleRepository:
                     id, source_account_id, source_calendar_id,
                     destination_account_id, destination_calendar_id,
                     privacy_policy, all_day_policy, busy_title,
-                    tentative_policy, unanswered_policy, birthday_policy,
+                    tentative_policy, unanswered_policy, birthday_policy, include_guest_list,
                     initial_lookback_days, state, reprojection_required,
                     awaiting_reauthorization, keeps_place, user_id, creation_order
                 ) VALUES (
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     (SELECT COALESCE(MAX(creation_order), 0) + 1 FROM sync_rules)
                 )
                 """,
@@ -112,6 +112,7 @@ class SqliteSyncRuleRepository:
                 destination_account_id = ?, destination_calendar_id = ?,
                 privacy_policy = ?, all_day_policy = ?, busy_title = ?,
                 tentative_policy = ?, unanswered_policy = ?, birthday_policy = ?,
+                include_guest_list = ?,
                 initial_lookback_days = ?, state = ?, reprojection_required = ?,
                 awaiting_reauthorization = ?, keeps_place = ?
             WHERE id = ? AND user_id = ?
@@ -201,6 +202,7 @@ def _rule_values(rule: SyncRule) -> tuple[object, ...]:
         rule.transformation.tentative.value,
         rule.transformation.unanswered.value,
         rule.transformation.birthdays.value,
+        int(rule.transformation.include_guest_list),
         rule.initial_lookback_days,
         rule.state.value,
         int(rule.reprojection_required),
@@ -231,6 +233,7 @@ def rule_from_row(row: sqlite3.Row) -> SyncRule:
             tentative=TentativeEventPolicy(str(row["tentative_policy"])),
             unanswered=UnansweredInvitationPolicy(str(row["unanswered_policy"])),
             birthdays=BirthdayPolicy(str(row["birthday_policy"])),
+            include_guest_list=bool(row["include_guest_list"]),
         ),
         initial_lookback_days=int(row["initial_lookback_days"]),
         state=state,

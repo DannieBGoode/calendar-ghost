@@ -14,7 +14,7 @@ import {
 
 const i18n = testI18n()
 
-const responses = { tentative_events: "mark", unanswered_invitations: "as_tentative", sync_birthdays: false } as const
+const responses = { tentative_events: "mark", unanswered_invitations: "as_tentative", sync_birthdays: false, include_guest_list: false } as const
 const busy = { privacy_policy: "busy_only", sync_all_day_events: true, ...responses } as const
 const details = { privacy_policy: "copy_details", sync_all_day_events: true, ...responses } as const
 

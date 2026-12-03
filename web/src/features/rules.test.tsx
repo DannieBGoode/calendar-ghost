@@ -289,6 +289,7 @@ function ruleSummary(id: string, overrides: Partial<RuleSummary>): RuleSummary {
     tentative_events: "mark",
     unanswered_invitations: "wait",
     sync_birthdays: false,
+    include_guest_list: false,
     state: "enabled",
     reprojection_required: false,
     stop_cause: null,

@@ -12,6 +12,7 @@ from calendar_sync.application.sync.errors import ProviderFailure, RuleNotExecut
 from calendar_sync.application.sync.planning import event_operation_key
 from calendar_sync.application.sync.provider_ports import ProviderChangeSet
 from calendar_sync.domain.audit import RecordedEvent
+from calendar_sync.domain.guests import Guest
 from calendar_sync.domain.model import (
     AllDaySyncPolicy,
     CalendarEndpoint,
@@ -683,6 +684,42 @@ def _change_policy(factory: InMemoryUserUnitOfWorkFactory, policy: Transformatio
         assert current is not None
         uow.rules.save(current.change_policy(policy).mark_previewed().enable())
         uow.commit()
+
+
+def test_opting_out_removes_guest_text_from_a_series_and_its_exception() -> None:
+    calendars = FakeCalendars()
+    master = calendars.put(
+        replace(
+            series(), description="Regular agenda", shareable_guests=(Guest("avery@example.test"),)
+        ),
+        starts=STARTS,
+    )
+    exception = calendars.put(
+        replace(
+            occurrence(master, 1),
+            description="Exception agenda",
+            shareable_guests=(Guest("robin@example.test", "Robin"),),
+        )
+    )
+    opted_in = TransformationPolicy(content=ProjectionContent.DETAILS, include_guest_list=True)
+    factory = enabled_rule_factory(replace(rule(), transformation=opted_in))
+    sync = sync_use_case(factory, calendars)
+    sync.execute(rule().id)
+
+    destination = factory.state.mappings[(rule().id, master.reference)].destination
+    assert "Guests\navery@example.test" in calendars.events[destination].description
+    written = calendars.get_occurrence(destination, week_start(1))
+    assert written is not None
+    assert "Guests\nRobin (robin@example.test)" in written.description
+    assert not written.guests
+
+    _change_policy(factory, replace(opted_in, include_guest_list=False))
+    result = sync.execute(rule().id)
+    assert result.conflicts == 0
+    assert calendars.events[destination].description == master.description
+    rewritten = calendars.get_occurrence(destination, week_start(1))
+    assert rewritten is not None
+    assert rewritten.description == exception.description
 
 
 def test_occurrence_removed_from_its_series_records_no_title_of_its_own() -> None:

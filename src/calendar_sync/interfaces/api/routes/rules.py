@@ -156,6 +156,7 @@ def create_rule(request: CreateRuleRequest, services: Services) -> RuleResponse:
         tentative=TentativeEventPolicy(request.tentative_events),
         unanswered=UnansweredInvitationPolicy(request.unanswered_invitations),
         birthdays=_birthdays(request.sync_birthdays),
+        include_guest_list=request.include_guest_list,
     )
     try:
         rule = services.create_draft_rule.execute(
@@ -373,6 +374,11 @@ def change_rule_policy(
             tentative=TentativeEventPolicy(request.tentative_events),
             unanswered=UnansweredInvitationPolicy(request.unanswered_invitations),
             birthdays=_birthdays(request.sync_birthdays),
+            include_guest_list=(
+                request.include_guest_list
+                if "include_guest_list" in request.model_fields_set
+                else None
+            ),
         )
     except RuleNotFound as error:
         raise problem_from(status.HTTP_404_NOT_FOUND, error) from error
@@ -479,6 +485,7 @@ def _rule_response(rule: SyncRule) -> RuleResponse:
         tentative_events=rule.transformation.tentative.value,
         unanswered_invitations=rule.transformation.unanswered.value,
         sync_birthdays=rule.transformation.birthdays is BirthdayPolicy.INCLUDE,
+        include_guest_list=rule.transformation.include_guest_list,
         state=rule.state.value,
         stop_cause=rule.stop_cause.value if rule.stop_cause is not None else None,
         reprojection_required=rule.reprojection_required,

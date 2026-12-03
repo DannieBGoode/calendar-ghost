@@ -25,8 +25,9 @@ behavior, fix the mismatch in the same change, and add an ADR when the decision 
 - The Source Calendar is authoritative. Direct edits or deletions of a Managed Projection are
   repaired from the source on the next synchronization or reconciliation run.
 - Transformation and all-day eligibility are selected per rule, never per event.
-- New rules default to Busy-Only Projection. Details Projection never copies attendees, organizer
-  identity, conferencing data, attachments, or invitations.
+- New rules default to Busy-Only Projection. Details Projection can include a visible Guest List
+  as description text only, when enabled per rule (ADR 0042). No projection carries native
+  attendees, organizer identity, conferencing data, attachments, or invitations.
 - Only Native Events may become sources. Managed Projection metadata prevents synchronization
   loops.
 - Update and deletion require a valid Event Mapping plus exact rule, source, destination, and

@@ -257,6 +257,7 @@ function PreviewHeader({
   const i18n = useI18n()
   const { t } = i18n
   const details = detail.privacy_policy === "copy_details"
+  const privacy = previewPrivacy(detail)
   return (
     <header className="rule-preview-header">
       <h1 ref={heading} tabIndex={-1}>
@@ -270,11 +271,16 @@ function PreviewHeader({
       {lead}
       <p className="rule-preview-privacy" data-tone={details ? "attention" : "quiet"}>
         {details ? <Eye aria-hidden="true" /> : <Lock aria-hidden="true" />}
-        {details ? t("rulePreview.privacy.details", { destination: names.destination }) : t("rulePreview.privacy.busyOnly")}
+        {t(privacy, { destination: names.destination })}
       </p>
       {settings}
     </header>
   )
+}
+
+function previewPrivacy(detail: RuleDetail) {
+  if (detail.privacy_policy === "busy_only") return "rulePreview.privacy.busyOnly"
+  return detail.include_guest_list ? "rulePreview.privacy.detailsWithGuests" : "rulePreview.privacy.details"
 }
 
 function PreviewResults({

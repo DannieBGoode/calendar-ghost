@@ -45,6 +45,7 @@ class CreateRuleRequest(BaseModel):
     unanswered_invitations: UnansweredChoice = "as_tentative"
     # Whether to project the birthdays a provider keeps among the source calendar's events.
     sync_birthdays: bool = False
+    include_guest_list: bool = False
 
 
 class RuleResponse(ApiResponse):
@@ -56,6 +57,7 @@ class RuleResponse(ApiResponse):
     tentative_events: TentativeChoice
     unanswered_invitations: UnansweredChoice
     sync_birthdays: bool
+    include_guest_list: bool
     state: str
     stop_cause: RuleStopCauseValue | None
     reprojection_required: bool
@@ -212,6 +214,7 @@ class UpdateRulePolicyRequest(BaseModel):
     tentative_events: TentativeChoice
     unanswered_invitations: UnansweredChoice
     sync_birthdays: bool
+    include_guest_list: bool = False
 
 
 class ReplaceRuleRequest(BaseModel):

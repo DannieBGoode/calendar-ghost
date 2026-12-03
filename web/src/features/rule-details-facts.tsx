@@ -23,6 +23,11 @@ function SettingFact({ icon: Icon, label, children }: { icon: LucideIcon; label:
   )
 }
 
+function eventInformation(detail: RuleDetail) {
+  if (detail.privacy_policy === "busy_only") return "ruleDetails.facts.busyOnly"
+  return detail.include_guest_list ? "ruleDetails.facts.detailsWithGuests" : "ruleDetails.facts.copyDetails"
+}
+
 /**
  * The rule's choices in two groups, as its policy form groups them: how events look, then which
  * events it includes. Rule Preview lists them in the same order.
@@ -37,7 +42,7 @@ export function RuleFacts({ detail }: { detail: RuleDetail }) {
       <div className="rule-facts-groups">
         <dl className="rule-facts rule-facts-iconed">
           <SettingFact icon={icons.eventInformation} label={t("ruleDetails.facts.eventInformation")}>
-            {detail.privacy_policy === "busy_only" ? t("ruleDetails.facts.busyOnly") : t("ruleDetails.facts.copyDetails")}
+            {t(eventInformation(detail))}
           </SettingFact>
           <SettingFact icon={icons.tentative} label={t("ruleDetails.facts.tentative")}>
             {tentativeFact(i18n, detail)}

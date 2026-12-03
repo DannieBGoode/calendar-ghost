@@ -42,6 +42,7 @@ function detail(sourceCalendar: string, destinationCalendar: string): RuleDetail
     tentative_events: "mark",
     unanswered_invitations: "as_tentative",
     sync_birthdays: false,
+    include_guest_list: false,
     state: "enabled",
     reprojection_required: false,
     stop_cause: null,
