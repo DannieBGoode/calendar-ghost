@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 import logging
+import socket
+import ssl
 from datetime import timedelta
+from http.client import IncompleteRead, RemoteDisconnected
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
+import httplib2  # type: ignore[import-untyped]
 import pytest
 from google.auth.exceptions import RefreshError, TransportError
 
@@ -41,6 +45,18 @@ from tests.users import add_user
 DESTINATION = endpoint("work-account", "work-calendar")
 # What Google's message text might quote: no Cause, detail, or summary may carry it.
 GOOGLE_MESSAGE = "Calendar private-marker-calendar@group.calendar.google.com said no"
+
+
+# How a request ends when Google never answers it, as httplib2 raises it.
+UNANSWERED = (
+    TimeoutError("timed out"),
+    ConnectionResetError("connection reset by peer"),
+    socket.gaierror("name resolution failed"),
+    ssl.SSLEOFError("connection closed"),
+    RemoteDisconnected("no response"),
+    IncompleteRead(b""),
+    httplib2.ServerNotFoundError("unable to find the server"),
+)
 
 
 class GoogleHttpError(Exception):
@@ -147,6 +163,7 @@ def _failure_of(error: Exception) -> ProviderFailure:
         (RefreshError("invalid_client"), Cause.OAUTH_CLIENT_INVALID),  # type: ignore[no-untyped-call]
         (RefreshError("not a code at all"), Cause.UNKNOWN),  # type: ignore[no-untyped-call]
         (TransportError("connection reset"), Cause.TEMPORARY),  # type: ignore[no-untyped-call]
+        *((error, Cause.TEMPORARY) for error in UNANSWERED),
     ],
 )
 def test_each_reason_google_gives_is_one_cause(error: Exception, cause: Cause) -> None:
@@ -155,6 +172,21 @@ def test_each_reason_google_gives_is_one_cause(error: Exception, cause: Cause) -
     assert failure.cause is cause
     assert GOOGLE_MESSAGE not in repr(failure.cause)
     assert GOOGLE_MESSAGE not in failure.summary
+
+
+@pytest.mark.parametrize("error", UNANSWERED, ids=lambda error: type(error).__name__)
+def test_a_request_google_never_answered_is_retried_and_never_stops_its_rule(
+    error: Exception,
+) -> None:
+    failure = _failure_of(error)
+
+    assert failure.kind is ProviderFailureKind.TEMPORARY
+    assert failure.retryable
+    assert failure.detail == "Google did not answer"
+
+
+def test_an_error_inside_calendar_ghost_is_not_taken_for_a_network_failure() -> None:
+    assert _failure_of(ValueError("unexpected payload")).kind is ProviderFailureKind.PERMANENT
 
 
 def test_a_refreshed_token_googles_message_never_reaches_the_failure() -> None:

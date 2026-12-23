@@ -17,8 +17,10 @@ import json
 import logging
 import re
 from collections.abc import Mapping
+from http.client import HTTPException
 
 from google.auth.exceptions import RefreshError, TransportError
+from httplib2 import ServerNotFoundError  # type: ignore[import-untyped]
 
 from calendar_sync.domain.causes import Cause
 
@@ -54,6 +56,16 @@ CLIENT_ERRORS = frozenset({"invalid_client", "unauthorized_client", "deleted_cli
 _LOGGABLE_REASON = re.compile(r"[A-Za-z0-9_]{1,64}")
 
 
+# How httplib2 ends a request that got no whole answer: a timeout, a dropped or refused connection,
+# a TLS failure, a name that does not resolve, or an answer cut short.
+_UNANSWERED = (OSError, HTTPException, ServerNotFoundError)
+
+
+def unanswered(error: Exception) -> bool:
+    """Whether the network failed before Google answered, so nothing was refused."""
+    return isinstance(error, _UNANSWERED)
+
+
 def http_reasons(error: Exception) -> frozenset[str]:
     """The reason codes of a Calendar API answer; none when its body is not Google's JSON."""
     payload = _json(getattr(error, "content", b""))
@@ -74,7 +86,7 @@ def cause_of(error: Exception, status: int | None, *, event_scoped: bool = False
     `event_scoped` says the request named one event in a calendar that answered just before, so
     a not-found means the event, not the calendar, is gone: no Cause the adapter knows.
     """
-    if isinstance(error, TransportError):
+    if isinstance(error, TransportError) or unanswered(error):
         return Cause.TEMPORARY
     if isinstance(error, RefreshError):
         return _refresh_cause(error)

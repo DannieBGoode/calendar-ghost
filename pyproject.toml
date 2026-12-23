@@ -24,6 +24,8 @@ dependencies = [
   "fastapi>=0.115,<1",
   "google-api-python-client>=2.160,<3",
   "google-auth-oauthlib>=1.2,<2",
+  # How google-api-python-client sends requests; its errors tell a lost connection apart.
+  "httplib2>=0.22,<1",
   "httpx>=0.28,<1",
   "mcp>=2.3,<3",
   # IANA time zones for Outlook series, also where the system has none, as in slim images.
