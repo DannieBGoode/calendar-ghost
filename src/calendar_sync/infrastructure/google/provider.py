@@ -33,6 +33,7 @@ from calendar_sync.infrastructure.google.causes import (
     RATE_LIMIT_REASONS,
     cause_of,
     http_reasons,
+    unanswered,
 )
 from calendar_sync.infrastructure.google.guide import GOOGLE
 from calendar_sync.infrastructure.google.translation import (
@@ -671,24 +672,28 @@ def _provider_failure(error: Exception, now: datetime, event_scoped: bool) -> Pr
             "Google could not be reached to refresh access",
             cause=cause,
         )
+    if unanswered(error):
+        # A timeout or dropped connection refuses nothing, so a later attempt can succeed. A
+        # repeated create is safe: it looks for its Operation Key first.
+        return ProviderFailure(ProviderFailureKind.TEMPORARY, "Google did not answer", cause=cause)
     detail = str(error) or error.__class__.__name__
-    if status == 401:
-        kind = ProviderFailureKind.AUTHENTICATION
-    elif status == 403 and _is_rate_limit_error(error):
-        kind = ProviderFailureKind.RATE_LIMIT
-    elif status == 403 and cause is Cause.CALENDAR_FORBIDDEN:
-        # One calendar the account may not change: its rule stops for another calendar, while the
-        # account and its other calendars keep working; reauthorizing would not help (ADR 0031).
-        kind = ProviderFailureKind.PERMANENT
-    elif status == 403:
-        kind = ProviderFailureKind.AUTHORIZATION
-    elif status == 429:
-        kind = ProviderFailureKind.RATE_LIMIT
-    elif status is not None and status >= 500:
-        kind = ProviderFailureKind.TEMPORARY
-    else:
-        kind = ProviderFailureKind.PERMANENT
+    kind = _answered_kind(error, status, cause)
     return ProviderFailure(kind, detail, _retry_after_seconds(error, now), cause=cause)
+
+
+def _answered_kind(error: Exception, status: int | None, cause: Cause) -> ProviderFailureKind:
+    """What a Calendar API answer means for the rule that met it."""
+    if status == 401:
+        return ProviderFailureKind.AUTHENTICATION
+    if status == 429 or (status == 403 and _is_rate_limit_error(error)):
+        return ProviderFailureKind.RATE_LIMIT
+    if status == 403 and cause is not Cause.CALENDAR_FORBIDDEN:
+        return ProviderFailureKind.AUTHORIZATION
+    if status is not None and status >= 500:
+        return ProviderFailureKind.TEMPORARY
+    # Among them a calendar the account may not change: its rule stops for another calendar, while
+    # the account and its other calendars keep working; reauthorizing would not help (ADR 0031).
+    return ProviderFailureKind.PERMANENT
 
 
 # Instances are read only for their status and start, so one page covers most series.

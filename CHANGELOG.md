@@ -173,6 +173,9 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- A Google Calendar request that times out or loses its connection is retried like any temporary
+  failure. Before, one such request stopped its rule with "Google Calendar rejected
+  synchronization". Rules it already stopped still need a preview to restart.
 - A rule stopped only by Lapsed Authorization stays stopped for review if a later failure needs
   intervention. Restoring its accounts no longer restarts it until it passes a recovery preview.
 - Pausing or changing a rule while its run saves incremental positions no longer risks a database
