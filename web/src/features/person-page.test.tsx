@@ -1,5 +1,6 @@
 /* @vitest-environment happy-dom */
 
+import { NO_GUIDANCE } from "@/lib/problem-testing"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -48,7 +49,7 @@ const robin: UserOverview = {
       disconnected_accounts: 0,
       lapsed_accounts: 0,
     },
-    problems: [{ kind: "blocked", rule_id: "rule-1", summary: "3 events couldn't be synced", since: null, message: null, cause: null, last_tried_at: null, provider: null }],
+    problems: [{ kind: "blocked", rule_id: "rule-1", summary: "3 events couldn't be synced", since: null, message: null, cause: null, last_tried_at: null, provider: null, ...NO_GUIDANCE }],
     rules: [
       {
         id: "rule-1",
@@ -341,6 +342,7 @@ describe("A person's page", () => {
       message: { code: "authorization_lapsed", params: { provider: "google" } },
       cause: "api_disabled" as const,
       last_tried_at: justNow,
+      ...NO_GUIDANCE,
       provider: "google",
     }
     const stopped = { ...robin, status: { ...robin.status, status: "stopped" as const, problems: [lapsed] } }
@@ -377,6 +379,7 @@ describe("A person's page", () => {
       provider: "google",
       cause: "access_revoked" as const,
       last_tried_at: justNow,
+      ...NO_GUIDANCE,
     }
     const stopped = { ...robin, status: { ...robin.status, status: "stopped" as const, problems: [lapsed] } }
     await renderPerson(testI18n(), "user-robin", { "GET /api/v1/users/user-robin/overview": jsonResponse(stopped) })
@@ -435,6 +438,7 @@ describe("A person's page", () => {
       provider: "google",
       cause,
       last_tried_at: null,
+      ...NO_GUIDANCE,
     })
     const rule = robin.status.rules[0]!
     const twoRules = (cause: "access_revoked" | "api_disabled", person = robin) => ({

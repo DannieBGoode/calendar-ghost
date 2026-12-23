@@ -34,7 +34,7 @@ describe("integrationExamples", () => {
     const text = examples.map((example) => example.code).join("\n")
     expect(text).toContain("https://ghost.example.lan/api/v1/status")
     expect(text).toContain("https://ghost.example.lan/mcp")
-    expect(text).toContain('Json Query: needs_attention = false ? "OK" : summary\nExpected Value: OK')
+    expect(text).toContain('Json Query: needs_attention = false ? "OK" : summary & " " & problems[0].action\nExpected Value: OK')
     expect(text).toContain("${CALENDAR_GHOST_TOKEN}")
     expect(text).toContain('bearer_token_env_var = "CALENDAR_GHOST_TOKEN"')
     expect(text).not.toContain("cgs_")

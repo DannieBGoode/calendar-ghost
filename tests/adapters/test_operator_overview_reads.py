@@ -12,6 +12,7 @@ from calendar_sync.application.operations.status import (
     Dashboard,
     GetInstallationStatus,
     InstallationStatus,
+    Problem,
 )
 from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.application.sync.rules import ListSyncRules
@@ -112,12 +113,19 @@ def test_each_users_records_agree_with_what_that_user_reads(database: Path) -> N
         assert len(records[user].overview.open_blocks) == len(records[user].rules)
 
 
+def _unnamed(problem: Problem | None) -> Problem | None:
+    return replace(problem, rule_name=None, calendar=None) if problem else None
+
+
 def _verdict(status: InstallationStatus) -> object:
     """Everything a status says but the names of calendars."""
     return (
         status.health,
-        status.problems,
-        [(rule.summary.rule, rule.summary.last_sync, rule.problem) for rule in status.rules],
+        [_unnamed(problem) for problem in status.problems],
+        [
+            (rule.summary.rule, rule.summary.last_sync, _unnamed(rule.problem))
+            for rule in status.rules
+        ],
         status.open_incidents,
         status.overview,
         dict(status.providers),
@@ -141,6 +149,11 @@ def test_each_users_status_is_the_one_their_own_overview_computes(database: Path
         assert own.problems
         assert _verdict(labelled[user]) == _verdict(own)
         assert labelled[user].rules[0].name == "Calendar 1 → Calendar 2"
+        # A problem names its rule and calendar by the same neutral labels.
+        named = [p for p in labelled[user].problems if p.rule_name is not None]
+        assert named
+        assert all(p.rule_name.startswith("Calendar ") for p in named if p.rule_name)
+        assert all(p.calendar.startswith("Calendar ") for p in named if p.calendar)
 
 
 def test_a_page_of_users_is_read_in_as_many_queries_however_many_rules_they_have(

@@ -9,6 +9,7 @@ from calendar_sync.application.operations.installation_health import (
     InstallationIncident,
 )
 from calendar_sync.application.operations.operator_overview import UserOverview
+from calendar_sync.application.operations.problem_actions import recommended_action
 from calendar_sync.application.operations.status import (
     Dashboard,
     InstallationStatus,
@@ -54,6 +55,11 @@ def problem_response(problem: Problem) -> ProblemResponse:
         cause=problem.cause.value if problem.cause else None,
         last_tried_at=problem.last_tried_at.isoformat() if problem.last_tried_at else None,
         provider=problem.provider.value if problem.provider else None,
+        rule_name=problem.rule_name,
+        side=problem.side.value if problem.side else None,
+        calendar=problem.calendar,
+        step=problem.step.value if problem.step else None,
+        action=recommended_action(problem),
     )
 
 

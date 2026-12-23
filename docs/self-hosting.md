@@ -565,6 +565,34 @@ A healthy installation answers like this (shortened):
   and `params`, such as `{"code": "provider_failure", "params": {"kind": "rate_limit",
   "provider": "google"}}`. Every other problem has `"message": null`. Match on `code`, not on the
   English summary, which can change between releases.
+- Each problem also says where it happened and what to do:
+
+  | Field | Meaning |
+  | --- | --- |
+  | `rule_name` | The rule, as `rules` names it; `null` when the problem is not about one rule |
+  | `side` | `source` or `destination`, the calendar that failed; `null` when that is not known, as when both calendars belong to one account |
+  | `calendar` | The name of that calendar, or `null` with `side` |
+  | `cause` | Why the provider refused, as a stable code. `unknown` means the provider gave a reason Calendar Ghost does not recognize; `null` means no provider failure explains the problem |
+  | `step` | The next step, as a stable code: `reauthorize`, `recover_rule`, `review_rule`, `see_blocked`, `wait`, or `administrator`; `null` when none fits, as for `stalled` |
+  | `action` | That step as an English sentence |
+
+  For example, a rule Google refused for a reason Calendar Ghost does not recognize (shortened):
+
+  ```json
+  {
+    "kind": "stopped",
+    "summary": "Google Calendar rejected synchronization",
+    "rule_name": "Work → Family",
+    "side": "destination",
+    "calendar": "Family",
+    "cause": "unknown",
+    "step": "review_rule",
+    "action": "The reason is not known. Open the rule and preview it to restart; if it stops again, check the service logs."
+  }
+  ```
+
+  For `unknown`, the service logs name the provider's own reason code; see
+  [Reading the logs](troubleshooting.md#reading-the-logs).
 - `incidents` lists the open Incidents with their English `summary`; its entries carry no
   `message`.
 - `rules` names each rule by its calendars. A calendar with no name, or whose name is an email
@@ -579,12 +607,13 @@ never lands in browser history or access logs.
 ```text
 URL: https://ghost.example.lan/api/v1/status
 Headers: {"Authorization": "Bearer <token>"}
-Json Query: needs_attention = false ? "OK" : summary
+Json Query: needs_attention = false ? "OK" : summary & " " & problems[0].action
 Expected Value: OK
 ```
 
-Uptime Kuma puts the query's result in its alert, so the alert says what is wrong: `JSON query does
-not pass (comparing Work → Family: A calendar account needs reauthorization. == OK)`. A monitor that
+Uptime Kuma puts the query's result in its alert, so the alert says what is wrong and what to do:
+`JSON query does not pass (comparing Work → Family: A calendar account needs reauthorization.
+Reauthorize the calendar account in Settings, under Connections. == OK)`. A monitor that
 compares `$.needs_attention` with `false` still works, but its alert says only `comparing true ==
 false`.
 
@@ -612,12 +641,22 @@ needs_attention = false ? "OK" : (
     "overdue": "A rule has not synced in over a day. Check Activity",
     "blocked": "Some events couldn't be synced. Check Activity"
   }, $string($first.kind));
+  $side := $first.side = "source" ? "Source calendar: "
+    : $first.side = "destination" ? "Destination calendar: " : "";
   $text := $byCause ? $byCause
     : $first.message.code = "authorization_lapsed" ? $reconnect
     : $byKind ? $byKind
     : "Unknown problem. Open Calendar Ghost";
-  $text & ($count > 1 ? " (and " & $string($count - 1) & " more)" : "")
+  $side & $text & ($count > 1 ? " (and " & $string($count - 1) & " more)" : "")
 )
+```
+
+Email alerts can drop the `JSON query does not pass (comparing … == OK)` wrapper. In Uptime Kuma 2,
+edit the email notification and set **Custom Subject** to `{{ status }} {{ name }}` and **Custom
+Body** to this template. Other monitors that use the same notification keep their usual message:
+
+```liquid
+{% assign parts = msg | split: "(comparing " %}{% assign text = parts | last | split: " == OK)" | first %}{% if msg contains "JSON query does not pass" %}{{ text }}{% elsif msg contains "JSON query passes" %}Synchronization works again.{% else %}{{ msg }}{% endif %}
 ```
 
 Uptime Kuma calls any failed check "Down", even when Calendar Ghost is running. To tell the two

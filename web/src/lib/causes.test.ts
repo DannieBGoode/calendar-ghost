@@ -1,3 +1,4 @@
+import { NO_GUIDANCE } from "@/lib/problem-testing"
 import { describe, expect, it } from "vitest"
 
 import { testI18n } from "../i18n/testing"
@@ -15,6 +16,7 @@ const problem = (cause: ServerProblem["cause"], last_tried_at: string | null = n
   message: null,
   cause,
   last_tried_at,
+  ...NO_GUIDANCE,
   provider: "google",
 })
 
