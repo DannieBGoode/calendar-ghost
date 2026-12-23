@@ -7,8 +7,8 @@ from datetime import datetime, timedelta
 from typing import Protocol, cast
 from urllib.parse import urlsplit
 
-from authlib.oauth2 import OAuth2Client  # type: ignore[import-untyped]
-from authlib.oauth2.rfc6749.parameters import prepare_token_request  # type: ignore[import-untyped]
+from authlib.oauth2 import OAuth2Client
+from authlib.oauth2.rfc6749.parameters import prepare_token_request
 from joserfc import jws, jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import RSAKey
