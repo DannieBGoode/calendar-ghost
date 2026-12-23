@@ -579,9 +579,52 @@ never lands in browser history or access logs.
 ```text
 URL: https://ghost.example.lan/api/v1/status
 Headers: {"Authorization": "Bearer <token>"}
-Json Query: $.needs_attention
-Expected Value: false
+Json Query: needs_attention = false ? "OK" : summary
+Expected Value: OK
 ```
+
+Uptime Kuma puts the query's result in its alert, so the alert says what is wrong: `JSON query does
+not pass (comparing Work → Family: A calendar account needs reauthorization. == OK)`. A monitor that
+compares `$.needs_attention` with `false` still works, but its alert says only `comparing true ==
+false`.
+
+The summary can name your calendars, and Uptime Kuma passes it to your notification service. To
+leave names out, suggest what to do, or alert in your own language, use this query instead and
+edit its sentences. Keep `OK` as the expected value:
+
+```text
+needs_attention = false ? "OK" : (
+  $first := problems[0];
+  $count := $count(problems);
+  $reconnect := "A calendar account lost its authorization. Reauthorize it in Settings";
+  $byCause := $lookup({
+    "access_revoked": $reconnect,
+    "calendar_forbidden": "A calendar refused access. Check how it is shared",
+    "calendar_not_found": "A calendar was not found. Check the affected rule",
+    "api_disabled": "The provider's calendar API is off. Turn it on in its console",
+    "quota_exceeded": "The provider's quota is used up. Check it in its console",
+    "oauth_client_invalid": "The provider refused the OAuth client. Renew its client secret"
+  }, $string($first.cause));
+  $byKind := $lookup({
+    "stalled": "Scheduled synchronization stopped. Restart the service",
+    "stopped": "A rule stopped. Open Calendar Ghost to see why",
+    "review": "An incident needs a look. Open Calendar Ghost",
+    "overdue": "A rule has not synced in over a day. Check Activity",
+    "blocked": "Some events couldn't be synced. Check Activity"
+  }, $string($first.kind));
+  $text := $byCause ? $byCause
+    : $first.message.code = "authorization_lapsed" ? $reconnect
+    : $byKind ? $byKind
+    : "Unknown problem. Open Calendar Ghost";
+  $text & ($count > 1 ? " (and " & $string($count - 1) & " more)" : "")
+)
+```
+
+Uptime Kuma calls any failed check "Down", even when Calendar Ghost is running. To tell the two
+apart, name this monitor "Calendar Ghost sync" and add a plain **HTTP(s)** monitor on
+`https://ghost.example.lan/health`, which fails only when the service itself does not answer.
+Uptime Kuma does not alert again when the problem changes while the monitor is already down, unless
+you set its resend interval.
 
 This monitor reads the status of the person who issued the token, so it alerts only when that
 person's own rules need attention. If other people use the installation, or you have no rules of
