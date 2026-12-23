@@ -6,6 +6,9 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- The Uptime Kuma example in Settings and the self-hosting guide now puts the status summary in the
+  alert, instead of `comparing true == false`. The guide adds a query that suggests what to do and
+  names no calendar. Existing monitors keep working; the status API is unchanged.
 - Plan Hold is active in production with visible controls and recovery in the same release.
   Running rules beyond the limit keep syncing during a seven-day grace. At expiry, excess
   running or lapse-stopped rules are held; excess replacement drafts give up their reserved

@@ -378,7 +378,7 @@ validation, admission/credential races, last-method protection, protocol privacy
 storage/network work without personal provider accounts. Synthetic preview results are not
 live Google or Microsoft verification; the calendar checks above do not verify provider sign-in.
 
-The implementation uses `Authlib>=1.9.1,<2` for code-flow/S256 PKCE mechanics,
+The implementation uses `Authlib>=1.10,<2` for code-flow/S256 PKCE mechanics,
 `joserfc>=1.6.8,<2` for RS256/claims verification, and `requests>=2.32.5,<3` for bounded HTTP.
 See [Authlib's client guidance](https://docs.authlib.org/en/latest/oauth2/client/web/)
 and [joserfc's JWT API](https://jose.authlib.org/en/guide/jwt/). Provider-specific issuer policy

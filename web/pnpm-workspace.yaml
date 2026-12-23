@@ -10,9 +10,6 @@ trustPolicyExclude:
   # published in 2023 without the provenance later semver 7 releases have.
   - semver@6.3.1
 overrides:
-  "cross-spawn@7": 7.1.0
+  "cross-spawn@7": 7.1.2
   "zod@4": 4.6.6
   "ws@8": 8.23.0
-minimumReleaseAgeExclude:
-  # The critical GHSA-ghv9-86vm-4v8m fix is seven days old on 2026-12-05.
-  - cross-spawn@7.1.0

@@ -531,7 +531,7 @@
       },
       "uptimeKuma": {
         "title": "Uptime Kuma",
-        "description": "Add an HTTP(s) - Json Query monitor. Alert when the result is not false."
+        "description": "Add an HTTP(s) - Json Query monitor. Its alert says what is wrong, and can name your calendars."
       },
       "homepage": {
         "title": "Homepage",
