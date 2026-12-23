@@ -48,7 +48,8 @@ Call get_status first. Its `status` is one of:
 - waiting: the calendar provider is limiting or failing requests; rules retry by themselves.
 - paused, setup, healthy: nothing needs attention.
 `needs_attention` is true only for stalled, stopped, and review. `problems` lists each problem,
-most urgent first. Call get_rule with a rule id or its "Source → Destination" name for its last
+most urgent first, with the `side` and `calendar` that failed when known and the `action` to
+take. Call get_rule with a rule id or its "Source → Destination" name for its last
 run. Events already synced stay where they are while a rule is stopped.
 
 A rule with `stop_cause: plan_hold` is on Plan Hold, counted in `counts.held`, and is not a

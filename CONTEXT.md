@@ -357,7 +357,7 @@ A deduplicated notice sent when an incident opens or resolves. It goes to the Us
 _Avoid_: Error alert, retry notification
 
 **Installation Status**:
-The server's one verdict on the installation's health as it affects one User (stalled, stopped, review, waiting, paused, setup, or healthy) with every current problem, most urgent first. The Overview, the status API, and MCP all show it. It covers that User's rules and any installation problem that affects them, such as a stalled scheduler. It names rules by their calendars and never carries event content, calendar IDs, or account emails. A rule stopped by Lapsed Authorization is reported as stopped for that cause; the Web UI names the account from its own records, so monitors and agents learn only that a calendar account needs reauthorization.
+The server's one verdict on the installation's health as it affects one User (stalled, stopped, review, waiting, paused, setup, or healthy) with every current problem, most urgent first. The Overview, the status API, and MCP all show it. It covers that User's rules and any installation problem that affects them, such as a stalled scheduler. It names rules by their calendars and never carries event content, calendar IDs, or account emails. A rule stopped by Lapsed Authorization is reported as stopped for that cause; the Web UI names the account from its own records, so monitors and agents learn that a calendar account needs reauthorization, and which of the rule's calendars it holds, but never which account. Each problem says which calendar failed when the failing account tells, and its one next step.
 _Avoid_: Health check, status page
 
 **Installation Health**:

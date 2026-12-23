@@ -1,5 +1,6 @@
 /* @vitest-environment happy-dom */
 
+import { NO_GUIDANCE } from "@/lib/problem-testing"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -87,6 +88,7 @@ const providerFailure: ServerProblem = {
   cause: null,
   last_tried_at: null,
   provider: null,
+  ...NO_GUIDANCE,
 }
 // Other problems have no code yet, so their English summaries are data.
 const overdue: ServerProblem = {
@@ -98,6 +100,7 @@ const overdue: ServerProblem = {
   cause: null,
   last_tried_at: null,
   provider: null,
+  ...NO_GUIDANCE,
 }
 const stalled: ServerProblem = {
   kind: "stalled",
@@ -108,6 +111,7 @@ const stalled: ServerProblem = {
   cause: null,
   last_tried_at: null,
   provider: null,
+  ...NO_GUIDANCE,
 }
 const SERVER_TEXT = [overdue.summary, stalled.summary]
 

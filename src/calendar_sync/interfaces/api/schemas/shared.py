@@ -82,6 +82,10 @@ IncidentStepValue = Literal[
 """An Incident's one next step (ADR 0033), as the domain decides it for the Web UI and email."""
 
 
+RuleSideValue = Literal["source", "destination"]
+"""Which of a rule's two calendars a problem concerns."""
+
+
 HintKindValue = Literal[
     "shared_cause", "testing_mode", "unrecognized", "plain_http_address", "notices_not_arriving"
 ]

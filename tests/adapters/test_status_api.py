@@ -372,6 +372,8 @@ def test_status_never_contains_identifiers_emails_or_event_content(tmp_path: Pat
         response = client.get("/api/v1/status", headers={"Authorization": f"Bearer {token}"})
 
     assert response.json()["status"] == "stopped"
+    assert response.json()["problems"][0]["side"] == "source"
+    assert response.json()["problems"][0]["calendar"] == "Unnamed calendar"
     for value in [*SECRETS.values(), token, "Secret Person"]:
         assert value not in response.text
 
@@ -472,11 +474,12 @@ def test_a_problem_from_an_incident_carries_its_message(tmp_path: Path) -> None:
             """
             INSERT INTO incidents (
                 id, deduplication_key, rule_id, category, state, summary, opened_at, updated_at,
-                message_code, message_params, user_id
+                message_code, message_params, account_id, cause, user_id
             ) VALUES ('incident-1', 'provider:rule-1', 'rule-1', 'authentication', 'open',
                 'Authorization for Google Calendar expired', '2026-10-03T08:00:00+00:00',
                 '2026-10-03T08:00:00+00:00', 'provider_failure',
-                '{"kind": "authentication", "provider": "google"}',
+                '{"kind": "authentication", "provider": "google"}', 'work-account',
+                'access_revoked',
                     (SELECT id FROM users ORDER BY rowid LIMIT 1))
             """
         )
@@ -491,6 +494,11 @@ def test_a_problem_from_an_incident_carries_its_message(tmp_path: Path) -> None:
     }
     assert status["problems"][0]["kind"] == "stopped"
     assert status["problems"][0]["message"] == message
+    assert status["problems"][0]["side"] == "destination"
+    assert status["problems"][0]["rule_name"] == status["rules"][0]["name"]
+    assert status["problems"][0]["calendar"] == status["rules"][0]["destination"]["calendar"]
+    assert status["problems"][0]["step"] == "reauthorize"
+    assert "Reauthorize" in status["problems"][0]["action"]
     assert status["rules"][0]["problem"]["message"] == message
     assert dashboard["problems"][0]["message"] == message
 

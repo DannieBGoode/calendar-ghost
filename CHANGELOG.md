@@ -6,9 +6,13 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
-- The Uptime Kuma example in Settings and the self-hosting guide now puts the status summary in the
-  alert, instead of `comparing true == false`. The guide adds a query that suggests what to do and
-  names no calendar. Existing monitors keep working; the status API is unchanged.
+- Each problem in Installation Status (`/api/v1/status`, the dashboard API, and MCP) says where it
+  happened and what to do: `rule_name`, `side` and `calendar` when the failing account tells which
+  one failed, `step` as a stable code, and `action` as a sentence. What is not known is `null`.
+  Existing fields keep their meaning.
+- The Uptime Kuma example in Settings and the self-hosting guide now puts the status summary and the
+  action in the alert, instead of `comparing true == false`. The guide adds a query that names no
+  calendar, and an email template without Uptime Kuma's own wording. Existing monitors keep working.
 - Plan Hold is active in production with visible controls and recovery in the same release.
   Running rules beyond the limit keep syncing during a seven-day grace. At expiry, excess
   running or lapse-stopped rules are held; excess replacement drafts give up their reserved

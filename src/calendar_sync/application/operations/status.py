@@ -19,7 +19,7 @@ from calendar_sync.application.sync.locking import RuleWorkKind
 from calendar_sync.application.sync.rules import ListSyncRules, SyncRuleSummary
 from calendar_sync.domain.accounts import ConnectedAccountState, ProviderKind
 from calendar_sync.domain.causes import Cause
-from calendar_sync.domain.incidents import IncidentCategory, IncidentMessage
+from calendar_sync.domain.incidents import IncidentCategory, IncidentMessage, IncidentStep
 from calendar_sync.domain.model import CalendarEndpoint, SyncRuleState
 
 STALL_AFTER = timedelta(minutes=15)
@@ -58,6 +58,13 @@ class ProblemKind(StrEnum):
     WAITING = "waiting"
 
 
+class RuleSide(StrEnum):
+    """Which of a rule's two calendars a failure concerns."""
+
+    SOURCE = "source"
+    DESTINATION = "destination"
+
+
 _HEALTH_OF = {
     ProblemKind.STALLED: StatusVerdict.STALLED,
     ProblemKind.STOPPED: StatusVerdict.STOPPED,
@@ -85,6 +92,17 @@ class Problem:
     provider: ProviderKind | None = None
     """The provider whose failure explains it, so the Web UI names it and its troubleshooting
     section; None when no provider failure does."""
+    step: IncidentStep | None = None
+    """The one next step it offers; None for a stalled scheduler, or when nothing fits."""
+    account_id: str | None = None
+    """The one Connected Account behind it, when known. Never shown: it only tells the side."""
+    rule_name: str | None = None
+    """Its rule, named by its calendars as every status names it."""
+    side: RuleSide | None = None
+    """The calendar that failed; None when that is not known, as when both of the rule's calendars
+    belong to the failing account."""
+    calendar: str | None = None
+    """The name of the calendar on that side."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,11 +176,8 @@ class InstallationStatus:
     def summary(self) -> str:
         if self.problems:
             first = self.problems[0]
-            named = next(
-                (rule.name for rule in self.rules if rule.summary.rule.id.value == first.rule_id),
-                None,
-            )
-            return f"{named}: {first.summary}." if named else f"{first.summary}."
+            text = f"{first.summary.removesuffix('.')}."
+            return f"{first.rule_name}: {text}" if first.rule_name else text
         running = self.counts.running
         if self.health is StatusVerdict.HEALTHY:
             return f"{running} {'rule' if running == 1 else 'rules'} running."
@@ -256,6 +271,7 @@ def assess_installation(
         now,
         stalled=stalled,
     )
+    problems = _located(problems, visible)
 
     first_by_rule: dict[str, Problem] = {}
     for problem in problems:
@@ -273,6 +289,43 @@ def assess_installation(
         checked_at=now,
         providers={account.id: account.provider for account in overview.accounts},
     )
+
+
+def _located(problems: Sequence[Problem], rules: Sequence[SyncRuleSummary]) -> list[Problem]:
+    """The problems with their rule's name and, when the failing account tells, which calendar."""
+    by_id = {summary.rule.id.value: summary for summary in rules}
+    located = []
+    for problem in problems:
+        summary = by_id.get(problem.rule_id) if problem.rule_id is not None else None
+        if summary is None:
+            located.append(problem)
+            continue
+        side = _failing_side(summary, problem.account_id)
+        on_source = side is RuleSide.SOURCE
+        endpoint = summary.rule.source if on_source else summary.rule.destination
+        located.append(
+            replace(
+                problem,
+                rule_name=rule_name(summary),
+                side=side,
+                calendar=calendar_display_name(endpoint, summary.names) if side else None,
+            )
+        )
+    return located
+
+
+def _failing_side(summary: SyncRuleSummary, account_id: str | None) -> RuleSide | None:
+    """The side the failing account is on; None when it is on both, or on neither any more."""
+    source = summary.rule.source.connected_account_id.value == account_id
+    destination = summary.rule.destination.connected_account_id.value == account_id
+    if source == destination:
+        return None
+    return RuleSide.SOURCE if source else RuleSide.DESTINATION
+
+
+def _only(accounts: set[str]) -> str | None:
+    """The one account, or None when several share the problem and naming one would mislead."""
+    return next(iter(accounts)) if len(accounts) == 1 else None
 
 
 def _held_rule_ids(rules: Sequence[SyncRuleSummary]) -> set[str]:
@@ -393,9 +446,8 @@ def _stopped(
         if lapse is not None:
             problems.append(lapse)
             continue
-        lost_account = rule.state is SyncRuleState.ENABLED and bool(
-            _rule_accounts(summary) & disconnected
-        )
+        lost = _rule_accounts(summary) & disconnected
+        lost_account = rule.state is SyncRuleState.ENABLED and bool(lost)
         if rule.state not in {SyncRuleState.DEGRADED, SyncRuleState.REMOVING} and not lost_account:
             continue
         candidates = [
@@ -409,11 +461,22 @@ def _stopped(
         elif lost_account:
             problems.append(
                 Problem(
-                    ProblemKind.STOPPED, rule.id.value, "A calendar account needs reauthorization"
+                    ProblemKind.STOPPED,
+                    rule.id.value,
+                    "A calendar account needs reauthorization",
+                    step=IncidentStep.REAUTHORIZE,
+                    account_id=_only(lost),
                 )
             )
         else:
-            problems.append(Problem(ProblemKind.STOPPED, rule.id.value, "Stopped syncing"))
+            problems.append(
+                Problem(
+                    ProblemKind.STOPPED,
+                    rule.id.value,
+                    "Stopped syncing",
+                    step=IncidentStep.REVIEW_RULE,
+                )
+            )
     return problems
 
 
@@ -438,6 +501,8 @@ def _lapse_problem(
         cause=incident.cause if incident is not None else Cause.UNKNOWN,
         last_tried_at=incident.updated_at if incident else None,
         provider=lapsed[account],
+        step=(incident.step if incident else None) or IncidentStep.REAUTHORIZE,
+        account_id=_only(_rule_accounts(summary) & lapsed.keys()),
     )
 
 
@@ -452,6 +517,8 @@ def _incident_problem(kind: ProblemKind, incident: IncidentSummary, rule_id: str
         incident.cause,
         incident.updated_at,
         incident.provider,
+        incident.step,
+        incident.account_id,
     )
 
 
@@ -534,7 +601,11 @@ def _overdue(
             continue
         problems.append(
             Problem(
-                ProblemKind.OVERDUE, summary.rule.id.value, "Not synced in over a day", succeeded
+                ProblemKind.OVERDUE,
+                summary.rule.id.value,
+                "Not synced in over a day",
+                succeeded,
+                step=IncidentStep.REVIEW_RULE,
             )
         )
     return problems
@@ -547,6 +618,7 @@ def _blocked(overview: OperationsOverview) -> Problem:
         ProblemKind.BLOCKED,
         rules.pop() if len(rules) == 1 else None,
         f"{count} {'event' if count == 1 else 'events'} couldn't be synced",
+        step=IncidentStep.SEE_BLOCKED,
     )
 
 

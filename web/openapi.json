@@ -3187,6 +3187,21 @@
       },
       "ProblemResponse": {
         "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "calendar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar"
+          },
           "cause": {
             "anyOf": [
               {
@@ -3264,6 +3279,32 @@
             ],
             "title": "Rule Id"
           },
+          "rule_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Name"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source",
+                  "destination"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
           "since": {
             "anyOf": [
               {
@@ -3274,6 +3315,26 @@
               }
             ],
             "title": "Since"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reauthorize",
+                  "recover_rule",
+                  "review_rule",
+                  "see_blocked",
+                  "wait",
+                  "administrator",
+                  "see_history"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
           },
           "summary": {
             "title": "Summary",
@@ -3288,7 +3349,12 @@
           "message",
           "cause",
           "last_tried_at",
-          "provider"
+          "provider",
+          "rule_name",
+          "side",
+          "calendar",
+          "step",
+          "action"
         ],
         "title": "ProblemResponse",
         "type": "object"

@@ -24,10 +24,12 @@ from calendar_sync.interfaces.api.schemas.shared import (
     HintKindValue,
     IncidentCategoryValue,
     IncidentMessageResponse,
+    IncidentStepValue,
     LimitedResourceValue,
     ProblemKindValue,
     RecordedTimeResponse,
     RulePlaceValue,
+    RuleSideValue,
     RuleStopCauseValue,
     RunReasonValue,
     SourceComparisonValue,
@@ -49,6 +51,15 @@ class ProblemResponse(ApiResponse):
     """When that failure last happened, which is when the rule was last tried."""
     provider: str | None = None
     """The Provider Kind whose failure explains it; None when no provider failure does."""
+    rule_name: str | None
+    side: RuleSideValue | None
+    """Which of the rule's calendars failed; None when that is not known."""
+    calendar: str | None
+    """The name of the calendar on that side."""
+    step: IncidentStepValue | None
+    """The one next step, as a stable code; None for a stalled scheduler, or when nothing fits."""
+    action: str
+    """That step as an English sentence, for a monitor or an agent."""
 
 
 class DashboardResponse(ApiResponse):

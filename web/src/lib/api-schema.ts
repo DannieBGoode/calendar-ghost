@@ -2501,6 +2501,10 @@ export interface components {
         };
         /** ProblemResponse */
         ProblemResponse: {
+            /** Action */
+            action: string;
+            /** Calendar */
+            calendar: string | null;
             /** Cause */
             cause: ("api_disabled" | "quota_exceeded" | "oauth_client_invalid" | "access_revoked" | "calendar_forbidden" | "calendar_not_found" | "rate_limited" | "temporary" | "unknown") | null;
             /**
@@ -2515,8 +2519,14 @@ export interface components {
             provider: string | null;
             /** Rule Id */
             rule_id: string | null;
+            /** Rule Name */
+            rule_name: string | null;
+            /** Side */
+            side: ("source" | "destination") | null;
             /** Since */
             since: string | null;
+            /** Step */
+            step: ("reauthorize" | "recover_rule" | "review_rule" | "see_blocked" | "wait" | "administrator" | "see_history") | null;
             /** Summary */
             summary: string;
         };

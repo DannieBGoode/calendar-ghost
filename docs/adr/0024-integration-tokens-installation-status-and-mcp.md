@@ -164,3 +164,15 @@ excludes holds from Stopped problems, and exposes the hold cause and held count 
 Dashboard, and MCP. A grace itself is no status problem. PR 2 was inert; PR 3a supplied these
 readers. PR 3b activates production settlement with visible status, held-rule views, the keep form,
 and correct recovery actions together.
+
+## Amendment: problems say where and what to do (2026-12-23)
+
+A monitor that forwards an alert could name the rule, but not which calendar failed or what to do.
+Each problem now also carries `rule_name`, `side`, `calendar`, `step`, and `action`. Nothing new is
+stored. The side comes from the Connected Account the Incident already records: it is known only
+when that account holds exactly one of the rule's calendars, and otherwise null, never guessed.
+Calendars are named as elsewhere in the status, so an account email or calendar ID still never
+appears, and the Operator Overview shows its neutral labels. `step` is the domain's one next step
+(ADR 0033); `action` says it in English for readers that do not translate, and keeps ADR 0031's
+rule that a User is not told an administrator fixes a problem. The provider's own reason code is
+still only logged (ADR 0031).

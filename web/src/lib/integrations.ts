@@ -83,7 +83,7 @@ function statusExamples(i18n: I18n, origin: string): IntegrationExample[] {
     {
       title: i18n.t("settings.integrations.examples.uptimeKuma.title"),
       description: i18n.t("settings.integrations.examples.uptimeKuma.description"),
-      code: `URL: ${status}\nHeaders: {"Authorization": "Bearer <token>"}\nJson Query: needs_attention = false ? "OK" : summary\nExpected Value: OK`,
+      code: `URL: ${status}\nHeaders: {"Authorization": "Bearer <token>"}\nJson Query: needs_attention = false ? "OK" : summary & " " & problems[0].action\nExpected Value: OK`,
     },
     {
       title: i18n.t("settings.integrations.examples.homepage.title"),

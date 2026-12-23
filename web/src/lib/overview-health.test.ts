@@ -1,3 +1,4 @@
+import { NO_GUIDANCE } from "@/lib/problem-testing"
 import { describe, expect, it } from "vitest"
 
 import { testI18n } from "../i18n/testing"
@@ -37,7 +38,7 @@ const problem = (
   rule_id: string | null,
   summary: string,
   since: string | null = "2026-09-28T11:00:00Z",
-): ServerProblem => ({ kind, rule_id, summary, since, message: null, cause: null, last_tried_at: null, provider: "google" })
+): ServerProblem => ({ kind, rule_id, summary, since, message: null, cause: null, last_tried_at: null, provider: "google", ...NO_GUIDANCE })
 
 describe("overviewHealth", () => {
   it("names all-held rules without changing the server's paused verdict", () => {

@@ -11,7 +11,7 @@ import pytest
 
 from calendar_sync.application.identity.ports import IntegrationTokenScope
 from calendar_sync.application.operations.installation_hints import HintKind
-from calendar_sync.application.operations.status import ProblemKind, StatusVerdict
+from calendar_sync.application.operations.status import ProblemKind, RuleSide, StatusVerdict
 from calendar_sync.application.sync.locking import RuleWorkKind
 from calendar_sync.domain.audit import FoundBy, RunReason
 from calendar_sync.domain.causes import Cause
@@ -46,6 +46,7 @@ MIRRORS: dict[str, type[StrEnum]] = {
     "RunReasonValue": RunReason,
     "RuleStopCauseValue": RuleStopCause,
     "RulePlaceValue": RulePlace,
+    "RuleSideValue": RuleSide,
     "SourceComparisonValue": ComparisonKind,
     "StatusVerdictValue": StatusVerdict,
     "SyncIntervalValue": SyncInterval,

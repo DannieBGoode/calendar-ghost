@@ -1,3 +1,4 @@
+import { NO_GUIDANCE } from "@/lib/problem-testing"
 import { describe, expect, it } from "vitest"
 
 import { testI18n } from "../i18n/testing"
@@ -24,6 +25,7 @@ const problem = (kind: ServerProblem["kind"], summary: string): ServerProblem =>
   cause: null,
   last_tried_at: null,
   provider: "google",
+  ...NO_GUIDANCE,
 })
 
 describe("verdictTone", () => {
