@@ -322,6 +322,7 @@ def test_a_yearly_all_day_series_on_the_30th_is_written_as_it_repeats() -> None:
 
     body = projection_body(projection, RULE, SOURCE, "key-1")
 
+    assert body["recurrence"] is not None
     pattern = body["recurrence"]["pattern"]
     assert (pattern["type"], pattern["month"], pattern["dayOfMonth"]) == ("absoluteYearly", 11, 30)
     assert body["start"] == {"dateTime": "1989-11-30T00:00:00", "timeZone": "UTC"}
@@ -344,6 +345,7 @@ def test_a_series_projection_is_written_in_its_local_time_and_windows_zone() -> 
         "dateTime": "2026-10-12T09:00:00",
         "timeZone": "W. Europe Standard Time",
     }
+    assert body["recurrence"] is not None
     assert body["recurrence"]["pattern"] == {
         "type": "weekly",
         "interval": 1,
@@ -356,6 +358,7 @@ def test_a_series_projection_is_written_in_its_local_time_and_windows_zone() -> 
 def test_a_series_reads_back_with_the_lines_and_zone_it_was_written_with() -> None:
     lines = ("RRULE:FREQ=WEEKLY;WKST=SU;BYDAY=MO",)
     body = projection_body(_series_projection(lines), RULE, SOURCE, "key-1")
+    assert body["recurrence"] is not None
     # Graph answers the same pattern with every field at its default, and times in UTC.
     answered = item(
         type="seriesMaster",
@@ -387,6 +390,7 @@ def test_a_series_reads_back_with_the_lines_and_zone_it_was_written_with() -> No
 def test_a_series_edited_in_outlook_reads_as_it_now_is() -> None:
     lines = ("RRULE:FREQ=WEEKLY;WKST=SU;BYDAY=MO",)
     body = projection_body(_series_projection(lines), RULE, SOURCE, "key-1")
+    assert body["recurrence"] is not None
     edited = item(
         type="seriesMaster",
         recurrence={

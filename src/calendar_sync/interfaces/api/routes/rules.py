@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Mapping
 from datetime import timedelta
-from typing import Annotated, Any, Protocol
+from typing import Annotated, Any, Protocol, TypedDict
 
 from fastapi import APIRouter, Depends, status
 
@@ -61,6 +61,7 @@ from calendar_sync.domain.watches import CadenceReason
 from calendar_sync.interfaces.api.dependencies import available, current_user, user_services
 from calendar_sync.interfaces.api.problems import ApiProblem, problem, problem_from
 from calendar_sync.interfaces.api.schemas.shared import (
+    EffectiveCadenceValue,
     ProjectionChoice,
 )
 from calendar_sync.interfaces.api.schemas.sync import (
@@ -487,7 +488,12 @@ def _named_rule_response(rule: SyncRule, names: Mapping[CalendarEndpoint, str]) 
     }
 
 
-def _cadence_fields(reason: CadenceReason | None, poll_every: timedelta) -> dict[str, Any]:
+class _CadenceFields(TypedDict):
+    effective_cadence: EffectiveCadenceValue
+    poll_every_minutes: int
+
+
+def _cadence_fields(reason: CadenceReason | None, poll_every: timedelta) -> _CadenceFields:
     """How the rule syncs; a rule created since the cadences were read is not watched yet."""
     return {
         "effective_cadence": (reason or CadenceReason.WAITING_FOR_PROVIDER).value,

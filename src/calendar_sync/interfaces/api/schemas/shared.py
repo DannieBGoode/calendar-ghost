@@ -69,6 +69,10 @@ StatusVerdictValue = Literal[
 ]
 
 
+RuleStateValue = Literal["draft", "dry_run_validated", "enabled", "paused", "degraded", "disabled"]
+"""A rule's state as stored; "disabled" is one being removed."""
+
+
 RuleStopCauseValue = Literal["lapsed_authorization", "plan_hold"]
 
 
@@ -91,6 +95,12 @@ CauseValue = Literal[
 ]
 """Why a provider call failed (ADR 0031). A client that meets one it does not know shows it as
 unknown."""
+
+
+FailureKindValue = Literal[
+    "authentication", "authorization", "rate_limit", "temporary", "permanent", "infrastructure"
+]
+"""How a run's provider call failed, which decides whether it is tried again."""
 
 
 IncidentCategoryValue = Literal[

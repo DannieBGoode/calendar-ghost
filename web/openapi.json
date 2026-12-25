@@ -556,6 +556,10 @@
             "type": "integer"
           },
           "state": {
+            "enum": [
+              "connected",
+              "disconnected"
+            ],
             "title": "State",
             "type": "string"
           }
@@ -920,6 +924,11 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "missing",
+              "unexpected",
+              "incorrect_projection"
+            ],
             "title": "Kind",
             "type": "string"
           }
@@ -4184,6 +4193,14 @@
             "$ref": "#/components/schemas/NamedCalendarEndpointResponse"
           },
           "state": {
+            "enum": [
+              "draft",
+              "dry_run_validated",
+              "enabled",
+              "paused",
+              "degraded",
+              "disabled"
+            ],
             "title": "State",
             "type": "string"
           },
@@ -4354,6 +4371,14 @@
             "$ref": "#/components/schemas/CalendarEndpointPayload"
           },
           "state": {
+            "enum": [
+              "draft",
+              "dry_run_validated",
+              "enabled",
+              "paused",
+              "degraded",
+              "disabled"
+            ],
             "title": "State",
             "type": "string"
           },
@@ -4523,6 +4548,14 @@
             "$ref": "#/components/schemas/NamedCalendarEndpointResponse"
           },
           "state": {
+            "enum": [
+              "draft",
+              "dry_run_validated",
+              "enabled",
+              "paused",
+              "degraded",
+              "disabled"
+            ],
             "title": "State",
             "type": "string"
           },
@@ -4694,6 +4727,14 @@
           "failure_kind": {
             "anyOf": [
               {
+                "enum": [
+                  "authentication",
+                  "authorization",
+                  "rate_limit",
+                  "temporary",
+                  "permanent",
+                  "infrastructure"
+                ],
                 "type": "string"
               },
               {
@@ -5385,12 +5426,22 @@
             ]
           },
           "projection": {
+            "enum": [
+              "busy_only",
+              "copy_details"
+            ],
             "title": "Projection",
             "type": "string"
           },
           "running": {
             "anyOf": [
               {
+                "enum": [
+                  "preview",
+                  "sync",
+                  "reconciliation",
+                  "removal"
+                ],
                 "type": "string"
               },
               {
@@ -5403,6 +5454,14 @@
             "$ref": "#/components/schemas/StatusCalendarResponse"
           },
           "state": {
+            "enum": [
+              "draft",
+              "dry_run_validated",
+              "enabled",
+              "paused",
+              "degraded",
+              "disabled"
+            ],
             "title": "State",
             "type": "string"
           },

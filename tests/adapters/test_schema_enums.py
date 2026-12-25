@@ -26,11 +26,13 @@ from calendar_sync.domain.model import (
     ProjectionHandling,
     RuleStopCause,
     SyncAction,
+    SyncRuleState,
     TentativeEventPolicy,
     UnansweredInvitationPolicy,
 )
 from calendar_sync.domain.plan_hold import RulePlace
 from calendar_sync.domain.plans import AllowanceBasis, LimitedResource, SyncInterval
+from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.watches import Availability, CadenceReason
 from calendar_sync.interfaces.api.schemas import shared as schemas
 
@@ -39,6 +41,7 @@ MIRRORS: dict[str, type[StrEnum]] = {
     "CauseValue": Cause,
     "EffectiveCadenceValue": CadenceReason,
     "EmailTestStateValue": EmailTestState,
+    "FailureKindValue": ProviderFailureKind,
     "FoundByValue": FoundBy,
     "HintKindValue": HintKind,
     "IdentityEmailReasonValue": IdentityEmailReason,
@@ -55,6 +58,7 @@ MIRRORS: dict[str, type[StrEnum]] = {
     "RegistrationPolicyValue": RegistrationPolicy,
     "RoleValue": Role,
     "RunReasonValue": RunReason,
+    "RuleStateValue": SyncRuleState,
     "RuleStopCauseValue": RuleStopCause,
     "RulePlaceValue": RulePlace,
     "RuleSideValue": RuleSide,

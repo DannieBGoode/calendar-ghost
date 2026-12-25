@@ -16,7 +16,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from types import TracebackType
-from typing import Any, Protocol
+from typing import Protocol
 
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.errors import (
@@ -58,6 +58,7 @@ from calendar_sync.infrastructure.microsoft.translation import (
     OPERATION_PROPERTY,
     RULE_PROPERTY,
     SELECT,
+    EventBody,
     GraphTranslationError,
     Series,
     all_day_series_zone,
@@ -105,8 +106,6 @@ RESYNC_CODES = frozenset({"syncStateNotFound", "resyncRequired"})
 CROSSING_NEIGHBOURS = "ErrorOccurrenceCrossingBoundary"
 # A conditional write refused because the event changed since it was read.
 PRECONDITION_FAILED = 412
-
-Json = dict[str, Any]
 
 
 class AccessTokens(Protocol):
@@ -197,9 +196,9 @@ class OutlookCalendarProvider:
 
     def _follow(
         self, calendar: CalendarEndpoint, url: str, params: Mapping[str, str] | None = None
-    ) -> tuple[list[Mapping[str, Any]], str]:
+    ) -> tuple[list[Mapping[str, object]], str]:
         """Every entry of a delta round, and the delta link it ends with."""
-        entries: list[Mapping[str, Any]] = []
+        entries: list[Mapping[str, object]] = []
         token = self._token(calendar.connected_account_id)
         try:
             page = self._graph.request("calendarView.delta", "GET", url, token, params=params)
@@ -226,7 +225,7 @@ class OutlookCalendarProvider:
         started = self._clock.now()
         since = (cursor.since - MODIFIED_MARGIN).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         reported: dict[str, CalendarEvent] = {}
-        masters: dict[str, Mapping[str, Any]] = {}
+        masters: dict[str, Mapping[str, object]] = {}
         for item in self._events(calendar, {"$filter": f"lastModifiedDateTime ge {since}"}):
             self._sort(calendar, item, reported, masters)
         entries, link = self._follow(calendar, cursor.delta)
@@ -260,9 +259,9 @@ class OutlookCalendarProvider:
     def _sort(
         self,
         calendar: CalendarEndpoint,
-        item: Mapping[str, Any],
+        item: Mapping[str, object],
         reported: dict[str, CalendarEvent],
-        masters: dict[str, Mapping[str, Any]],
+        masters: dict[str, Mapping[str, object]],
     ) -> None:
         if item.get("type") == "seriesMaster":
             masters[str(item["id"])] = item
@@ -285,7 +284,7 @@ class OutlookCalendarProvider:
         return events
 
     def _series_events(
-        self, calendar: CalendarEndpoint, item: Mapping[str, Any], not_ended_before: datetime
+        self, calendar: CalendarEndpoint, item: Mapping[str, object], not_ended_before: datetime
     ) -> list[CalendarEvent]:
         master = _translate(item, calendar)
         if master.status is EventStatus.CANCELLED:
@@ -294,7 +293,7 @@ class OutlookCalendarProvider:
 
     def _events(
         self, calendar: CalendarEndpoint, params: Mapping[str, str]
-    ) -> Iterator[Mapping[str, Any]]:
+    ) -> Iterator[Mapping[str, object]]:
         token = self._token(calendar.connected_account_id)
         query = {"$select": SELECT, "$expand": EXPAND, "$top": PAGE_SIZE, **params}
         for page in self._graph.pages(
@@ -312,7 +311,7 @@ class OutlookCalendarProvider:
             item = self._read(reference.calendar, reference.event_id.value)
             return _translate(item, reference.calendar) if item is not None else None
 
-    def _read(self, calendar: CalendarEndpoint, event_id: str) -> Mapping[str, Any] | None:
+    def _read(self, calendar: CalendarEndpoint, event_id: str) -> Mapping[str, object] | None:
         token = self._token(calendar.connected_account_id)
         try:
             return self._graph.request(
@@ -386,7 +385,7 @@ class OutlookCalendarProvider:
         projection: EventProjection,
         operation_key: str,
     ) -> CalendarEvent:
-        def read() -> tuple[CalendarEvent, Json]:
+        def read() -> tuple[CalendarEvent, EventBody]:
             existing = self.get_event(destination)
             if existing is None or not _owned(existing.managed_origin, rule_id, source):
                 raise _mismatch("Outlook event does not carry compatible ownership metadata")
@@ -546,7 +545,7 @@ class OutlookCalendarProvider:
 
     def _live_span(
         self,
-        item: Mapping[str, Any],
+        item: Mapping[str, object],
         series: EventRef,
         shape: Series | None,
         last: datetime | None,
@@ -590,7 +589,7 @@ class OutlookCalendarProvider:
 
     def _exceptions(
         self,
-        item: Mapping[str, Any],
+        item: Mapping[str, object],
         master: CalendarEvent,
         not_ended_before: datetime,
     ) -> list[CalendarEvent]:
@@ -622,7 +621,7 @@ class OutlookCalendarProvider:
         return exceptions
 
     def _moved_edge(
-        self, series: EventRef, item: Mapping[str, Any], shape: Series, start: OccurrenceStart
+        self, series: EventRef, item: Mapping[str, object], shape: Series, start: OccurrenceStart
     ) -> CalendarEvent | None:
         """A first or last occurrence moved beyond the listing, found wherever Outlook lets it
         go; None when it is not there either, or the occurrence is not an edge. An answer cut
@@ -645,7 +644,7 @@ class OutlookCalendarProvider:
     def _instances(
         self,
         series: EventRef,
-        master: Mapping[str, Any],
+        master: Mapping[str, object],
         after: datetime,
         before: datetime,
     ) -> tuple[list[CalendarEvent], bool]:
@@ -680,7 +679,7 @@ class OutlookCalendarProvider:
     ) -> CalendarEvent:
         body = occurrence_body(projection, rule_id, source_series, operation_key, original_start)
 
-        def read() -> tuple[CalendarEvent, Json]:
+        def read() -> tuple[CalendarEvent, EventBody]:
             instance = self._owned_occurrence(
                 destination_series, original_start, source_series, rule_id
             )
@@ -703,8 +702,8 @@ class OutlookCalendarProvider:
         return _written(written, body, calendar)
 
     def _patch_as_read(
-        self, account: ConnectedAccountId, read: Callable[[], tuple[CalendarEvent, Json]]
-    ) -> tuple[Json, Json]:
+        self, account: ConnectedAccountId, read: Callable[[], tuple[CalendarEvent, EventBody]]
+    ) -> tuple[Mapping[str, object], EventBody]:
         """PATCH the version of an item `read` found writable, with its guest checks.
 
         Someone may invite guests, or Outlook change the item itself, as it does shortly after
@@ -895,13 +894,13 @@ def _kind(error: GraphRefusal | TokenRefusal) -> ProviderFailureKind:
 
 
 def _translate(
-    item: Mapping[str, Any], calendar: CalendarEndpoint, *, series_zone: str | None = None
+    item: Mapping[str, object], calendar: CalendarEndpoint, *, series_zone: str | None = None
 ) -> CalendarEvent:
     return to_domain_event(item, calendar, series_zone=series_zone)
 
 
 def _written(
-    answer: Mapping[str, Any], body: Mapping[str, Any], calendar: CalendarEndpoint
+    answer: Mapping[str, object], body: EventBody, calendar: CalendarEndpoint
 ) -> CalendarEvent:
     return _translate(
         {**answer, "singleValueExtendedProperties": body["singleValueExtendedProperties"]},
@@ -909,7 +908,7 @@ def _written(
     )
 
 
-def _required_id(item: Mapping[str, Any]) -> str:
+def _required_id(item: Mapping[str, object]) -> str:
     event_id = item.get("id")
     if not isinstance(event_id, str) or not event_id:
         raise GraphRefusal(None)
@@ -943,7 +942,7 @@ def _event_path(reference: EventRef) -> str:
     return f"{_calendar_path(reference.calendar)}/events/{reference.event_id.value}"
 
 
-def _series_zone(item: Mapping[str, Any]) -> str | None:
+def _series_zone(item: Mapping[str, object]) -> str | None:
     """The IANA zone that names the series' occurrences: a timed one's own, and for an all-day
     one the zone its days fall in."""
     if item.get("isAllDay"):
@@ -984,7 +983,7 @@ def _is_edge(shape: Series, original: OccurrenceStart) -> bool:
 
 
 def _spans(
-    master: Mapping[str, Any], after: datetime, before: datetime
+    master: Mapping[str, object], after: datetime, before: datetime
 ) -> list[tuple[datetime, datetime]]:
     """The windows a series' instances from `after` to `before` are listed in: one, or for a
     series without end, consecutive windows of at most ENDLESS_SPAN, the latest first."""
@@ -1012,7 +1011,7 @@ def _last_end(shape: Series) -> datetime | None:
     return shape.instant(shape.start_of(final[0])) + shape.duration
 
 
-def _reaches(item: Mapping[str, Any], not_ended_before: datetime) -> bool:
+def _reaches(item: Mapping[str, object], not_ended_before: datetime) -> bool:
     """Whether a listed single event or series reaches the window; a series that cannot be
     expanded is assumed to."""
     if item.get("type") == "seriesMaster":

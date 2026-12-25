@@ -32,7 +32,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, cast
+from typing import Any
 
 import httpx
 
@@ -43,7 +43,9 @@ from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.model import ConnectedAccountId
 from calendar_sync.domain.plans import NO_LIMITS, PlanLimits, SyncInterval
 from calendar_sync.infrastructure.clock import SystemClock
+from calendar_sync.infrastructure.google.oauth import GoogleOAuthService
 from calendar_sync.infrastructure.identifiers import UuidIdGenerator
+from calendar_sync.infrastructure.microsoft.oauth import MicrosoftOAuthService
 from calendar_sync.infrastructure.persistence.accounts import SqliteConnectedAccountStore
 from calendar_sync.infrastructure.security import CredentialCipher
 
@@ -866,7 +868,10 @@ def connect() -> Live:
     )
     directory = calendar_providers(settings, store, clock)
     outlook, google = directory.of(ProviderKind.OUTLOOK), directory.of(ProviderKind.GOOGLE)
-    if outlook is None or outlook.calendars is None or google is None or google.calendars is None:
+    outlook_oauth, google_oauth = outlook and outlook.calendars, google and google.calendars
+    if not isinstance(outlook_oauth, MicrosoftOAuthService) or not isinstance(
+        google_oauth, GoogleOAuthService
+    ):
         raise SystemExit("Configure both Google and Microsoft in the environment first.")
     api = httpx.Client(
         base_url=os.environ.get("CALENDAR_GHOST_URL", "http://127.0.0.1:8000"), timeout=900
@@ -888,8 +893,8 @@ def connect() -> Live:
     google_id = ConnectedAccountId(accounts["google"][0])
     return Live(
         api=api,
-        outlook_token=lambda: outlook.calendars.access_token(outlook_id),  # type: ignore[union-attr]
-        google=cast(Any, google.calendars).service_for(google_id),
+        outlook_token=lambda: outlook_oauth.access_token(outlook_id),
+        google=google_oauth.service_for(google_id),
         outlook_account=outlook_id.value,
         google_account=google_id.value,
     )

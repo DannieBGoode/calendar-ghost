@@ -199,7 +199,12 @@ def test_a_change_keeps_its_fields_and_previous_title_plain_and_seals_the_rest(
     assert values is not None
     assert values["description"] == {"before": "Sensitive description", "after": "Dial in: 1234#"}
     assert values["guests"] == {"added": ["cleo@example.com"], "removed": ["ben@example.com"]}
-    assert values["time"]["after"]["starts"] == (NOW + timedelta(hours=1)).isoformat()
+    assert values["time"]["after"] == {
+        "all_day": False,
+        "starts": (NOW + timedelta(hours=1)).isoformat(),
+        "ends": (NOW + timedelta(hours=2)).isoformat(),
+        "time_zone": None,
+    }
     assert "title" not in values
 
 

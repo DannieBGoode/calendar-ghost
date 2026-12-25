@@ -4,7 +4,6 @@ import json
 import logging
 import os
 from collections.abc import Mapping
-from typing import Any, cast
 from urllib.parse import urlparse
 
 from google.auth.exceptions import RefreshError
@@ -32,6 +31,7 @@ from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.model import ConnectedAccountId
 from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.infrastructure.google.causes import cause_of, status_code
+from calendar_sync.infrastructure.google.client import CalendarClient
 from calendar_sync.infrastructure.oauth import (
     OAuthClientConfig,
     OAuthStates,
@@ -118,7 +118,7 @@ class GoogleOAuthService:
                 "Google Calendar permission is required to connect this account"
             )
         try:
-            service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
+            service = _calendar_client(credentials)
             calendars = self._calendar_items(service)
         except Exception as error:
             if status_code(error) in {401, 403}:
@@ -201,9 +201,8 @@ class GoogleOAuthService:
             ),
         )
 
-    def service_for(self, account_id: ConnectedAccountId) -> Any:
-        credentials = self._credentials(account_id)
-        return build("calendar", "v3", credentials=credentials, cache_discovery=False)
+    def service_for(self, account_id: ConnectedAccountId) -> CalendarClient:
+        return _calendar_client(self._credentials(account_id))
 
     def _credentials(self, account_id: ConnectedAccountId) -> Credentials:
         """Usable credentials, refreshing an expired access token once and keeping the new one.
@@ -212,11 +211,8 @@ class GoogleOAuthService:
         """
         with self._refresh_locks.of(account_id):
             stored = self._accounts.credential_json(account_id)
-            credentials = cast(
-                Credentials,
-                Credentials.from_authorized_user_info(  # type: ignore[no-untyped-call]
-                    json.loads(stored), scopes=CALENDAR_SCOPES
-                ),
+            credentials: Credentials = Credentials.from_authorized_user_info(  # type: ignore[no-untyped-call]
+                json.loads(stored), scopes=CALENDAR_SCOPES
             )
             if not credentials.valid:
                 credentials.refresh(Request())  # type: ignore[no-untyped-call]
@@ -253,8 +249,8 @@ class GoogleOAuthService:
         return pkce_verifier(self._verifier_key, PKCE_PURPOSE, state)
 
     @staticmethod
-    def _calendar_items(service: Any) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
+    def _calendar_items(service: CalendarClient) -> list[dict[str, object]]:
+        items: list[dict[str, object]] = []
         page_token: str | None = None
         while True:
             response = service.calendarList().list(pageToken=page_token).execute()
@@ -270,7 +266,12 @@ class GoogleOAuthService:
             )
 
 
-def discovered_calendar(item: Mapping[str, Any]) -> DiscoveredCalendar:
+def _calendar_client(credentials: Credentials) -> CalendarClient:
+    client: CalendarClient = build("calendar", "v3", credentials=credentials, cache_discovery=False)
+    return client
+
+
+def discovered_calendar(item: Mapping[str, object]) -> DiscoveredCalendar:
     """One Google calendar list entry, without Google's access-role vocabulary."""
     summary = item.get("summary")
     named = isinstance(summary, str) and bool(summary.strip())

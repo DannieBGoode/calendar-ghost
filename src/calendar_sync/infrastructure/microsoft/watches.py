@@ -26,7 +26,6 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from threading import Lock
-from typing import Any
 
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.watch_ports import (
@@ -217,7 +216,7 @@ class OutlookCalendarWatcher:
             self._owners[key] = (owner, now)
         return owner
 
-    def _find(self, account: ConnectedAccountId, address: str) -> Mapping[str, Any] | None:
+    def _find(self, account: ConnectedAccountId, address: str) -> Mapping[str, object] | None:
         """The subscription to the mailbox's events whose notification URL is exactly
         `address`, among those this application holds for the signed-in mailbox."""
         token = self._tokens.access_token(account)
@@ -300,7 +299,7 @@ def _notice(registration_id: WatchRegistrationId, item: object) -> WatchNotice:
     return WatchNotice(registration_id, token, handle, kind)
 
 
-def _receipt(item: Mapping[str, Any], fallback: datetime | None) -> Receipt | None:
+def _receipt(item: Mapping[str, object], fallback: datetime | None) -> Receipt | None:
     """A subscription as upkeep records it. Graph validated its address before creating it, so
     delivery is proven."""
     handle = item.get("id")
@@ -315,7 +314,7 @@ def _names(address: str, registration_id: WatchRegistrationId) -> bool:
     return address.endswith(f"/{registration_id.value}")
 
 
-def _resource(item: Mapping[str, Any]) -> str:
+def _resource(item: Mapping[str, object]) -> str:
     return str(item.get("resource") or "").strip("/").lower()
 
 

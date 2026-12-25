@@ -78,9 +78,10 @@ def test_managed_origin_round_trips_through_google_private_properties() -> None:
     assert source_time is not None
     projection = EventProjection(source_time, "Busy")
     payload = projection_payload(projection, SyncRuleId("rule-1"), source, "operation-1")
-    payload.update({"id": "destination", "etag": "revision"})
 
-    translated = to_domain_event(payload, endpoint("work", "destination"))
+    translated = to_domain_event(
+        {**payload, "id": "destination", "etag": "revision"}, endpoint("work", "destination")
+    )
 
     assert translated.managed_origin is not None
     assert translated.managed_origin.source == source

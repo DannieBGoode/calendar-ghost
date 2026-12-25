@@ -4,7 +4,6 @@ import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from google.auth.exceptions import RefreshError, TransportError
 
@@ -35,6 +34,12 @@ from calendar_sync.infrastructure.google.causes import (
     status_code,
     unanswered,
 )
+from calendar_sync.infrastructure.google.client import (
+    EventsClient,
+    EventsQuery,
+    GoogleRequest,
+    InstancesQuery,
+)
 from calendar_sync.infrastructure.google.guide import GOOGLE
 from calendar_sync.infrastructure.google.translation import (
     OPERATION_PROPERTY,
@@ -46,15 +51,13 @@ from calendar_sync.infrastructure.google.translation import (
 from calendar_sync.infrastructure.provider_calls import CredentialReads, record_call
 from calendar_sync.infrastructure.retry_after import retry_after_seconds
 
-GoogleServiceFactory = Callable[[ConnectedAccountId], Any]
-
 
 class GoogleCalendarProvider:
     """Google Calendar implementation of every application calendar role (CalendarProvider)."""
 
     def __init__(
         self,
-        service_for: GoogleServiceFactory,
+        service_for: Callable[[ConnectedAccountId], EventsClient],
         clock: Clock | None = None,
         timer: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -64,12 +67,12 @@ class GoogleCalendarProvider:
         # Seconds from an arbitrary start, for timing calls; the clock tells wall time.
         self._timer = timer
 
-    def _service(self, account: ConnectedAccountId) -> Any:
+    def _service(self, account: ConnectedAccountId) -> EventsClient:
         """The account's Calendar service, built from its credentials as they are now."""
         self._credentials_read.record(account, self._clock.now())
         return self._service_for(account)
 
-    def _call(self, operation: str, request: Any) -> Any:
+    def _call[Answer](self, operation: str, request: GoogleRequest[Answer]) -> Answer:
         """Send one Google request, tallying and logging it by its operation name alone."""
         return send(operation, request, self._timer)
 
@@ -79,7 +82,7 @@ class GoogleCalendarProvider:
         cursor: str | None,
         not_ended_before: datetime,
     ) -> ProviderChangeSet:
-        parameters: dict[str, Any] = {
+        parameters: EventsQuery = {
             "calendarId": source.calendar_id.value,
             "showDeleted": True,
             "singleEvents": False,
@@ -264,9 +267,7 @@ class GoogleCalendarProvider:
             },
         )
 
-    def _list(
-        self, calendar: CalendarEndpoint, parameters: dict[str, Any]
-    ) -> Sequence[CalendarEvent]:
+    def _list(self, calendar: CalendarEndpoint, parameters: EventsQuery) -> Sequence[CalendarEvent]:
         """Every page of one events.list request, without asking for a synchronization token."""
         try:
             events_api = self._service(calendar.connected_account_id).events()
@@ -286,7 +287,7 @@ class GoogleCalendarProvider:
     ) -> CalendarEvent | None:
         # No maxResults: Google pages before it filters by originalStart, so a one-result page
         # comes back empty for an occurrence that was moved and absence would be reported.
-        parameters: dict[str, Any] = {
+        parameters: InstancesQuery = {
             "calendarId": series.calendar.calendar_id.value,
             "eventId": series.event_id.value,
             "originalStart": format_occurrence_start(original_start),
@@ -334,7 +335,7 @@ class GoogleCalendarProvider:
         wanted = set(original_starts)
         if not wanted:
             return {}
-        parameters: dict[str, Any] = {
+        parameters: InstancesQuery = {
             "calendarId": series.calendar.calendar_id.value,
             "eventId": series.event_id.value,
             "showDeleted": True,
@@ -376,7 +377,7 @@ class GoogleCalendarProvider:
         policy: TransformationPolicy,
         not_ended_before: datetime | None = None,
     ) -> bool:
-        parameters: dict[str, Any] = {
+        parameters: InstancesQuery = {
             "calendarId": series.calendar.calendar_id.value,
             "eventId": series.event_id.value,
             "showDeleted": False,
@@ -420,7 +421,7 @@ class GoogleCalendarProvider:
     def occurrence_exceptions(
         self, series: EventRef, not_ended_before: datetime
     ) -> Sequence[CalendarEvent]:
-        parameters: dict[str, Any] = {
+        parameters: InstancesQuery = {
             "calendarId": series.calendar.calendar_id.value,
             "eventId": series.event_id.value,
             "showDeleted": True,
@@ -581,7 +582,9 @@ def _owned(origin: ManagedOrigin | None, rule_id: SyncRuleId, source: EventRef) 
     return origin is not None and origin.rule_id == rule_id and origin.source == source
 
 
-def send(operation: str, request: Any, timer: Callable[[], float]) -> Any:
+def send[Answer](
+    operation: str, request: GoogleRequest[Answer], timer: Callable[[], float]
+) -> Answer:
     """Send one Google request, tallying and logging it by its operation name alone."""
     started = timer()
     status: int | None = 200

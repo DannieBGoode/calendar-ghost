@@ -1638,8 +1638,11 @@ export interface components {
             provider: string;
             /** Rule Count */
             rule_count: number;
-            /** State */
-            state: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "connected" | "disconnected";
         };
         /** CreateRuleRequest */
         CreateRuleRequest: {
@@ -1775,8 +1778,11 @@ export interface components {
         DriftResponse: {
             /** Detail */
             detail: string;
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "missing" | "unexpected" | "incorrect_projection";
         };
         /** EmailChangeAcceptedResponse */
         EmailChangeAcceptedResponse: {
@@ -2821,8 +2827,11 @@ export interface components {
             rule_limit: number | null;
             running: components["schemas"]["RuleWorkResponse"] | null;
             source: components["schemas"]["NamedCalendarEndpointResponse"];
-            /** State */
-            state: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "dry_run_validated" | "enabled" | "paused" | "degraded" | "disabled";
             /** Stop Cause */
             stop_cause: ("lapsed_authorization" | "plan_hold") | null;
             /** Sync All Day Events */
@@ -2880,8 +2889,11 @@ export interface components {
             /** Reprojection Required */
             reprojection_required: boolean;
             source: components["schemas"]["CalendarEndpointPayload"];
-            /** State */
-            state: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "dry_run_validated" | "enabled" | "paused" | "degraded" | "disabled";
             /** Stop Cause */
             stop_cause: ("lapsed_authorization" | "plan_hold") | null;
             /** Sync All Day Events */
@@ -2938,8 +2950,11 @@ export interface components {
             reprojection_required: boolean;
             running: components["schemas"]["RuleWorkResponse"] | null;
             source: components["schemas"]["NamedCalendarEndpointResponse"];
-            /** State */
-            state: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "dry_run_validated" | "enabled" | "paused" | "degraded" | "disabled";
             /** Stop Cause */
             stop_cause: ("lapsed_authorization" | "plan_hold") | null;
             /** Sync All Day Events */
@@ -2990,7 +3005,7 @@ export interface components {
             /** Drift */
             drift: number;
             /** Failure Kind */
-            failure_kind: string | null;
+            failure_kind: ("authentication" | "authorization" | "rate_limit" | "temporary" | "permanent" | "infrastructure") | null;
             /** Failure Provider */
             failure_provider: string | null;
             /** Full Run */
@@ -3204,13 +3219,19 @@ export interface components {
             /** Name */
             name: string;
             problem: components["schemas"]["ProblemResponse"] | null;
-            /** Projection */
-            projection: string;
+            /**
+             * Projection
+             * @enum {string}
+             */
+            projection: "busy_only" | "copy_details";
             /** Running */
-            running: string | null;
+            running: ("preview" | "sync" | "reconciliation" | "removal") | null;
             source: components["schemas"]["StatusCalendarResponse"];
-            /** State */
-            state: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "dry_run_validated" | "enabled" | "paused" | "degraded" | "disabled";
             /** Stop Cause */
             stop_cause: ("lapsed_authorization" | "plan_hold") | null;
         };

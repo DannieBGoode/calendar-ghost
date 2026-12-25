@@ -14,7 +14,6 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
 from urllib.parse import urlencode
 
 import httpx
@@ -276,7 +275,7 @@ class MicrosoftOAuthService:
             raise TokenRefusal(response.status_code)
         return body
 
-    def _credentials(self, tokens: Mapping[str, Any]) -> Json:
+    def _credentials(self, tokens: Mapping[str, object]) -> Json:
         lifetime = tokens.get("expires_in")
         seconds = lifetime if isinstance(lifetime, int) else 0
         return {
@@ -299,7 +298,7 @@ class MicrosoftOAuthService:
         return items
 
 
-def discovered_calendar(item: Mapping[str, Any]) -> DiscoveredCalendar:
+def discovered_calendar(item: Mapping[str, object]) -> DiscoveredCalendar:
     """One Outlook calendar, as rules may use it. A calendar the account may not edit is a
     source only, as Graph's `canEdit` says."""
     name = _text(item.get("name"))
@@ -320,7 +319,7 @@ def _grants_calendars(scope: object) -> bool:
     return any(granted.rsplit("/", 1)[-1] == CALENDAR_SCOPE for granted in scope.split())
 
 
-def _account_address(me: Mapping[str, Any], id_token: object) -> str | None:
+def _account_address(me: Mapping[str, object], id_token: object) -> str | None:
     """The account's address: Graph's `mail`, else its sign-in name, else the ID token's.
     Microsoft documents these as display values that may change (ADR 0034)."""
     claims = id_token_claims(id_token)

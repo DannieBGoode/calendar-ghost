@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, date, datetime
-from typing import Any
 
 from calendar_sync.domain.guests import Guest
 from calendar_sync.domain.model import (
@@ -25,6 +24,7 @@ from calendar_sync.domain.model import (
     TimedInterval,
     occurrence_start,
 )
+from calendar_sync.infrastructure.google.client import EventBody
 
 RULE_PROPERTY = "gcs_rule_id"
 SOURCE_ACCOUNT_PROPERTY = "gcs_source_account_id"
@@ -38,7 +38,7 @@ class GoogleEventTranslationError(ValueError):
     pass
 
 
-def to_domain_event(payload: Mapping[str, Any], endpoint: CalendarEndpoint) -> CalendarEvent:
+def to_domain_event(payload: Mapping[str, object], endpoint: CalendarEndpoint) -> CalendarEvent:
     event_id = _required_string(payload, "id")
     revision = str(payload.get("etag") or payload.get("updated") or event_id)
     status = (
@@ -84,7 +84,7 @@ def to_domain_event(payload: Mapping[str, Any], endpoint: CalendarEndpoint) -> C
     )
 
 
-def _guests(payload: Mapping[str, Any]) -> tuple[tuple[str, ...] | None, tuple[Guest, ...]]:
+def _guests(payload: Mapping[str, object]) -> tuple[tuple[str, ...] | None, tuple[Guest, ...]]:
     """Identify guests for Activity and make only a complete, visible list shareable."""
     if payload.get("attendeesOmitted") is True:
         return None, ()
@@ -118,7 +118,7 @@ _RESPONSES = {
 }
 
 
-def _response(payload: Mapping[str, Any]) -> InvitationResponse:
+def _response(payload: Mapping[str, object]) -> InvitationResponse:
     """The calendar's own answer: Google marks its attendee entry `self`.
 
     Without one, the calendar was not invited, so the event is its own; an unknown answer keeps
@@ -133,7 +133,7 @@ def _response(payload: Mapping[str, Any]) -> InvitationResponse:
     return InvitationResponse.ACCEPTED
 
 
-def _conferencing(payload: Mapping[str, Any]) -> tuple[str, ...]:
+def _conferencing(payload: Mapping[str, object]) -> tuple[str, ...]:
     """Every conferencing entry point, including the Google Meet link."""
     uris: set[str] = set()
     link = payload.get("hangoutLink")
@@ -157,9 +157,9 @@ def projection_payload(
     operation_key: str,
     *,
     original_start: OccurrenceStart | None = None,
-) -> dict[str, Any]:
+) -> EventBody:
     start, end = _time_payload(projection)
-    body: dict[str, Any] = {
+    body: EventBody = {
         "summary": projection.title,
         "description": projection.description,
         "location": projection.location,
@@ -184,7 +184,7 @@ def projection_payload(
     return body
 
 
-def _parse_time(payload: Mapping[str, Any], *, allow_missing: bool = False) -> EventTime | None:
+def _parse_time(payload: Mapping[str, object], *, allow_missing: bool = False) -> EventTime | None:
     start = payload.get("start")
     end = payload.get("end")
     if not isinstance(start, Mapping) or not isinstance(end, Mapping):
@@ -221,7 +221,7 @@ def _time_payload(projection: EventProjection) -> tuple[dict[str, str], dict[str
     return start, end
 
 
-def _managed_origin(payload: Mapping[str, Any]) -> ManagedOrigin | None:
+def _managed_origin(payload: Mapping[str, object]) -> ManagedOrigin | None:
     extended = payload.get("extendedProperties")
     if not isinstance(extended, Mapping):
         return None
@@ -245,7 +245,7 @@ def _managed_origin(payload: Mapping[str, Any]) -> ManagedOrigin | None:
     return ManagedOrigin(SyncRuleId(rule), EventRef(source_endpoint, EventId(event)))
 
 
-def _time_zone(value: Mapping[str, Any]) -> str | None:
+def _time_zone(value: Mapping[str, object]) -> str | None:
     zone = value.get("timeZone")
     return zone if isinstance(zone, str) and zone.strip() else None
 
@@ -256,7 +256,7 @@ def format_occurrence_start(value: OccurrenceStart) -> str:
     return value.isoformat()
 
 
-def _parse_original_start(value: Mapping[str, Any]) -> OccurrenceStart | None:
+def _parse_original_start(value: Mapping[str, object]) -> OccurrenceStart | None:
     timed = value.get("dateTime")
     if isinstance(timed, str):
         return occurrence_start(_parse_datetime(timed))
@@ -266,7 +266,7 @@ def _parse_original_start(value: Mapping[str, Any]) -> OccurrenceStart | None:
     return None
 
 
-def _required_string(payload: Mapping[str, Any], key: str) -> str:
+def _required_string(payload: Mapping[str, object], key: str) -> str:
     value = payload.get(key)
     if not isinstance(value, str) or not value:
         raise GoogleEventTranslationError(f"Google event is missing {key}")

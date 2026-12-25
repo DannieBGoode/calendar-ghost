@@ -40,7 +40,7 @@ def proof_valid(value: str) -> bool:
     return re.fullmatch(r"[A-Za-z0-9_-]{43,128}", value) is not None
 
 
-def context_json(context: FlowContext) -> dict[str, Any]:
+def context_json(context: FlowContext) -> dict[str, object]:
     invitation, owner = context.invitation, context.owner
     return {
         "invitation": [invitation.token_hash, invitation.email] if invitation else None,

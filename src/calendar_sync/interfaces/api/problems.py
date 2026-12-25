@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
@@ -390,7 +389,7 @@ async def _validation_problem(_request: Request, error: Exception) -> JSONRespon
             # Extra object keys are also untrusted inputs; never return their names.
             if item["type"] == "extra_forbidden":
                 item["loc"] = ("body",)
-    params: dict[str, Any] = {}
+    params: dict[str, ParamValue] = {}
     if errors:
         first = errors[0]
         params = {"field": str(first["loc"][-1]), "reason": first["type"]}

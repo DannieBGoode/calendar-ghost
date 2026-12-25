@@ -17,7 +17,6 @@ import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass
 from threading import Lock
-from typing import Any
 
 from calendar_sync.application.identity.errors import UserDisabled
 from calendar_sync.application.sync.account_ports import AuthorizedAccount
@@ -98,7 +97,7 @@ def pkce_challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-def id_token_claims(id_token: object) -> Mapping[str, Any]:
+def id_token_claims(id_token: object) -> Mapping[str, object]:
     """The claims of an ID token that came straight from the provider's token endpoint over TLS,
     which OpenID Connect accepts in place of signature validation. They only label the account
     and never authorize anything; an unreadable token claims nothing."""

@@ -30,17 +30,20 @@ from calendar_sync.interfaces.api.schemas.shared import (
     IncidentStepValue,
     InstallationIncidentKindValue,
     LimitedResourceValue,
+    PrivacyPolicy,
     ProblemKindValue,
     RecordedTimeResponse,
     RoleValue,
     RulePlaceValue,
     RuleSideValue,
+    RuleStateValue,
     RuleStopCauseValue,
     RunReasonValue,
     SourceComparisonValue,
     StatusVerdictValue,
     SyncIntervalValue,
     UserStateValue,
+    WorkKind,
 )
 
 
@@ -237,13 +240,13 @@ class StatusCalendarResponse(ApiResponse):
 class StatusRuleResponse(ApiResponse):
     id: str
     name: str
-    state: str
+    state: RuleStateValue
     stop_cause: RuleStopCauseValue | None
     source: StatusCalendarResponse
     destination: StatusCalendarResponse
-    projection: str
+    projection: PrivacyPolicy
     last_succeeded_at: str | None
-    running: str | None
+    running: WorkKind | None
     problem: ProblemResponse | None
 
 

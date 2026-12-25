@@ -12,7 +12,7 @@ from collections import deque
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Literal, TypedDict
 from zoneinfo import ZoneInfo
 
 from calendar_sync.application.sync.errors import UnsupportedProjection
@@ -86,7 +86,28 @@ to, and anything unknown count as accepted."""
 
 logger = logging.getLogger(__name__)
 
-Json = dict[str, Any]
+Json = dict[str, object]
+
+
+class EventBody(TypedDict, total=False):
+    """Every property a projection may write. It has no attendees, and what could email anyone or
+    open a meeting is only ever off (ADR 0034)."""
+
+    subject: str
+    body: dict[str, str]
+    location: dict[str, str]
+    showAs: Literal["busy"]
+    sensitivity: Literal["normal"]
+    isReminderOn: Literal[False]
+    isOnlineMeeting: Literal[False]
+    responseRequested: Literal[False]
+    allowNewTimeProposals: Literal[False]
+    isAllDay: bool
+    start: dict[str, str]
+    end: dict[str, str]
+    recurrence: dict[str, Json] | None
+    singleValueExtendedProperties: list[dict[str, str]]
+    transactionId: str
 
 
 class GraphTranslationError(ValueError):
@@ -104,7 +125,7 @@ def property_filter(property_id: str, value: str) -> str:
 
 
 def to_domain_event(
-    item: Mapping[str, Any], endpoint: CalendarEndpoint, *, series_zone: str | None = None
+    item: Mapping[str, object], endpoint: CalendarEndpoint, *, series_zone: str | None = None
 ) -> CalendarEvent:
     """One Graph event; `series_zone` is the IANA zone of the series an occurrence belongs to,
     when the caller read its master."""
@@ -174,7 +195,7 @@ def cancelled_occurrence_reference(reference: EventRef) -> tuple[EventRef, Occur
     return EventRef(reference.calendar, EventId(series_id)), start
 
 
-def _recurrence(item: Mapping[str, Any]) -> tuple[Recurrence | None, str | None]:
+def _recurrence(item: Mapping[str, object]) -> tuple[Recurrence | None, str | None]:
     """A master's iCalendar lines and IANA zone. A projection reads as written, by what its own
     origin recorded, while Outlook still holds exactly that; otherwise as Outlook holds it."""
     graph_recurrence = item.get("recurrence")
@@ -197,7 +218,7 @@ def _recurrence(item: Mapping[str, Any]) -> tuple[Recurrence | None, str | None]
     return Recurrence(to_ical(rule, _local_start(item, zone))), zone
 
 
-def all_day_series_zone(item: Mapping[str, Any]) -> str | None:
+def all_day_series_zone(item: Mapping[str, object]) -> str | None:
     """The IANA zone an all-day series' days fall in: its recurrence's zone, else the zone it
     started in; None when neither has a name this release knows. Monday in Paris is Monday
     there, though Graph answers in UTC."""
@@ -210,14 +231,16 @@ def all_day_series_zone(item: Mapping[str, Any]) -> str | None:
     return iana_zone(windows)
 
 
-def _series_windows_zone(item: Mapping[str, Any], recurrence: Mapping[str, Any]) -> str | None:
+def _series_windows_zone(
+    item: Mapping[str, object], recurrence: Mapping[str, object]
+) -> str | None:
     range_ = recurrence.get("range")
     zone = range_.get("recurrenceTimeZone") if isinstance(range_, Mapping) else None
     return str(zone) if zone else _optional(item.get("originalStartTimeZone"))
 
 
 def _written_series(
-    item: Mapping[str, Any], actual: SeriesRule, windows: str | None
+    item: Mapping[str, object], actual: SeriesRule, windows: str | None
 ) -> tuple[Recurrence, str | None] | None:
     """The lines and zone a projection was written with, when Outlook holds exactly them."""
     written = _origin_record(item)
@@ -236,7 +259,7 @@ def _written_series(
     return (Recurrence(tuple(lines)), zone) if rule == actual else None
 
 
-def _local_start(item: Mapping[str, Any], zone: str | None) -> datetime | date:
+def _local_start(item: Mapping[str, object], zone: str | None) -> datetime | date:
     """The series' first start as its pattern counts: a date for an all-day series, else the
     local time in its zone."""
     if item.get("isAllDay"):
@@ -245,7 +268,7 @@ def _local_start(item: Mapping[str, Any], zone: str | None) -> datetime | date:
     return start.astimezone(ZoneInfo(zone)) if zone else start
 
 
-def _time(item: Mapping[str, Any], zone: str | None) -> EventTime | None:
+def _time(item: Mapping[str, object], zone: str | None) -> EventTime | None:
     start, end = item.get("start"), item.get("end")
     if not isinstance(start, Mapping) or not isinstance(end, Mapping):
         if item.get("isCancelled") is True:
@@ -273,7 +296,7 @@ def _date(value: object) -> date:
     return date.fromisoformat(str(value["dateTime"])[:10])
 
 
-def _occurrence(item: Mapping[str, Any], series_zone: str | None) -> OccurrenceIdentity | None:
+def _occurrence(item: Mapping[str, object], series_zone: str | None) -> OccurrenceIdentity | None:
     if item.get("type") not in OCCURRENCE_TYPES:
         return None
     series = item.get("seriesMasterId")
@@ -293,7 +316,7 @@ def _occurrence(item: Mapping[str, Any], series_zone: str | None) -> OccurrenceI
     return OccurrenceIdentity(EventId(series), occurrence_start(moment))
 
 
-def _origin_record(item: Mapping[str, Any]) -> Mapping[str, Any]:
+def _origin_record(item: Mapping[str, object]) -> Mapping[str, object]:
     raw = _properties(item).get(ORIGIN_PROPERTY.lower())
     try:
         record = json.loads(raw) if raw else {}
@@ -302,7 +325,7 @@ def _origin_record(item: Mapping[str, Any]) -> Mapping[str, Any]:
     return record if isinstance(record, dict) else {}
 
 
-def _origin(item: Mapping[str, Any]) -> ManagedOrigin | None:
+def _origin(item: Mapping[str, object]) -> ManagedOrigin | None:
     rule = _properties(item).get(RULE_PROPERTY.lower())
     record = _origin_record(item)
     values = (rule, record.get("account"), record.get("calendar"), record.get("event"))
@@ -313,7 +336,7 @@ def _origin(item: Mapping[str, Any]) -> ManagedOrigin | None:
     return ManagedOrigin(SyncRuleId(rule_id), EventRef(source, EventId(event)))
 
 
-def _properties(item: Mapping[str, Any]) -> dict[str, str]:
+def _properties(item: Mapping[str, object]) -> dict[str, str]:
     """Calendar Ghost's extended properties by lowercase id; Graph may answer ids in any case."""
     properties = item.get("singleValueExtendedProperties")
     if not isinstance(properties, list):
@@ -325,7 +348,7 @@ def _properties(item: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
-def _response(item: Mapping[str, Any]) -> str:
+def _response(item: Mapping[str, object]) -> str:
     status = item.get("responseStatus")
     return str(status.get("response")) if isinstance(status, Mapping) else "none"
 
@@ -337,7 +360,7 @@ def unchanged_since(event: CalendarEvent) -> dict[str, str]:
     return {"If-Match": f'W/"{event.revision}"'}
 
 
-def exceptions_have_attendees(item: Mapping[str, Any]) -> bool | None:
+def exceptions_have_attendees(item: Mapping[str, object]) -> bool | None:
     """Whether any exception of a series master, read with EXCEPTION_ATTENDEES, has attendees;
     None when Graph did not list its exceptions in full."""
     exceptions = item.get("exceptionOccurrences")
@@ -351,12 +374,12 @@ def exceptions_have_attendees(item: Mapping[str, Any]) -> bool | None:
     return any(each["attendees"] for each in exceptions)
 
 
-def _has_native_attendees(item: Mapping[str, Any]) -> bool:
+def _has_native_attendees(item: Mapping[str, object]) -> bool:
     attendees = item.get("attendees")
     return bool(isinstance(attendees, list) and attendees) or "attendees@odata.nextLink" in item
 
 
-def _guests(item: Mapping[str, Any]) -> tuple[tuple[str, ...] | None, tuple[Guest, ...]]:
+def _guests(item: Mapping[str, object]) -> tuple[tuple[str, ...] | None, tuple[Guest, ...]]:
     """Identify guests for Activity and make only a complete, visible list shareable."""
     attendees = item.get("attendees")
     if not isinstance(attendees, list) or "attendees@odata.nextLink" in item:
@@ -383,17 +406,17 @@ def _guest(attendee: object) -> Guest | None:
     return None
 
 
-def _conferencing(item: Mapping[str, Any]) -> tuple[str, ...]:
+def _conferencing(item: Mapping[str, object]) -> tuple[str, ...]:
     uris: set[str] = set()
     meeting = item.get("onlineMeeting")
     if isinstance(meeting, Mapping) and isinstance(meeting.get("joinUrl"), str):
         uris.add(meeting["joinUrl"])
-    if isinstance(item.get("onlineMeetingUrl"), str) and item["onlineMeetingUrl"]:
-        uris.add(item["onlineMeetingUrl"])
+    if isinstance(url := item.get("onlineMeetingUrl"), str):
+        uris.add(url)
     return tuple(sorted(uri for uri in uris if uri))
 
 
-def _description(item: Mapping[str, Any]) -> str:
+def _description(item: Mapping[str, object]) -> str:
     """The event's text body; none for an online meeting, whose body Outlook fills with its join
     link, dial-in numbers, and conference ID, conferencing data no projection carries."""
     online = (
@@ -418,7 +441,7 @@ def _web_link(value: object) -> str | None:
     return value if isinstance(value, str) and value.startswith("https://") else None
 
 
-def _required(item: Mapping[str, Any], key: str) -> str:
+def _required(item: Mapping[str, object], key: str) -> str:
     value = item.get(key)
     if not isinstance(value, str) or not value:
         raise GraphTranslationError(f"Graph event is missing {key}")
@@ -504,7 +527,7 @@ class Series:
         return datetime(start.year, start.month, start.day, tzinfo=UTC)
 
 
-def series_of(item: Mapping[str, Any]) -> Series | None:
+def series_of(item: Mapping[str, object]) -> Series | None:
     """A master's expansion; None for anything else, or a series in a zone this release cannot
     name, whose occurrences cannot be placed exactly."""
     recurrence = item.get("recurrence")
@@ -532,7 +555,7 @@ def series_of(item: Mapping[str, Any]) -> Series | None:
 
 def projection_body(
     projection: EventProjection, rule_id: SyncRuleId, source: EventRef, operation_key: str
-) -> Json:
+) -> EventBody:
     """A Managed Projection's full body; UnsupportedProjection when Outlook cannot hold it."""
     body = _content(projection)
     origin = _origin_value(source)
@@ -564,7 +587,7 @@ def occurrence_body(
     source_series: EventRef,
     operation_key: str,
     original_start: OccurrenceStart,
-) -> Json:
+) -> EventBody:
     """One occurrence's body, naming its series' source and its own original start."""
     body = _content(projection)
     origin = _origin_value(source_series) | {"start": format_occurrence_start(original_start)}
@@ -578,10 +601,10 @@ def format_occurrence_start(value: OccurrenceStart) -> str:
     return value.isoformat()
 
 
-def _content(projection: EventProjection) -> Json:
+def _content(projection: EventProjection) -> EventBody:
     """What a projection shows, and the settings that keep it from ever emailing anyone: no
     attendees, no online meeting, no response requested (ADR 0034)."""
-    body: Json = {
+    body: EventBody = {
         "subject": projection.title,
         "body": {"contentType": "text", "content": projection.description},
         "location": {"displayName": projection.location},
@@ -611,7 +634,9 @@ def _origin_value(source: EventRef) -> Json:
     }
 
 
-def _properties_value(rule_id: SyncRuleId, operation_key: str, origin: Json) -> list[Json]:
+def _properties_value(
+    rule_id: SyncRuleId, operation_key: str, origin: Json
+) -> list[dict[str, str]]:
     return [
         {"id": RULE_PROPERTY, "value": rule_id.value},
         {"id": OPERATION_PROPERTY, "value": operation_key},
@@ -683,12 +708,12 @@ def _projection_start(projection: EventProjection, zone: str) -> datetime | date
     return projection.time.starts_at.astimezone(ZoneInfo(zone))
 
 
-def _local(moment: datetime, zone: str, windows: str) -> Json:
+def _local(moment: datetime, zone: str, windows: str) -> dict[str, str]:
     local = moment.astimezone(ZoneInfo(zone))
     return {"dateTime": local.strftime("%Y-%m-%dT%H:%M:%S"), "timeZone": windows}
 
 
-def _utc(moment: datetime) -> Json:
+def _utc(moment: datetime) -> dict[str, str]:
     return {"dateTime": moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S"), "timeZone": "UTC"}
 
 

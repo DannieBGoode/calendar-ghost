@@ -17,10 +17,9 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
 
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.watch_ports import (
@@ -36,8 +35,8 @@ from calendar_sync.domain.model import CalendarEndpoint, CalendarId, ConnectedAc
 from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.watches import WatchRegistration, WatchRegistrationId, WatchScope
 from calendar_sync.infrastructure.google.causes import http_reasons, status_code
+from calendar_sync.infrastructure.google.client import CalendarClient
 from calendar_sync.infrastructure.google.provider import (
-    GoogleServiceFactory,
     google_failure,
     send,
 )
@@ -86,7 +85,7 @@ class GoogleCalendarWatcher:
 
     def __init__(
         self,
-        service_for: GoogleServiceFactory,
+        service_for: Callable[[ConnectedAccountId], CalendarClient],
         clock: Clock,
     ) -> None:
         self._service_for = service_for
@@ -223,7 +222,7 @@ def _calendar_of(scope: WatchScope) -> CalendarId:
 
 
 def _receipt(
-    answer: Mapping[str, Any], registration_id: WatchRegistrationId, until: datetime
+    answer: Mapping[str, object], registration_id: WatchRegistrationId, until: datetime
 ) -> Receipt:
     resource = answer.get("resourceId")
     if answer.get("id") != registration_id.value or not isinstance(resource, str) or not resource:

@@ -49,8 +49,6 @@ from calendar_sync.application.operations.ports import CauseSighting, SchedulerP
 from calendar_sync.application.operations.status import GetInstallationStatus
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.account_ports import (
-    AccountAuthorization,
-    AccountCalendars,
     CalendarAccess,
     ConnectedAccountRepository,
     DiscoveredCalendar,
@@ -64,11 +62,7 @@ from calendar_sync.application.sync.provider_descriptors import (
     ProviderDescriptor,
     ProviderDirectory,
 )
-from calendar_sync.application.sync.provider_ports import (
-    CalendarProvider,
-    CalendarReader,
-    ProviderChangeSet,
-)
+from calendar_sync.application.sync.provider_ports import ProviderChangeSet
 from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.container import Container, build_adapters, compose
@@ -636,13 +630,13 @@ def build_preview_container(
         return replace(
             services,
             inspect_activity_event=InspectActivityEvent(
-                adapters.activity(user), units, cast(CalendarProvider, PreviewCalendar(moment))
+                adapters.activity(user), units, PreviewCalendar(moment)
             ),
             list_connected_accounts=ListConnectedAccounts(units, accounts),
             # Your plan counts the same accounts, so Connect stops at a Plan's account limit.
             show_own_plan=replace(services.show_own_plan, accounts=accounts),
             discover_calendars=DiscoverCalendars(
-                cast(AccountCalendars, providers),
+                providers,
                 units,
                 accounts,
                 LapsedAuthorizations(
@@ -652,7 +646,7 @@ def build_preview_container(
             # Previews read the synthetic calendar and write nothing to it.
             preview_sync_rule=PreviewSyncRule(
                 units,
-                cast(CalendarReader, PreviewCalendar(moment)),
+                PreviewCalendar(moment),
                 EventProjector(),
                 preview_clock,
                 SyncDecisionService(EventProjector(), ProjectionFingerprinter()),
@@ -687,22 +681,18 @@ def build_preview_container(
                 ProviderDescriptor(
                     GOOGLE,
                     configured=True,
-                    connection=ProviderConnection(
-                        cast(AccountAuthorization, providers), settings.google_redirect_uri
-                    ),
-                    calendars=cast(AccountCalendars, providers),
+                    connection=ProviderConnection(providers, settings.google_redirect_uri),
+                    calendars=providers,
                 ),
                 ProviderDescriptor(
                     MICROSOFT,
                     configured=True,
-                    connection=ProviderConnection(
-                        cast(AccountAuthorization, providers), settings.microsoft_redirect_uri
-                    ),
-                    calendars=cast(AccountCalendars, providers),
+                    connection=ProviderConnection(providers, settings.microsoft_redirect_uri),
+                    calendars=providers,
                 ),
             )
         ),
-        account_calendars=cast(AccountCalendars, providers),
+        account_calendars=providers,
         user_services=preview_services,
         installation_health=GetInstallationHealth(
             adapters.users,

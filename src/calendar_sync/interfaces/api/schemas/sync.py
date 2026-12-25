@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import (
     BaseModel,
     Field,
@@ -12,9 +14,11 @@ from calendar_sync.interfaces.api.schemas.shared import (
     ApiResponse,
     CauseValue,
     EffectiveCadenceValue,
+    FailureKindValue,
     InvitationResponseValue,
     PrivacyPolicy,
     ProjectionChoice,
+    RuleStateValue,
     RuleStopCauseValue,
     SyncActionValue,
     TentativeChoice,
@@ -59,7 +63,7 @@ class RuleResponse(ApiResponse):
     unanswered_invitations: UnansweredChoice
     sync_birthdays: bool
     include_guest_list: bool
-    state: str
+    state: RuleStateValue
     stop_cause: RuleStopCauseValue | None
     reprojection_required: bool
 
@@ -74,7 +78,7 @@ class RunOutcomeResponse(ApiResponse):
     conflicts: int
     checked_mappings: int
     drift: int
-    failure_kind: str | None
+    failure_kind: FailureKindValue | None
     failure_provider: str | None = None
     """The Provider Kind of the calendar that failed, when a provider did."""
     last_succeeded_at: str | None
@@ -98,7 +102,7 @@ class SyncResultResponse(ApiResponse):
 
 
 class DriftResponse(ApiResponse):
-    kind: str
+    kind: Literal["missing", "unexpected", "incorrect_projection"]
     detail: str
 
 
@@ -263,7 +267,7 @@ class ConnectedAccountResponse(ApiResponse):
     email: str
     provider: str
     avatar_url: str | None
-    state: str
+    state: Literal["connected", "disconnected"]
     rule_count: int
     authorized_at: str | None
     authorization_lapsed_at: str | None

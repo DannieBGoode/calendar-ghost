@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any, Protocol
+from typing import Protocol
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -12,6 +12,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
+from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from calendar_sync import __version__
@@ -124,13 +125,13 @@ def _sdk_app(services: McpServices) -> tuple[ASGIApp, StreamableHTTPSessionManag
     server = MCPServer(name="calendar-ghost", instructions=INSTRUCTIONS, version=__version__)
 
     @server.tool(annotations=READ_ONLY)
-    def get_status(ctx: Context) -> dict[str, Any]:
+    def get_status(ctx: Context) -> dict[str, object]:
         """Installation Status: the verdict, each problem, and every rule's state."""
         reader = services.for_user(_reader(ctx, IntegrationTokenScope.STATUS_READ))
         return status_response(reader.get_installation_status.execute()).model_dump(mode="json")
 
     @server.tool(annotations=READ_ONLY)
-    def get_rule(rule: str, ctx: Context) -> dict[str, Any]:
+    def get_rule(rule: str, ctx: Context) -> dict[str, object]:
         """One rule by id or "Source → Destination" name, with its last runs and problem."""
         reader = services.for_user(_reader(ctx, IntegrationTokenScope.STATUS_READ))
         status = status_response(reader.get_installation_status.execute())
@@ -150,7 +151,7 @@ def _sdk_app(services: McpServices) -> tuple[ASGIApp, StreamableHTTPSessionManag
         }
 
     @server.tool(annotations=READ_ONLY)
-    def get_installation_health(ctx: Context) -> dict[str, Any]:
+    def get_installation_health(ctx: Context) -> dict[str, object]:
         """Installation Health: incidents about the installation itself, and how many Users are
         in each status. For an Installation Administrator's token with installation:read."""
         reader = services.identity.users.get(_reader(ctx, IntegrationTokenScope.INSTALLATION_READ))
@@ -167,8 +168,9 @@ def _sdk_app(services: McpServices) -> tuple[ASGIApp, StreamableHTTPSessionManag
         stateless_http=True,
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
-    endpoint: ASGIApp = sdk.routes[0].endpoint  # type: ignore[attr-defined]
-    return endpoint, server.session_manager
+    route = sdk.routes[0]
+    assert isinstance(route, Route)
+    return route.endpoint, server.session_manager
 
 
 def _reader(ctx: Context, scope: IntegrationTokenScope) -> UserId:
@@ -182,7 +184,7 @@ def _reader(ctx: Context, scope: IntegrationTokenScope) -> UserId:
     return reader
 
 
-def _outcome(outcome: RuleRunOutcome | None) -> dict[str, Any] | None:
+def _outcome(outcome: RuleRunOutcome | None) -> dict[str, object] | None:
     if outcome is None:
         return None
     return {
