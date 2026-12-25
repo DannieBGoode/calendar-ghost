@@ -1,4 +1,4 @@
-"""Atomic owned provider method writes; all slow credential work precedes this boundary."""
+"""A User's sign-in methods in SQLite. Passwords are hashed before its lock is taken."""
 
 import sqlite3
 from pathlib import Path

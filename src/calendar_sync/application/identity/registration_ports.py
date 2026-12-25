@@ -1,4 +1,4 @@
-"""Narrow contracts for verified joining; pending proofs belong to no User."""
+"""Ports of joining by email. A Pending Registration belongs to no User."""
 
 from dataclasses import dataclass, field
 from datetime import datetime

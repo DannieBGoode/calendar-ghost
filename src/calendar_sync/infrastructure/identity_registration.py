@@ -1,4 +1,4 @@
-"""Bounded registration maintenance, including optional provider proof stores."""
+"""Deletes old registration and provider sign-in records, a small batch at a time."""
 
 from dataclasses import dataclass
 from datetime import datetime

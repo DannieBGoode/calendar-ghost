@@ -121,7 +121,7 @@ def property_filter(property_id: str, value: str) -> str:
     )
 
 
-# Reading --------------------------------------------------------------------------------------
+# Reading
 
 
 def to_domain_event(
@@ -452,7 +452,7 @@ def _optional(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-# Series ---------------------------------------------------------------------------------------
+# Series
 
 
 @dataclass(frozen=True, slots=True)
@@ -550,7 +550,7 @@ def series_of(item: Mapping[str, object]) -> Series | None:
     return Series(rule, begins.astimezone(ZoneInfo(zone)), ends - begins)
 
 
-# Writing --------------------------------------------------------------------------------------
+# Writing
 
 
 def projection_body(

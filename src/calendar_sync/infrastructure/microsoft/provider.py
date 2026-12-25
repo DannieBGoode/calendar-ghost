@@ -149,7 +149,7 @@ class OutlookCalendarProvider:
         self._clock = clock
         self._credentials_read = CredentialReads()
 
-    # Change feeds ---------------------------------------------------------------------------
+    # Change feeds
 
     def changes(
         self, source: CalendarEndpoint, cursor: str | None, not_ended_before: datetime
@@ -180,7 +180,7 @@ class OutlookCalendarProvider:
                 destination, {"$filter": property_filter(RULE_PROPERTY, rule_id.value)}
             )
             return tuple(
-                _translate(item, destination)
+                to_domain_event(item, destination)
                 for item in items
                 if item.get("isCancelled") is not True and _reaches(item, not_ended_before)
             )
@@ -266,7 +266,7 @@ class OutlookCalendarProvider:
         if item.get("type") == "seriesMaster":
             masters[str(item["id"])] = item
         elif item.get("type") not in OCCURRENCE_TYPES:
-            event = _translate(item, calendar)
+            event = to_domain_event(item, calendar)
             reported[event.reference.event_id.value] = event
 
     def _listing(
@@ -280,13 +280,13 @@ class OutlookCalendarProvider:
             if item.get("type") == "seriesMaster":
                 events.extend(self._series_events(calendar, item, not_ended_before))
             elif item.get("type") not in OCCURRENCE_TYPES:
-                events.append(_translate(item, calendar))
+                events.append(to_domain_event(item, calendar))
         return events
 
     def _series_events(
         self, calendar: CalendarEndpoint, item: Mapping[str, object], not_ended_before: datetime
     ) -> list[CalendarEvent]:
-        master = _translate(item, calendar)
+        master = to_domain_event(item, calendar)
         if master.status is EventStatus.CANCELLED:
             return [master]
         return [master, *self._exceptions(item, master, not_ended_before)]
@@ -301,7 +301,7 @@ class OutlookCalendarProvider:
         ):
             yield from items_of(page)
 
-    # Single events ---------------------------------------------------------------------------
+    # Single events
 
     def get_event(self, reference: EventRef) -> CalendarEvent | None:
         cancelled = cancelled_occurrence_reference(reference)
@@ -309,7 +309,7 @@ class OutlookCalendarProvider:
             return self.get_occurrence(*cancelled)
         with self._refusals(reference.calendar.connected_account_id):
             item = self._read(reference.calendar, reference.event_id.value)
-            return _translate(item, reference.calendar) if item is not None else None
+            return to_domain_event(item, reference.calendar) if item is not None else None
 
     def _read(self, calendar: CalendarEndpoint, event_id: str) -> Mapping[str, object] | None:
         token = self._token(calendar.connected_account_id)
@@ -340,7 +340,7 @@ class OutlookCalendarProvider:
             ]
             if len(found) > 1:
                 raise _mismatch("Outlook holds more than one event for one Operation Key")
-            return _translate(found[0], destination) if found else None
+            return to_domain_event(found[0], destination) if found else None
 
     def create_projection(
         self,
@@ -372,7 +372,7 @@ class OutlookCalendarProvider:
             stored = self._read(destination, _required_id(created))
         if stored is None:
             raise self._unproven("Outlook did not answer the event it created")
-        event = _translate(stored, destination)
+        event = to_domain_event(stored, destination)
         if not _owned(event.managed_origin, rule_id, source):
             raise _mismatch("Outlook event does not carry compatible ownership metadata")
         return CreatedProjection(event)
@@ -456,7 +456,7 @@ class OutlookCalendarProvider:
                 if error.status not in NOT_FOUND:
                     raise
 
-    # Occurrences -----------------------------------------------------------------------------
+    # Occurrences
 
     def get_occurrence(
         self, series: EventRef, original_start: OccurrenceStart
@@ -469,7 +469,7 @@ class OutlookCalendarProvider:
                 raise self._unproven(
                     "Outlook series could not be read while resolving an occurrence"
                 )
-            master = _translate(item, series.calendar)
+            master = to_domain_event(item, series.calendar)
             shape = series_of(item)
             after, before, is_slot = _around(shape, original_start)
             found, complete = self._instances(series, item, after, before)
@@ -523,7 +523,7 @@ class OutlookCalendarProvider:
         with self._refusals(series.calendar.connected_account_id):
             item = self._read(series.calendar, series.event_id.value)
             if item is None:
-                # A series Graph cannot read counts as live, so it synchronizes as before.
+                # A series Graph cannot read counts as live, so it keeps synchronizing.
                 return True
             shape = series_of(item)
             last = _last_end(shape) if shape is not None else None
@@ -560,7 +560,7 @@ class OutlookCalendarProvider:
             after = (
                 shape.first
                 if shape is not None
-                else _event_start(_translate(item, series.calendar))
+                else _event_start(to_domain_event(item, series.calendar))
             )
             before = self._clock.now() + EXCEPTION_HORIZON
         if not_ended_before is None:
@@ -577,7 +577,7 @@ class OutlookCalendarProvider:
             item = self._read(series.calendar, series.event_id.value)
             if item is None:
                 return ()
-            master = _translate(item, series.calendar)
+            master = to_domain_event(item, series.calendar)
             if master.status is EventStatus.CANCELLED:
                 return ()
             try:
@@ -661,7 +661,7 @@ class OutlookCalendarProvider:
             for count, page in enumerate(pages, start=1):
                 for each in items_of(page):
                     # An occurrence across two windows' boundary is listed by both.
-                    event = _translate(each, series.calendar, series_zone=zone)
+                    event = to_domain_event(each, series.calendar, series_zone=zone)
                     found[event.reference] = event
                 if count >= PAGE_LIMIT and "@odata.nextLink" in page:
                     # Pages beyond the limit were not read, so the listing proves nothing absent.
@@ -781,7 +781,7 @@ class OutlookCalendarProvider:
             _refuse_guests(instance)
         return instance
 
-    # Failures --------------------------------------------------------------------------------
+    # Failures
 
     def _token(self, account: ConnectedAccountId) -> str:
         """The account's access token, as it is now; when it was read names which credentials
@@ -893,16 +893,10 @@ def _kind(error: GraphRefusal | TokenRefusal) -> ProviderFailureKind:
     return ProviderFailureKind.PERMANENT
 
 
-def _translate(
-    item: Mapping[str, object], calendar: CalendarEndpoint, *, series_zone: str | None = None
-) -> CalendarEvent:
-    return to_domain_event(item, calendar, series_zone=series_zone)
-
-
 def _written(
     answer: Mapping[str, object], body: EventBody, calendar: CalendarEndpoint
 ) -> CalendarEvent:
-    return _translate(
+    return to_domain_event(
         {**answer, "singleValueExtendedProperties": body["singleValueExtendedProperties"]},
         calendar,
     )

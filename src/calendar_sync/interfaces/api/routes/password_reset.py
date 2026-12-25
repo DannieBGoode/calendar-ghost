@@ -1,4 +1,4 @@
-"""Anonymous password recovery, separate from sign-in and Invitation allowances."""
+"""Password Reset Links for someone not signed in: ask for one, check it, and use it."""
 
 from collections.abc import Callable
 from typing import Annotated, Protocol

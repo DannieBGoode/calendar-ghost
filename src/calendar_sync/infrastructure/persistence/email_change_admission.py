@@ -1,4 +1,4 @@
-"""Purpose-separated email-change allowances with a bounded memory front gate."""
+"""Rate limits on changing a sign-in email: in memory first, then in SQLite."""
 
 import sqlite3
 from collections.abc import Callable, Iterator

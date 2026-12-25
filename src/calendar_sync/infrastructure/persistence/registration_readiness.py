@@ -1,4 +1,4 @@
-"""Read current operational Open readiness without looking up any User."""
+"""Whether anyone may join under Open now: the policy, and a passed identity email test."""
 
 import sqlite3
 from pathlib import Path

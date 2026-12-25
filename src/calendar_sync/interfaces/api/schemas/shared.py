@@ -63,7 +63,8 @@ UnansweredChoice = Literal["wait", "as_tentative"]
 PrivacyPolicy = Literal["busy_only", "copy_details"]
 
 
-# The values of application.status.StatusVerdict and ProblemKind, so the schema lists them.
+# The values of application.operations.status.StatusVerdict and ProblemKind, so the schema lists
+# them.
 StatusVerdictValue = Literal[
     "stalled", "stopped", "review", "waiting", "paused", "setup", "healthy"
 ]

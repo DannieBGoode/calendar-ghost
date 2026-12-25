@@ -1,4 +1,8 @@
-"""Verified joining keeps anonymous admission separate from proof issuance and delivery."""
+"""Joining by email (ADR 0040): ask for an Email Verification Link, open it, and set a password.
+
+A request only queues the address. The mail worker issues and sends the link later, so the answer
+never says whether that address may join.
+"""
 
 from dataclasses import dataclass
 

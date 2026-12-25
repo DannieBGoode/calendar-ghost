@@ -266,7 +266,7 @@ class IntegrationTokenScope(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class IntegrationTokenSummary:
-    """An Integration Token as the administrator sees it; never the token or its hash."""
+    """An Integration Token as its User sees it; never the token or its hash."""
 
     id: str
     name: str

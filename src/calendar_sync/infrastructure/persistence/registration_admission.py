@@ -1,4 +1,4 @@
-"""Short anonymous sign-up counters, isolated from password recovery allowances."""
+"""Rate limits on joining by email: in memory first, then in SQLite."""
 
 import sqlite3
 from collections.abc import Callable, Iterator

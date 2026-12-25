@@ -411,7 +411,7 @@ class GoogleCalendarProvider:
                 parameters["pageToken"] = page_token
         except Exception as error:
             # Only an answered lookup may report that none remain. A series Google cannot expand
-            # counts as live, so it synchronizes as before instead of failing the whole rule.
+            # counts as live, so it keeps synchronizing instead of failing the whole rule.
             if status_code(error) in UNLISTABLE_SERIES_STATUSES:
                 return True
             raise self._failure(error, series.calendar.connected_account_id) from error

@@ -19,7 +19,7 @@ PROVIDER_INCIDENT_THRESHOLD = 3
 """Consecutive failed runs after which a temporary or rate-limited condition opens an Incident."""
 
 
-# Retrying cannot resolve these, so the rule stops until the administrator acts.
+# Retrying cannot resolve these, so the rule stops until a person acts.
 INTERVENTION_FAILURES = AUTHORIZATION_FAILURES | {
     ProviderFailureKind.PERMANENT,
     ProviderFailureKind.INFRASTRUCTURE,

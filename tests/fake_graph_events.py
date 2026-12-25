@@ -91,7 +91,7 @@ class FakeGraphEvents:
         self.created = 0
         self._last = datetime.now(UTC)
 
-    # Test helpers -------------------------------------------------------------------------
+    # Test helpers
 
     def seed(self, mailbox: str, calendar: str, item: Json) -> str:
         """Place an event as its owner would create it in Outlook; its id."""
@@ -132,7 +132,7 @@ class FakeGraphEvents:
             if (event.mailbox, event.calendar) == (mailbox, calendar)
         ]
 
-    # Serving ------------------------------------------------------------------------------
+    # Serving
 
     def serve(
         self, request: httpx.Request, mailbox: str, calendar: str, path: str
@@ -361,7 +361,7 @@ class FakeGraphEvents:
             lambda day: self._instance(series, day, expand="$expand" in params),
         )
 
-    # Shaping answers ---------------------------------------------------------------------
+    # Shaping answers
 
     def _serve(self, event: StoredEvent, *, expand: bool) -> Json:
         fields = {**event.fields}
@@ -428,7 +428,7 @@ class FakeGraphEvents:
             answer["singleValueExtendedProperties"] = properties
         return answer
 
-    # Series --------------------------------------------------------------------------------
+    # Series
 
     def _slot_start(self, series: StoredEvent, day: date) -> datetime:
         local = _local(series.fields["start"])
@@ -473,7 +473,7 @@ class FakeGraphEvents:
             return None
         return series, occurrence
 
-    # Bookkeeping ----------------------------------------------------------------------------
+    # Bookkeeping
 
     def _event(self, mailbox: str, calendar: str, event_id: str) -> StoredEvent | None:
         event = self.stored.get(event_id)

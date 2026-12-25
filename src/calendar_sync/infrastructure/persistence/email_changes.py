@@ -1,4 +1,4 @@
-"""SQLite-only, session-owned email proofs; mail and passwords never enter the lock."""
+"""Email Change Links in SQLite. Mail is sent and passwords are hashed outside its lock."""
 
 import secrets
 import sqlite3

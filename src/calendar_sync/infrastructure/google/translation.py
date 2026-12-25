@@ -121,8 +121,8 @@ _RESPONSES = {
 def _response(payload: Mapping[str, object]) -> InvitationResponse:
     """The calendar's own answer: Google marks its attendee entry `self`.
 
-    Without one, the calendar was not invited, so the event is its own; an unknown answer keeps
-    the event projected as before.
+    Without one, the calendar was not invited, so the event is its own. An unknown answer reads
+    as accepted, so the event keeps synchronizing.
     """
     attendees = payload.get("attendees")
     if not isinstance(attendees, list):

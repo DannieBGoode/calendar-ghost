@@ -46,11 +46,11 @@ from calendar_sync.interfaces.api.routes import (
     watch_notices,
 )
 from calendar_sync.interfaces.mcp.server import (
+    McpEndpoint,
     McpIdentity,
     McpNotFound,
     McpServices,
     McpUserServices,
-    build_mcp,
 )
 
 # python:3.12-slim has no /etc/mime.types entry for woff2, so StaticFiles would otherwise serve
@@ -132,7 +132,7 @@ def create_app(container: Container | None = None) -> FastAPI:
     resolved = container or service_container()
     # Typed so mypy proves the container provides what every router reads from it.
     services: ApiServices = resolved
-    mcp = build_mcp(services)
+    mcp = McpEndpoint(services)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

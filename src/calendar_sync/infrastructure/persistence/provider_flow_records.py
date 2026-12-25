@@ -1,4 +1,4 @@
-"""Sealed provider-flow encoding and short SQLite boundaries."""
+"""Rows of provider sign-in flows and pending links: sealed, opened, and claimed once."""
 
 import json
 import re

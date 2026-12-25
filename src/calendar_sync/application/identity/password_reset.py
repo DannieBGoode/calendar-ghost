@@ -1,4 +1,8 @@
-"""Narrow email recovery preparation, used outside the anonymous request path."""
+"""Password Reset Links sent by email (ADR 0040).
+
+A request only queues the address. The mail worker issues and sends the link later, so the answer
+never says whether a User has that address.
+"""
 
 from dataclasses import dataclass, field
 from typing import Protocol

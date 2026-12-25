@@ -1,4 +1,4 @@
-"""Offline restoration contracts, independent of runtime service composition."""
+"""Restore Inspection and Restore Preparation, run offline while the service is stopped."""
 
 from dataclasses import dataclass
 from datetime import datetime

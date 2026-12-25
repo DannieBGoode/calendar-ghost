@@ -117,10 +117,6 @@ class McpEndpoint:
                 self.inner = None
 
 
-def build_mcp(services: McpServices) -> McpEndpoint:
-    return McpEndpoint(services)
-
-
 def _sdk_app(services: McpServices) -> tuple[ASGIApp, StreamableHTTPSessionManager]:
     server = MCPServer(name="calendar-ghost", instructions=INSTRUCTIONS, version=__version__)
 

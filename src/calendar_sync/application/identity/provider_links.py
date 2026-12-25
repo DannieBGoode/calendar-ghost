@@ -1,4 +1,4 @@
-"""Password-proven linking of a browser-bound, unverified provider identity."""
+"""Links a Provider Identity to the User whose email and password the person enters."""
 
 import secrets
 from dataclasses import dataclass, field

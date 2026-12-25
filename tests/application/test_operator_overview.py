@@ -264,7 +264,7 @@ def test_sorting_by_verdict_reads_resource_use_only_for_the_page_shown() -> None
 
 
 def test_filtering_by_verdict_reads_everyone_who_matches_whatever_the_count_said() -> None:
-    """A person who joins between counting and reading is still assessed (review on PR 68)."""
+    """A person who joins between counting and reading is still assessed."""
     overview = _installation()
     users = overview.users
     assert isinstance(users, MemoryUsers)

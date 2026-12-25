@@ -1,4 +1,4 @@
-"""Short, anonymous reset admission transactions, independent of account existence."""
+"""Rate limits on Password Reset Links in SQLite, counted without looking up any User."""
 
 import sqlite3
 from collections.abc import Iterator

@@ -1,4 +1,7 @@
-"""Translate registration response read faults without changing ordinary identity recovery."""
+"""Reads for the answer to a completed registration, once the new User exists.
+
+A SQLite failure here raises SignInStorageUnavailable, so the person is told to sign in instead.
+"""
 
 from dataclasses import dataclass
 from pathlib import Path

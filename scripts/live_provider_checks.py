@@ -78,12 +78,12 @@ class Live:
     created_rules: list[str] = field(default_factory=list)
     results: list[tuple[str, str, bool, str]] = field(default_factory=list)
 
-    # Results -----------------------------------------------------------------------------
+    # Results
 
     def check(self, scenario: str, name: str, ok: bool, detail: object = "") -> None:
         self.results.append((scenario, name, ok, str(detail)[:160]))
 
-    # Outlook -----------------------------------------------------------------------------
+    # Outlook
 
     def graph(
         self, method: str, path: str, *, allow: tuple[int, ...] = (), **kwargs: Any
@@ -151,7 +151,7 @@ class Live:
         )
         return list(listed.json()["value"])
 
-    # Google ------------------------------------------------------------------------------
+    # Google
 
     def google_calendar(self, name: str) -> str:
         found = [
@@ -274,7 +274,7 @@ class Live:
         summary = self.google.calendarList().get(calendarId=calendar).execute()["summary"]
         assert summary in (GOOGLE_SOURCE, GOOGLE_DESTINATION), f"refusing to write to {summary!r}"
 
-    # Calendar Ghost ----------------------------------------------------------------------
+    # Calendar Ghost
 
     def rule(self, source: tuple[str, str], destination: tuple[str, str], **settings: Any) -> str:
         made = self.api.post(
@@ -384,7 +384,7 @@ def weekly(day: str, start: str, *, count: int | None = None, zone: str = WINDOW
     }
 
 
-# Scenarios -----------------------------------------------------------------------------------
+# Scenarios
 
 
 def outlook_kinds(live: Live, calendar: str) -> dict[str, Json]:

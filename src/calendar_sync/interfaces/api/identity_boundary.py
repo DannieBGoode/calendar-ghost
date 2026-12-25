@@ -1,4 +1,4 @@
-"""Bound identity proof bodies and protect responses before routing or validation."""
+"""Middleware for identity routes and pages: small request bodies, answers never cached."""
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send

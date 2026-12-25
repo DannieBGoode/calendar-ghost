@@ -81,7 +81,7 @@ _KINDS = frozenset(
 )
 
 
-# Graph ---------------------------------------------------------------------------------------
+# Graph
 
 
 def from_graph(recurrence: Mapping[str, object]) -> SeriesRule:
@@ -137,7 +137,7 @@ def to_graph(rule: SeriesRule, zone: str) -> dict[str, dict[str, object]]:
     return {"pattern": written, "range": range_}
 
 
-# iCalendar -----------------------------------------------------------------------------------
+# iCalendar
 
 
 def to_ical(rule: SeriesRule, start: datetime | date) -> tuple[str, ...]:
@@ -376,7 +376,7 @@ def _number(value: object, default: int) -> int:
     return value if isinstance(value, int) else default
 
 
-# Expansion -----------------------------------------------------------------------------------
+# Expansion
 
 
 def occurrence_dates(rule: SeriesRule) -> Iterator[date]:

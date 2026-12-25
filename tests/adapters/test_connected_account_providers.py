@@ -243,13 +243,10 @@ def test_any_provider_kind_can_be_stored(tmp_path: Path) -> None:
 def test_migration_17_upgrades_a_genuine_version_16_database(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Migration 17 (ADR 0022) runs against a database that never knew it would exist.
+    """Migration 17 (ADR 0022) keeps every row and reference of a version-16 database.
 
-    The regression this guards: a prior test only re-ran migration 17 on top of a database the
-    current code had already fully migrated, so it could not prove migration 17 works against the
-    rows and schema a real version-16 installation actually had. This test builds that database
-    with raw SQL, confirms the superseded CHECK constraint is genuinely there, then migrates for
-    real and confirms every row, and the schema's foreign-key integrity, survive unchanged.
+    Re-running it on a database the current code has already migrated would prove nothing about
+    the rows and schema an upgrade meets, so the rows are written with raw SQL.
     """
     database = tmp_path / "test.db"
     original_migrations = migrations._FORWARD_MIGRATIONS

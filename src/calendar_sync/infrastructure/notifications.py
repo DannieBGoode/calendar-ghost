@@ -92,7 +92,7 @@ class OwnerNotifier:
         self._users = users
         self._owner = owner
         self._server = server
-        # Without the installation's public address the email has no link, as before.
+        # Without the installation's public address the email has no link.
         self._public_url = public_url
 
     def incident_opened(self, incident: IncidentReport, at: datetime) -> None:

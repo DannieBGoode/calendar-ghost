@@ -652,11 +652,6 @@ def build_preview_container(
                 SyncDecisionService(EventProjector(), ProjectionFingerprinter()),
                 adapters.locks,
             ),
-            # The preview has no scheduler (no master key is ever configured here); a heartbeat
-            # that always reports a recent pass keeps each scenario's own health visible instead
-            # of "stalled", which is correct for a real installation with no scheduler at all.
-            # The clock is pinned to the preview's own fictional `moment`, so its seeded history
-            # never reads as overdue just because real time moved on since it was generated.
             get_installation_status=GetInstallationStatus(
                 services.list_sync_rules,
                 adapters.operations(user),

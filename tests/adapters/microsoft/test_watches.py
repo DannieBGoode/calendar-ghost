@@ -105,7 +105,7 @@ def sent(graph: FakeMicrosoftGraph, method: str, path: str) -> list[httpx.Reques
     return [r for r in graph.requests if r.method == method and r.url.path == f"/v1.0{path}"]
 
 
-# Scope ------------------------------------------------------------------------------------
+# Scope
 
 
 def test_a_calendar_the_mailbox_owns_is_watched_with_the_whole_mailbox() -> None:
@@ -153,7 +153,7 @@ def test_a_cold_scope_is_measured_as_two_provider_calls_and_a_warm_one_as_none()
     assert warm.calls == 0
 
 
-# Subscriptions ----------------------------------------------------------------------------
+# Subscriptions
 
 
 def test_a_subscription_covers_the_mailbox_and_proves_delivery() -> None:
@@ -299,7 +299,7 @@ def test_stopping_never_deletes_a_subscription_another_registration_holds() -> N
     assert not any(request.method == "DELETE" for request in graph.requests)
 
 
-# Refusals ---------------------------------------------------------------------------------
+# Refusals
 
 
 @pytest.mark.parametrize(
@@ -429,7 +429,7 @@ def test_a_scope_graph_refuses_is_a_watch_failure() -> None:
     assert raised.value.kind is WatchFailureKind.TEMPORARY
 
 
-# Notices ----------------------------------------------------------------------------------
+# Notices
 
 
 def item(**fields: object) -> dict[str, object]:

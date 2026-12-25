@@ -1,4 +1,4 @@
-"""Atomic admission and installation-wide identity email readiness."""
+"""Identity email tests in SQLite: how often one may run, and when the last one passed."""
 
 import math
 import sqlite3

@@ -1,4 +1,4 @@
-"""Nonsecret identity email readiness and its dedicated delivery port."""
+"""Identity email (ADR 0040): whether it is configured, and the test an administrator runs."""
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -56,7 +56,7 @@ class PreparedEmailTest:
 
 
 class IdentityEmailTestThrottled(ApplicationError):
-    """This administrator has already used their rolling-hour allowance."""
+    """This administrator already ran as many tests as one hour allows."""
 
     def __init__(self, retry_after: int) -> None:
         super().__init__("Identity email test allowance exhausted")

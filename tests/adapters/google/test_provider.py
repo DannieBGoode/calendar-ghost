@@ -656,7 +656,6 @@ def test_has_live_occurrences_since_an_instant_lists_only_instances_ending_after
 
 # Regression: Google's timeMin is exclusive and dates all-day instances in the calendar's zone,
 # so the lookup asks from earlier and keeps the instances the sync window keeps.
-# Found by /qa on 2026-10-15
 def test_an_instance_ending_at_the_instant_is_live_and_one_ending_before_it_is_not() -> None:
     ends = datetime(2026, 9, 8, 9, 0, tzinfo=UTC)
     events_api = MagicMock()

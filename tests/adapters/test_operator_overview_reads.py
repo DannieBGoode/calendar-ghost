@@ -183,7 +183,7 @@ def test_a_page_of_users_is_read_in_as_many_queries_however_many_rules_they_have
 def test_a_user_with_more_than_100_open_incidents_reads_the_same_in_both_paths(
     database: Path,
 ) -> None:
-    """Both readers keep the 100 most recent open incidents and count them all (review on PR 68)."""
+    """Both readers keep the 100 most recent open incidents and count them all."""
     with transaction(database) as connection:
         for number in range(101):
             connection.execute(
