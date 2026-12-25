@@ -170,7 +170,7 @@ def test_each_reason_google_gives_is_one_cause(error: Exception, cause: Cause) -
     failure = _failure_of(error)
 
     assert failure.cause is cause
-    assert GOOGLE_MESSAGE not in repr(failure.cause)
+    assert GOOGLE_MESSAGE not in str(failure)
     assert GOOGLE_MESSAGE not in failure.summary
 
 
@@ -185,8 +185,21 @@ def test_a_request_google_never_answered_is_retried_and_never_stops_its_rule(
     assert failure.detail == "Google did not answer"
 
 
-def test_an_error_inside_calendar_ghost_is_not_taken_for_a_network_failure() -> None:
-    assert _failure_of(ValueError("unexpected payload")).kind is ProviderFailureKind.PERMANENT
+@pytest.mark.parametrize(
+    "error", [ValueError(GOOGLE_MESSAGE), KeyError(GOOGLE_MESSAGE), TypeError(GOOGLE_MESSAGE)]
+)
+def test_an_error_inside_calendar_ghost_is_no_refusal_and_has_no_cause(error: Exception) -> None:
+    """With the Cause `unknown`, administrators would be told to look for a reason Google never
+    gave."""
+    failure = _failure_of(error)
+
+    assert (failure.kind, failure.cause) == (ProviderFailureKind.PERMANENT, None)
+    assert GOOGLE_MESSAGE not in str(failure)
+
+
+def test_a_refusal_keeps_googles_codes_and_never_its_text() -> None:
+    assert str(_failure_of(google_error(403, "forbidden"))) == "Google answered 403 forbidden"
+    assert str(_failure_of(GoogleHttpError(400, b"<html>"))) == "Google answered 400"
 
 
 def test_a_refreshed_token_googles_message_never_reaches_the_failure() -> None:

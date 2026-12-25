@@ -658,12 +658,19 @@ def _provider_failure(error: Exception, now: datetime, event_scoped: bool) -> Pr
         # A timeout or dropped connection refuses nothing, so a later attempt can succeed. A
         # repeated create is safe: it looks for its Operation Key first.
         return ProviderFailure(ProviderFailureKind.TEMPORARY, "Google did not answer", cause=cause)
-    detail = str(error) or error.__class__.__name__
+    if status is None:
+        # Google refused nothing: this release could not read its answer. So there is no Cause.
+        return ProviderFailure(
+            ProviderFailureKind.PERMANENT,
+            f"Google's answer could not be used ({type(error).__name__})",
+        )
+    # Google's own text quotes the request, which names the calendar, so only its codes are kept.
+    detail = " ".join([f"Google answered {status}", *sorted(http_reasons(error))])
     kind = _answered_kind(error, status, cause)
     return ProviderFailure(kind, detail, _retry_after_seconds(error, now), cause=cause)
 
 
-def _answered_kind(error: Exception, status: int | None, cause: Cause) -> ProviderFailureKind:
+def _answered_kind(error: Exception, status: int, cause: Cause) -> ProviderFailureKind:
     """What a Calendar API answer means for the rule that met it."""
     if status == 401:
         return ProviderFailureKind.AUTHENTICATION
@@ -671,7 +678,7 @@ def _answered_kind(error: Exception, status: int | None, cause: Cause) -> Provid
         return ProviderFailureKind.RATE_LIMIT
     if status == 403 and cause is not Cause.CALENDAR_FORBIDDEN:
         return ProviderFailureKind.AUTHORIZATION
-    if status is not None and status >= 500:
+    if status >= 500:
         return ProviderFailureKind.TEMPORARY
     # Among them a calendar the account may not change: its rule stops for another calendar, while
     # the account and its other calendars keep working; reauthorizing would not help (ADR 0031).
