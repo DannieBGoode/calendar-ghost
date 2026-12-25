@@ -70,6 +70,7 @@ profile, and its own calendars. None needs an administrator's consent."""
 PKCE_PURPOSE = b"calendar-ghost/microsoft-oauth-pkce/v1"
 # An access token this close to expiring is renewed before a request uses it.
 REFRESH_MARGIN = timedelta(minutes=5)
+YEAR_SECONDS = 365 * 24 * 60 * 60
 
 logger = logging.getLogger(__name__)
 
@@ -270,14 +271,19 @@ class MicrosoftOAuthService:
             raise TokenRefusal(None) from error
         if response.status_code != 200:
             raise token_refusal(response)
-        body = response.json()
+        try:
+            body = response.json()
+        except ValueError as error:
+            raise TokenRefusal(None) from error
         if not isinstance(body, dict) or not isinstance(body.get("access_token"), str):
-            raise TokenRefusal(response.status_code)
+            # A success without a token refuses nothing, so the grant holds and it is tried again.
+            raise TokenRefusal(None)
         return body
 
     def _credentials(self, tokens: Mapping[str, object]) -> Json:
         lifetime = tokens.get("expires_in")
-        seconds = lifetime if isinstance(lifetime, int) else 0
+        # A lifetime past a year is no lifetime: the token is used once, then renewed.
+        seconds = lifetime if isinstance(lifetime, int) and 0 < lifetime <= YEAR_SECONDS else 0
         return {
             "access_token": tokens.get("access_token"),
             "refresh_token": tokens.get("refresh_token"),
@@ -337,11 +343,9 @@ def _account_address(me: Mapping[str, object], id_token: object) -> str | None:
 def _token_failure_kind(error: TokenRefusal) -> ProviderFailureKind:
     """A refresh Microsoft could not answer, or throttled, is temporary; any other refusal
     needs reauthorization."""
-    if error.status is None or error.status >= 500 or error.status == 429:
-        return ProviderFailureKind.TEMPORARY
-    if error.error == "temporarily_unavailable":
-        return ProviderFailureKind.TEMPORARY
-    return ProviderFailureKind.AUTHENTICATION
+    if error.ends_access:
+        return ProviderFailureKind.AUTHENTICATION
+    return ProviderFailureKind.TEMPORARY
 
 
 def _graph_failure_kind(error: GraphRefusal) -> ProviderFailureKind:

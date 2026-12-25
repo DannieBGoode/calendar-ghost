@@ -2,8 +2,10 @@
 
 import ast
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -24,6 +26,8 @@ from calendar_sync.application.sync.errors import (
 )
 from calendar_sync.application.sync.manual_runs import ManualRunsThrottled
 from calendar_sync.application.sync.plan_holds import PlanSettlementBusy, TooManyKeptRules
+from calendar_sync.bootstrap.config import Settings
+from calendar_sync.bootstrap.container import build_container
 from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.errors import DomainError, DomainValidationError, InvalidStateTransition
 from calendar_sync.domain.model import SyncRuleId
@@ -43,7 +47,9 @@ from calendar_sync.domain.plans import (
 )
 from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.interfaces.api import problems
+from calendar_sync.interfaces.api.app import create_app
 from calendar_sync.interfaces.api.problems import install_problem_handlers, problem, problem_from
+from tests.users import sign_in
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 INTERFACES = REPOSITORY / "src/calendar_sync/interfaces"
@@ -263,6 +269,40 @@ def test_problem_from_refuses_an_unmapped_exception() -> None:
 
 def test_problem_from_uses_a_fallback_code_when_given() -> None:
     assert problem_from(409, RuntimeError("busy"), fallback="conflict").code == "conflict"
+
+
+SECRET_FIELD = re.compile("password|token|proof|secret")
+
+
+def _routes_taking_secrets(schema: dict[str, Any]) -> list[tuple[str, str, list[str]]]:
+    """Each method and path whose JSON body has a field that holds a secret, with those fields."""
+    models = schema["components"]["schemas"]
+    found = []
+    for path, operations in schema["paths"].items():
+        for method, operation in operations.items():
+            body = operation.get("requestBody", {}).get("content", {}).get("application/json", {})
+            model = models.get(body.get("schema", {}).get("$ref", "").rsplit("/", 1)[-1], {})
+            fields = [name for name in model.get("properties", {}) if SECRET_FIELD.search(name)]
+            if fields:
+                found.append((method.upper(), path, fields))
+    return found
+
+
+def test_a_refused_secret_is_never_sent_back_or_cached(tmp_path: Path) -> None:
+    app = create_app(build_container(Settings(tmp_path / "test.db")))
+    client = TestClient(app)
+    sign_in(client)
+    routes = _routes_taking_secrets(app.openapi())
+    assert ("DELETE", "/api/v1/account", ["password"]) in routes
+
+    for method, path, fields in routes:
+        # A list is no valid value for any of them, so the route refuses the body.
+        body = {field: ["private-marker"] for field in fields}
+        answer = client.request(method, path.replace("{slug}", "google"), json=body)
+
+        assert answer.is_client_error, (method, path)
+        assert "private-marker" not in answer.text, (method, path)
+        assert answer.headers.get("cache-control") == "no-store", (method, path)
 
 
 def _http_exception_uses(path: Path) -> list[str]:

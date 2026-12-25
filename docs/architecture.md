@@ -401,9 +401,10 @@ Without an `https` public address the route answers `404`, as for any unknown AP
 ## Logging
 
 `service_container` configures the `calendar_sync` logger from `CALENDAR_SYNC_LOG_LEVEL` before
-it composes anything; Uvicorn's loggers are left as Uvicorn configures them. The Sync Run,
-reconciliation, and Rule Removal log their lifecycle with standard `logging`, naming rules and runs
-by identifier only. Their closing lines include how the run's provider calls went, read from the
+it composes anything. Uvicorn's loggers keep Uvicorn's levels and handlers; filters only take the
+query and a Watch Notice's registration out of their request lines, and the text out of their
+errors. The Sync Run, reconciliation, and Rule Removal log their lifecycle with standard `logging`,
+naming rules and runs by identifier only. Their closing lines include how the run's provider calls went, read from the
 `ProviderCallStats` port: `measure()` returns a `ProviderCallTally` that the provider adds each
 call to while the run is in progress. Each adapter sends every request through one helper that
 times it, and `infrastructure/provider_calls.py` keeps each measured run's tally in a

@@ -158,6 +158,7 @@ def test_purge_is_bounded_preserves_live_allowances_and_contains_only_digests(
     assert admission.purge(clock.now(), 500) == 2
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_concurrent_requests_share_user_allowance(tmp_path: Path) -> None:
     from concurrent.futures import ThreadPoolExecutor
 

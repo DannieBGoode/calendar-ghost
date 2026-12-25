@@ -5,7 +5,7 @@ Each rule runs through the router to the real Google and Outlook adapters, again
 """
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 
 from calendar_sync.application.sync.synchronization import ExecuteSyncRule
@@ -216,3 +216,87 @@ def test_a_native_outlook_event_is_never_touched_by_a_rule_writing_to_its_calend
     mapped = installation.factory.state.mappings.values()
     projections = [installation.sync.provider.get_event(m.destination) for m in mapped]
     assert all(e is None or e.status is EventStatus.CONFIRMED for e in projections)
+
+
+def _hours(first: datetime, last: datetime) -> dict[str, dict[str, str]]:
+    return {
+        edge: {"dateTime": moment.strftime("%Y-%m-%dT%H:%M:%S"), "timeZone": "UTC"}
+        for edge, moment in (("start", first), ("end", last))
+    }
+
+
+def test_an_occurrence_made_all_day_in_google_settles_in_outlook() -> None:
+    """Read as another occurrence, it would have its whole series rebuilt on every run."""
+    installation = _installation(TO_OUTLOOK)
+    first = NOW + timedelta(hours=2)
+    installation.google.seed(
+        GOOGLE_CALENDAR,
+        {
+            "id": "standup",
+            "summary": "Standup",
+            "start": {"dateTime": first.isoformat(), "timeZone": "UTC"},
+            "end": {"dateTime": (first + timedelta(hours=1)).isoformat(), "timeZone": "UTC"},
+            "recurrence": ["RRULE:FREQ=DAILY;COUNT=5"],
+        },
+    )
+    installation.run(TO_OUTLOOK)
+    second = first + timedelta(days=1)
+    installation.google.seed(
+        GOOGLE_CALENDAR,
+        {
+            "id": f"standup_{second.strftime('%Y%m%dT%H%M%SZ')}",
+            "summary": "Standup",
+            "recurringEventId": "standup",
+            "originalStartTime": {"dateTime": second.isoformat()},
+            "start": {"date": second.date().isoformat()},
+            "end": {"date": (second.date() + timedelta(days=1)).isoformat()},
+        },
+    )
+    installation.run(TO_OUTLOOK)
+    written = len(installation.graph.events.writes)
+
+    installation.run(TO_OUTLOOK, TO_OUTLOOK)
+
+    assert installation.graph.events.writes[written:] == []
+    (series,) = installation.outlook_events()
+    (exception,) = series.exceptions.values()
+    assert exception["isAllDay"] is True
+
+
+def test_an_occurrence_made_all_day_in_outlook_is_all_day_in_google() -> None:
+    installation = _installation(TO_GOOGLE)
+    first = NOW + timedelta(hours=2)
+    second = first + timedelta(days=1)
+    series = installation.graph.events.seed(
+        MAILBOXES["work-account"][0],
+        "work-calendar",
+        {
+            "subject": "Standup",
+            "body": {"contentType": "text", "content": ""},
+            "isAllDay": False,
+            **_hours(first, first + timedelta(hours=1)),
+            "recurrence": {
+                "pattern": {"type": "daily", "interval": 1},
+                "range": {
+                    "type": "numbered",
+                    "startDate": first.date().isoformat(),
+                    "numberOfOccurrences": 5,
+                    "recurrenceTimeZone": "UTC",
+                },
+            },
+        },
+    )
+    installation.run(TO_GOOGLE)
+    midnight = datetime.combine(second.date(), time())
+    installation.graph.events._patch(
+        MAILBOXES["work-account"][0],
+        "work-calendar",
+        f"{series}.occ.{second.date().isoformat()}",
+        {"isAllDay": True, **_hours(midnight, midnight + timedelta(days=1))},
+    )
+
+    installation.run(TO_GOOGLE, TO_GOOGLE)
+
+    (occurrence,) = [e for e in installation.google_events().values() if "recurringEventId" in e]
+    assert occurrence["status"] == "confirmed"
+    assert occurrence["start"] == {"date": second.date().isoformat()}

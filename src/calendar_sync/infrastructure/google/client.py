@@ -21,6 +21,7 @@ class GoogleRequest[Answer](Protocol):
 class Page(TypedDict, total=False):
     """What surrounds the items of a listing."""
 
+    kind: str
     items: list[dict[str, object]]
     nextPageToken: str
     nextSyncToken: str

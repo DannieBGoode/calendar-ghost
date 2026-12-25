@@ -19,6 +19,8 @@ POSITIONS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "last": -1}
 # A day of the month from 29 on is moved, by Outlook, to a shorter month's last day.
 LAST_FIXED_DAY = 28
 MONDAY = 0
+# The longest interval Outlook accepts, in days, weeks, months, or years.
+MAX_INTERVAL = 999
 # Expansion stops after this many periods, so a malformed pattern cannot loop for long.
 MAX_PERIODS = 100_000
 
@@ -61,16 +63,26 @@ class SeriesRule:
 
 
 def _normalized(pattern: Pattern) -> Pattern:
-    """Only the fields the pattern's type uses, so equal patterns compare equal."""
+    """Only the fields the pattern's type uses, so equal patterns compare equal;
+    UnsupportedRecurrence when one of them has a value Outlook does not define."""
     kind = pattern.kind
+    uses_day, uses_month = kind.startswith("absolute"), kind.endswith("Yearly")
+    if (
+        pattern.interval > MAX_INTERVAL
+        or (kind in _USES_DAYS and not pattern.days)
+        or (uses_day and not 1 <= pattern.day_of_month <= 31)
+        or (uses_month and not 1 <= pattern.month <= 12)
+        or (kind.startswith("relative") and pattern.index not in POSITIONS)
+    ):
+        raise UnsupportedRecurrence("Outlook defines no such pattern")
     weekly_start = pattern.first_day if kind == "weekly" and pattern.interval > 1 else MONDAY
     return Pattern(
         kind,
         max(pattern.interval, 1),
         tuple(sorted(set(pattern.days))) if kind in _USES_DAYS else (),
-        pattern.day_of_month if kind in {"absoluteMonthly", "absoluteYearly"} else 0,
-        pattern.month if kind in {"absoluteYearly", "relativeYearly"} else 0,
-        pattern.index if kind in {"relativeMonthly", "relativeYearly"} else "first",
+        pattern.day_of_month if uses_day else 0,
+        pattern.month if uses_month else 0,
+        pattern.index if kind.startswith("relative") else "first",
         weekly_start,
     )
 
@@ -89,13 +101,13 @@ def from_graph(recurrence: Mapping[str, object]) -> SeriesRule:
     pattern, range_ = recurrence.get("pattern"), recurrence.get("range")
     if not isinstance(pattern, Mapping) or not isinstance(range_, Mapping):
         raise UnsupportedRecurrence("the recurrence has no pattern or range")
-    kind = pattern.get("type")
+    kind = str(pattern.get("type"))
     if kind not in _KINDS:
         raise UnsupportedRecurrence("Graph answered a pattern type this release does not know")
     days = pattern.get("daysOfWeek") or []
     first = pattern.get("firstDayOfWeek")
     read = Pattern(
-        str(kind),
+        kind,
         _number(pattern.get("interval"), 1),
         tuple(DAYS.index(day) for day in days if day in DAYS),
         _number(pattern.get("dayOfMonth"), 0),
@@ -103,15 +115,18 @@ def from_graph(recurrence: Mapping[str, object]) -> SeriesRule:
         str(pattern.get("index") or "first"),
         DAYS.index(first) if first in DAYS else MONDAY,
     )
-    start = date.fromisoformat(str(range_.get("startDate")))
+    start = _day(range_.get("startDate"))
     range_kind = range_.get("type")
-    end = (
-        date.fromisoformat(str(range_.get("endDate")))
-        if range_kind == "endDate" and range_.get("endDate")
-        else None
-    )
+    end = _day(range_.get("endDate")) if range_kind == "endDate" and range_.get("endDate") else None
     count = _number(range_.get("numberOfOccurrences"), 0) if range_kind == "numbered" else 0
     return SeriesRule(_normalized(read), RecurrenceRange(start, end, count))
+
+
+def _day(value: object) -> date:
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError as error:
+        raise UnsupportedRecurrence("Graph answered a date this release cannot read") from error
 
 
 def to_graph(rule: SeriesRule, zone: str) -> dict[str, dict[str, object]]:
@@ -194,7 +209,11 @@ def _until(end: date, start: datetime | date) -> str:
     if not isinstance(start, datetime):
         return end.strftime("%Y%m%d")
     last = datetime.combine(end, time(23, 59, 59), tzinfo=start.tzinfo)
-    return last.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    try:
+        return last.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    except OverflowError:
+        # The last day there is, west of UTC, ends after the last moment a date can name.
+        return "99991231T235959Z"
 
 
 def from_ical(lines: tuple[str, ...], start: datetime | date) -> SeriesRule:
@@ -343,6 +362,13 @@ def _only(parts: Mapping[str, str], allowed: set[str]) -> None:
 
 def _range_end(until: str, start: datetime | date) -> date:
     """The last day an UNTIL lets an occurrence fall on, in the series' zone."""
+    try:
+        return _last_day(until, start)
+    except (ValueError, OverflowError) as error:
+        raise UnsupportedRecurrence("this release cannot read the UNTIL") from error
+
+
+def _last_day(until: str, start: datetime | date) -> date:
     if len(until) == 8:
         return datetime.strptime(until, "%Y%m%d").replace(tzinfo=UTC).date()
     moment = datetime.strptime(until.removesuffix("Z"), "%Y%m%dT%H%M%S")

@@ -1,5 +1,6 @@
 """Outlook's Windows time zone names and the IANA names the domain uses (ADR 0034)."""
 
+import errno
 import time
 from datetime import UTC, datetime
 
@@ -28,9 +29,27 @@ def test_an_iana_name_reads_as_itself() -> None:
     assert iana_zone("Europe/Madrid") == "Europe/Madrid"
 
 
-@pytest.mark.parametrize("name", ["tzone://Microsoft/Custom", "Mars Standard Time", "", None])
+@pytest.mark.parametrize(
+    "name", ["tzone://Microsoft/Custom", "Mars Standard Time", "America", "", None]
+)
 def test_a_zone_neither_table_knows_is_unrecognized(name: str | None) -> None:
     assert iana_zone(name) is None
+
+
+def test_a_passing_fault_never_makes_a_real_zone_unrecognized(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The answer is cached, so the zone would read in UTC until the service restarts."""
+
+    def exhausted(_name: str) -> object:
+        raise OSError(errno.EMFILE, "Too many open files")
+
+    with monkeypatch.context() as patched:
+        patched.setattr("calendar_sync.infrastructure.microsoft.zones.ZoneInfo", exhausted)
+        with pytest.raises(OSError, match="Too many open files"):
+            iana_zone("Antarctica/Troll")
+
+    assert iana_zone("Antarctica/Troll") == "Antarctica/Troll"
 
 
 def test_a_zone_cldr_names_for_another_territory_is_written_as_its_equivalent() -> None:

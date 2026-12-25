@@ -12,6 +12,7 @@ from calendar_sync.application.sync.errors import ProviderFailure
 from calendar_sync.domain.model import EventId, EventRef
 from calendar_sync.domain.providers import ProviderFailureKind
 from tests.adapters.microsoft.test_calendar_provider_contract import MAILBOXES, outlook
+from tests.adapters.microsoft.test_translation import item
 from tests.fake_microsoft_graph_api import FakeMicrosoftGraph
 from tests.helpers import NOW, endpoint
 
@@ -123,6 +124,33 @@ def test_occurrences_answered_without_a_list_never_prove_one_cancelled(
     assert failed.value.kind is ProviderFailureKind.TEMPORARY
 
 
+@pytest.mark.parametrize("missing", ["type", "seriesMasterId", "originalStart"])
+def test_an_occurrence_listed_without_its_name_never_reads_as_cancelled(missing: str) -> None:
+    """Its series would find none at that start, though the occurrence takes place."""
+    provider, graph = outlook()
+    series = _weekly_series(graph)
+    serve = graph.handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        answer = serve(request)
+        if not request.url.path.endswith("/instances"):
+            return answer
+        page = answer.json()
+        for each in page["value"]:
+            del each[missing]
+        return httpx.Response(200, json=page)
+
+    graph.handle = handle  # type: ignore[method-assign]
+
+    for read in (
+        lambda: provider.get_occurrence(series, MONDAY),
+        lambda: provider.changes(SOURCE, None, NOW),
+    ):
+        with pytest.raises(ProviderFailure) as failed:
+            read()
+        assert _unreadable(failed.value)
+
+
 def test_an_event_answered_without_a_json_body_fails_for_now() -> None:
     provider, graph = outlook()
     series = _weekly_series(graph)
@@ -132,3 +160,45 @@ def test_an_event_answered_without_a_json_body_fails_for_now() -> None:
         provider.get_event(series)
 
     assert failed.value.kind is ProviderFailureKind.TEMPORARY
+
+
+def _unreadable(failed: ProviderFailure) -> bool:
+    """Whether the failure stops the rule and names the account, without what Graph answered."""
+    return (failed.kind, failed.account_id, failed.cause) == (
+        ProviderFailureKind.PERMANENT,
+        SOURCE.connected_account_id,
+        None,
+    ) and "private-marker" not in str(failed)
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        {"dateTime": "private-marker", "timeZone": "UTC"},
+        {"dateTime": "2026-10-12T06:00:00", "timeZone": "UTC"},
+    ],
+    ids=["no date", "before its start"],
+)
+def test_a_listed_event_with_an_impossible_end_names_the_calendar_that_has_it(
+    end: dict[str, str],
+) -> None:
+    provider, graph = outlook()
+    page = {"value": [item(end=end)]}
+    _answer_once(graph, "/personal-calendar/events", lambda: httpx.Response(200, json=page))
+
+    with pytest.raises(ProviderFailure) as failed:
+        provider.changes(SOURCE, None, NOW)
+
+    assert _unreadable(failed.value)
+
+
+def test_a_next_page_that_is_no_address_fails_for_now() -> None:
+    provider, graph = outlook()
+    page = {"value": [], "@odata.nextLink": "https://graph.microsoft.com:private-marker/next"}
+    _answer_once(graph, "/personal-calendar/events", lambda: httpx.Response(200, json=page))
+
+    with pytest.raises(ProviderFailure) as failed:
+        provider.changes(SOURCE, None, NOW)
+
+    assert failed.value.kind is ProviderFailureKind.TEMPORARY
+    assert "private-marker" not in str(failed.value)

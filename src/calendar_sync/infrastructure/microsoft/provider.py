@@ -61,7 +61,6 @@ from calendar_sync.infrastructure.microsoft.translation import (
     EventBody,
     GraphTranslationError,
     Series,
-    all_day_series_zone,
     cancelled_occurrence,
     cancelled_occurrence_reference,
     exceptions_have_attendees,
@@ -106,6 +105,8 @@ RESYNC_CODES = frozenset({"syncStateNotFound", "resyncRequired"})
 CROSSING_NEIGHBOURS = "ErrorOccurrenceCrossingBoundary"
 # A conditional write refused because the event changed since it was read.
 PRECONDITION_FAILED = 412
+# What a listed occurrence must say of itself, so its series can tell which of its own it is.
+NAMES_AN_OCCURRENCE = ("type", "seriesMasterId", "originalStart")
 
 
 class AccessTokens(Protocol):
@@ -264,7 +265,7 @@ class OutlookCalendarProvider:
         masters: dict[str, Mapping[str, object]],
     ) -> None:
         if item.get("type") == "seriesMaster":
-            masters[str(item["id"])] = item
+            masters[_required_id(item)] = item
         elif item.get("type") not in OCCURRENCE_TYPES:
             event = to_domain_event(item, calendar)
             reported[event.reference.event_id.value] = event
@@ -370,9 +371,9 @@ class OutlookCalendarProvider:
             # Graph answers without extended properties, and a repeated `transactionId` with the
             # event it stored then, which may have changed since: it is read back as it is now.
             stored = self._read(destination, _required_id(created))
-        if stored is None:
-            raise self._unproven("Outlook did not answer the event it created")
-        event = to_domain_event(stored, destination)
+            if stored is None:
+                raise self._unproven("Outlook did not answer the event it created")
+            event = to_domain_event(stored, destination)
         if not _owned(event.managed_origin, rule_id, source):
             raise _mismatch("Outlook event does not carry compatible ownership metadata")
         return CreatedProjection(event)
@@ -396,8 +397,7 @@ class OutlookCalendarProvider:
                 body["recurrence"] = None
             return existing, body
 
-        updated, body = self._patch_as_read(destination.calendar.connected_account_id, read)
-        return _written(updated, body, destination.calendar)
+        return self._patch_as_read(destination.calendar, read)
 
     def delete_projection(
         self,
@@ -651,7 +651,6 @@ class OutlookCalendarProvider:
         """A series' occurrences and exceptions from `after` to `before`, cancelled ones never
         among them, and whether the listing was answered in full."""
         token = self._token(series.calendar.connected_account_id)
-        zone = _series_zone(master)
         found: dict[EventRef, CalendarEvent] = {}
         for start, end in _spans(master, after, before):
             params = {"$select": SELECT, "$expand": EXPAND, **instances_window(start, end)}
@@ -660,8 +659,11 @@ class OutlookCalendarProvider:
             )
             for count, page in enumerate(pages, start=1):
                 for each in items_of(page):
+                    if not all(isinstance(each.get(name), str) for name in NAMES_AN_OCCURRENCE):
+                        # Its series would miss it and read it as cancelled, though it takes place.
+                        raise GraphTranslationError("Graph listed an occurrence it did not name")
                     # An occurrence across two windows' boundary is listed by both.
-                    event = to_domain_event(each, series.calendar, series_zone=zone)
+                    event = to_domain_event(each, series.calendar, series=master)
                     found[event.reference] = event
                 if count >= PAGE_LIMIT and "@odata.nextLink" in page:
                     # Pages beyond the limit were not read, so the listing proves nothing absent.
@@ -697,13 +699,11 @@ class OutlookCalendarProvider:
                 )
             return instance, body
 
-        calendar = destination_series.calendar
-        written, _ = self._patch_as_read(calendar.connected_account_id, read)
-        return _written(written, body, calendar)
+        return self._patch_as_read(destination_series.calendar, read)
 
     def _patch_as_read(
-        self, account: ConnectedAccountId, read: Callable[[], tuple[CalendarEvent, EventBody]]
-    ) -> tuple[Mapping[str, object], EventBody]:
+        self, calendar: CalendarEndpoint, read: Callable[[], tuple[CalendarEvent, EventBody]]
+    ) -> CalendarEvent:
         """PATCH the version of an item `read` found writable, with its guest checks.
 
         Someone may invite guests, or Outlook change the item itself, as it does shortly after
@@ -711,6 +711,7 @@ class OutlookCalendarProvider:
         with 412 and emails nobody. The item is read again, with every check, and that version
         written once more: one that now has guests is refused for that reason (ADR 0034).
         """
+        account = calendar.connected_account_id
         for again in (True, False):
             item, body = read()
             with self._refusals(account, event_scoped=True):
@@ -732,7 +733,7 @@ class OutlookCalendarProvider:
                     if again and error.status == PRECONDITION_FAILED:
                         continue
                     raise
-                return answer, body
+                return _written(answer, body, calendar)
         raise AssertionError("the second attempt answers or raises")
 
     def cancel_occurrence(
@@ -873,8 +874,7 @@ def _kind(error: GraphRefusal | TokenRefusal) -> ProviderFailureKind:
         if error.status == 429:
             # Throttled; the grant still holds.
             return ProviderFailureKind.RATE_LIMIT
-        temporary = error.status is None or error.status >= 500
-        if temporary or error.error == "temporarily_unavailable":
+        if not error.ends_access:
             return ProviderFailureKind.TEMPORARY
         return ProviderFailureKind.AUTHENTICATION
     status = error.status
@@ -934,17 +934,6 @@ def _calendar_path(calendar: CalendarEndpoint) -> str:
 
 def _event_path(reference: EventRef) -> str:
     return f"{_calendar_path(reference.calendar)}/events/{reference.event_id.value}"
-
-
-def _series_zone(item: Mapping[str, object]) -> str | None:
-    """The IANA zone that names the series' occurrences: a timed one's own, and for an all-day
-    one the zone its days fall in."""
-    if item.get("isAllDay"):
-        return all_day_series_zone(item)
-    shape = series_of(item)
-    return (
-        str(shape.start.tzinfo) if shape is not None and isinstance(shape.start, datetime) else None
-    )
 
 
 def _event_start(event: CalendarEvent) -> datetime:
@@ -1017,7 +1006,11 @@ def _reaches(item: Mapping[str, object], not_ended_before: datetime) -> bool:
     end = item.get("end")
     if not isinstance(end, Mapping) or not isinstance(end.get("dateTime"), str):
         return True
-    text = str(end["dateTime"])[:19]
+    try:
+        ends = datetime.fromisoformat(str(end["dateTime"])[:19]).replace(tzinfo=UTC)
+    except ValueError:
+        # Translating the event says what is wrong with it.
+        return True
     if item.get("isAllDay"):
-        return datetime.fromisoformat(text[:10]).date() >= not_ended_before.date()
-    return datetime.fromisoformat(text).replace(tzinfo=UTC) >= not_ended_before
+        return ends.date() >= not_ended_before.date()
+    return ends >= not_ended_before

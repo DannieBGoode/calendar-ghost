@@ -7,7 +7,9 @@ They hold the same lines as standard error, so no event content reaches them eit
 from __future__ import annotations
 
 import logging
+import sys
 from collections.abc import Iterator
+from contextlib import suppress
 from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -20,6 +22,22 @@ CHUNK_BYTES = 64 * 1024
 TIMESTAMP_LENGTH = len("2026-10-01T18:04:12Z")
 
 logger = logging.getLogger(__name__)
+
+
+class PrivateHandler(logging.Handler):
+    """A handler that says it could not write a line, as when the disk is full, without the errors
+    Python would print whole: the write's own, and the one the line was about."""
+
+    def handleError(self, record: logging.LogRecord) -> None:  # noqa: ARG002
+        with suppress(OSError):
+            print(
+                f"a log line could not be written ({type(sys.exception()).__name__})",
+                file=sys.stderr,
+            )
+
+
+class _LogFileHandler(PrivateHandler, RotatingFileHandler):
+    pass
 
 
 class RotatingLogFiles:
@@ -41,7 +59,7 @@ class RotatingLogFiles:
             if not self._contained(current, allow_missing=True):
                 # Writing, rotating, or purging through a link would change a file elsewhere.
                 raise OSError(f"{FILE_NAME} is a link or leaves the log directory")
-            self._handler = RotatingFileHandler(
+            self._handler = _LogFileHandler(
                 self._directory / FILE_NAME,
                 maxBytes=self._max_bytes,
                 backupCount=self._backups,

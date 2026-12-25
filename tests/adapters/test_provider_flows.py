@@ -112,6 +112,7 @@ def test_anonymous_callback_cannot_switch_into_a_session(database: Path) -> None
     assert service.consume(ProviderCallback("google", state, "code", browser, owner())) is None
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_parallel_callbacks_have_one_winner(database: Path) -> None:
     service = flows(database)
     browser, state = BrowserProof(secrets.token_urlsafe(32)), secrets.token_urlsafe(32)

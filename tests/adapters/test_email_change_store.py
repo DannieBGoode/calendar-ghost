@@ -295,6 +295,7 @@ def test_confirmation_failure_rolls_back_proof_credential_and_sessions(tmp_path:
     assert h.sessions.user_of(other.token) == SECOND.id
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_email_change_expiry_is_read_after_lock_wait(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

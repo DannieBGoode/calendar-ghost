@@ -156,6 +156,7 @@ def test_denial_consumes_state_and_ignores_return_address(tmp_path: Path) -> Non
     assert provider.calls == 0
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_password_sign_in_cancels_in_flight_callback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

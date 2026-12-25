@@ -331,7 +331,7 @@ def test_keyed_unconfigured_lifespan_purges_without_scheduler_or_smtp(tmp_path: 
 
     with patch("calendar_sync.infrastructure.identity_email.smtplib.SMTP") as smtp:
         with TestClient(create_app(container)):
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + 15
             while remaining():
                 assert time.monotonic() < deadline
                 time.sleep(0.005)

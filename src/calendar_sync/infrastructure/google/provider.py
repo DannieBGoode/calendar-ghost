@@ -29,8 +29,11 @@ from calendar_sync.infrastructure.clock import SystemClock
 from calendar_sync.infrastructure.google.causes import (
     QUOTA_REASONS,
     RATE_LIMIT_REASONS,
+    UnusableAnswer,
     cause_of,
+    grant_refused,
     http_reasons,
+    json_answer,
     status_code,
     unanswered,
 )
@@ -39,11 +42,13 @@ from calendar_sync.infrastructure.google.client import (
     EventsQuery,
     GoogleRequest,
     InstancesQuery,
+    Page,
 )
 from calendar_sync.infrastructure.google.guide import GOOGLE
 from calendar_sync.infrastructure.google.translation import (
     OPERATION_PROPERTY,
     RULE_PROPERTY,
+    GoogleEventTranslationError,
     format_occurrence_start,
     projection_payload,
     to_domain_event,
@@ -98,7 +103,7 @@ class GoogleCalendarProvider:
             events_api = self._service(source.connected_account_id).events()
             while True:
                 response = self._call("events.list", events_api.list(**parameters))
-                items.extend(to_domain_event(item, source) for item in response.get("items", []))
+                items.extend(to_domain_event(item, source) for item in events_of(response))
                 page_token = response.get("nextPageToken")
                 if not page_token:
                     next_cursor = response.get("nextSyncToken")
@@ -274,7 +279,7 @@ class GoogleCalendarProvider:
             items: list[CalendarEvent] = []
             while True:
                 response = self._call("events.list", events_api.list(**parameters))
-                items.extend(to_domain_event(item, calendar) for item in response.get("items", []))
+                items.extend(to_domain_event(item, calendar) for item in events_of(response))
                 page_token = response.get("nextPageToken")
                 if not page_token:
                     return tuple(items)
@@ -297,7 +302,7 @@ class GoogleCalendarProvider:
             events_api = self._service(series.calendar.connected_account_id).events()
             for _ in range(OCCURRENCE_PAGE_LIMIT):
                 response = self._call("events.instances", events_api.instances(**parameters))
-                for item in response.get("items", []):
+                for item in events_of(response):
                     candidate = to_domain_event(item, series.calendar)
                     # Never trust a positional result: the instance must name the requested start.
                     if (
@@ -350,7 +355,7 @@ class GoogleCalendarProvider:
             events_api = self._service(series.calendar.connected_account_id).events()
             for _ in range(OCCURRENCE_PAGE_LIMIT):
                 response = self._call("events.instances", events_api.instances(**parameters))
-                for item in response.get("items", []):
+                for item in events_of(response):
                     candidate = to_domain_event(item, series.calendar)
                     identity = candidate.occurrence
                     # Never trust a positional result: the instance must name its series and start.
@@ -395,9 +400,7 @@ class GoogleCalendarProvider:
                 response = self._call("events.instances", events_api.instances(**parameters))
                 # showDeleted=False should omit cancelled instances; the status is checked anyway,
                 # because counting one as live would recreate a series that can only be cancelled.
-                instances = (
-                    to_domain_event(item, series.calendar) for item in response.get("items", [])
-                )
+                instances = (to_domain_event(item, series.calendar) for item in events_of(response))
                 if any(
                     policy.projects(instance)
                     and (not_ended_before is None or not instance.ended_before(not_ended_before))
@@ -439,7 +442,7 @@ class GoogleCalendarProvider:
             events_api = self._service(series.calendar.connected_account_id).events()
             for _ in range(OCCURRENCE_PAGE_LIMIT):
                 response = self._call("events.instances", events_api.instances(**parameters))
-                for item in response.get("items", []):
+                for item in events_of(response):
                     instance = to_domain_event(item, series.calendar)
                     if instance.is_exception_of(master) and instance.occurrence_reaches(
                         not_ended_before
@@ -582,6 +585,20 @@ def _owned(origin: ManagedOrigin | None, rule_id: SyncRuleId, source: EventRef) 
     return origin is not None and origin.rule_id == rule_id and origin.source == source
 
 
+def events_of(page: Page) -> list[dict[str, object]]:
+    """A listing page's events. Only a page that says it lists events may leave `items` out when it
+    is empty; any other without a list proves nothing, so no occurrence missing from it is ever read
+    as cancelled."""
+    items = page.get("items", [] if page.get("kind") == "calendar#events" else None)
+    if not isinstance(items, list):
+        raise UnusableAnswer
+    return items
+
+
+# Google answers these with success alone, so an empty body is their whole answer.
+ANSWERED_WITHOUT_BODY = frozenset({"events.delete", "channels.stop"})
+
+
 def send[Answer](
     operation: str, request: GoogleRequest[Answer], timer: Callable[[], float]
 ) -> Answer:
@@ -590,7 +607,8 @@ def send[Answer](
     status: int | None = 200
     rate_limited = False
     try:
-        return request.execute()
+        answer = request.execute()
+        return answer if operation in ANSWERED_WITHOUT_BODY else json_answer(answer)
     except Exception as error:
         status = status_code(error)
         rate_limited = status == 429 or (status == 403 and _is_rate_limit_error(error))
@@ -631,13 +649,12 @@ def google_failure(
 
 
 def _provider_failure(error: Exception, now: datetime, event_scoped: bool) -> ProviderFailure:
-    # Refreshing the access token fails before any request is sent, so it carries no status. A
-    # revoked or expired grant needs reauthorization; google-auth marks token-endpoint outages
-    # retryable. Their text can quote the token endpoint's response, so it is not kept.
+    # Refreshing the access token fails before any request is sent, so it carries no status. Its
+    # text can quote the token endpoint's response, so it is not kept.
     status = status_code(error)
     cause = cause_of(error, status, event_scoped=event_scoped)
     if isinstance(error, RefreshError):
-        if error.retryable:
+        if not grant_refused(error):
             return ProviderFailure(
                 ProviderFailureKind.TEMPORARY,
                 "Google could not refresh access right now",
@@ -658,12 +675,20 @@ def _provider_failure(error: Exception, now: datetime, event_scoped: bool) -> Pr
         # A timeout or dropped connection refuses nothing, so a later attempt can succeed. A
         # repeated create is safe: it looks for its Operation Key first.
         return ProviderFailure(ProviderFailureKind.TEMPORARY, "Google did not answer", cause=cause)
-    detail = str(error) or error.__class__.__name__
+    if isinstance(error, GoogleEventTranslationError):
+        return ProviderFailure(
+            ProviderFailureKind.PERMANENT, "Google answered an event this release cannot read"
+        )
+    if status is None:
+        # Google refused nothing, as when the database is locked: a Cause would blame Google.
+        return ProviderFailure(ProviderFailureKind.INFRASTRUCTURE, type(error).__name__)
+    # Google's own text quotes the request, which names the calendar, so only its codes are kept.
+    detail = " ".join([f"Google answered {status}", *sorted(http_reasons(error))])
     kind = _answered_kind(error, status, cause)
     return ProviderFailure(kind, detail, _retry_after_seconds(error, now), cause=cause)
 
 
-def _answered_kind(error: Exception, status: int | None, cause: Cause) -> ProviderFailureKind:
+def _answered_kind(error: Exception, status: int, cause: Cause) -> ProviderFailureKind:
     """What a Calendar API answer means for the rule that met it."""
     if status == 401:
         return ProviderFailureKind.AUTHENTICATION
@@ -671,7 +696,7 @@ def _answered_kind(error: Exception, status: int | None, cause: Cause) -> Provid
         return ProviderFailureKind.RATE_LIMIT
     if status == 403 and cause is not Cause.CALENDAR_FORBIDDEN:
         return ProviderFailureKind.AUTHORIZATION
-    if status is not None and status >= 500:
+    if status >= 500:
         return ProviderFailureKind.TEMPORARY
     # Among them a calendar the account may not change: its rule stops for another calendar, while
     # the account and its other calendars keep working; reauthorizing would not help (ADR 0031).
@@ -688,12 +713,14 @@ OCCURRENCE_PAGE_LIMIT = 20
 # Guest names and visibility are used by the optional guest list in a Details Projection. The
 # calendar's own attendee entry carries its Invitation Response (ADR 0018).
 OCCURRENCE_EXCEPTION_FIELDS = (
-    "items(id,etag,updated,status,start,end,summary,description,location,recurringEventId,"
+    "kind,items(id,etag,updated,status,start,end,summary,description,location,recurringEventId,"
     "originalStartTime,extendedProperties,htmlLink,attendees(email,displayName,self,responseStatus,organizer,additionalGuests),"
     "attendeesOmitted,guestsCanSeeOtherGuests,conferenceData(entryPoints(uri)),hangoutLink),nextPageToken"
 )
 # What deciding whether a rule projects an instance reads: its time and its own answer (ADR 0018).
-LIVE_OCCURRENCE_FIELDS = "items(id,status,start,end,attendees(self,responseStatus)),nextPageToken"
+LIVE_OCCURRENCE_FIELDS = (
+    "kind,items(id,status,start,end,attendees(self,responseStatus)),nextPageToken"
+)
 # How far past the latest requested start a series listing reaches, for occurrences moved later.
 OCCURRENCE_LISTING_MARGIN = timedelta(days=31)
 # Answers meaning Google cannot expand this series, rather than that the request failed.

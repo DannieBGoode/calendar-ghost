@@ -339,6 +339,63 @@ def test_calendars_are_listed_with_what_the_account_may_do_with_them(
     )
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(200, content=b"<html>private-marker</html>"),
+        httpx.Response(200, json=["private-marker"]),
+        httpx.Response(200, json={"token_type": "Bearer"}),
+    ],
+    ids=["no JSON", "no object", "no token"],
+)
+def test_a_refresh_answered_without_a_token_is_retried_and_keeps_the_account(
+    installation: Installation, answer: httpx.Response
+) -> None:
+    """Microsoft refused nothing, so the grant still holds and no one is asked to authorize."""
+    _connect(installation)
+    (account,) = installation.store.for_user(USER).list()
+    before = installation.store.credential_json(account.id)
+    installation.clock.moment = NOW + timedelta(hours=2)
+    serve = installation.graph.handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return answer if request.url.path.endswith("/token") else serve(request)
+
+    installation.graph.handle = handle  # type: ignore[method-assign]
+
+    with pytest.raises(AccountAccessCheckFailed) as failed:
+        installation.oauth.verify_access(account.id)
+
+    assert failed.value.kind is ProviderFailureKind.TEMPORARY
+    assert "private-marker" not in str(failed.value)
+    assert installation.store.credential_json(account.id) == before
+
+
+@pytest.mark.parametrize("lifetime", [10**15, -(10**12), "soon"])
+def test_a_token_with_an_impossible_lifetime_still_keeps_the_rotated_refresh_token(
+    installation: Installation, lifetime: object
+) -> None:
+    """Microsoft already replaced the old refresh token, so losing the new one ends the grant."""
+    _connect(installation)
+    (account,) = installation.store.for_user(USER).list()
+    before = json.loads(installation.store.credential_json(account.id))
+    installation.clock.moment = NOW + timedelta(hours=2)
+    serve = installation.graph.handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        answer = serve(request)
+        if not request.url.path.endswith("/token"):
+            return answer
+        return httpx.Response(200, json=answer.json() | {"expires_in": lifetime})
+
+    installation.graph.handle = handle  # type: ignore[method-assign]
+
+    installation.oauth.calendars(account.id)
+
+    after = json.loads(installation.store.credential_json(account.id))
+    assert after["refresh_token"] != before["refresh_token"]
+
+
 def test_an_expired_access_token_is_refreshed_once_and_the_rotated_one_kept(
     installation: Installation,
 ) -> None:
@@ -385,6 +442,8 @@ def test_an_access_check_counts_calendars_and_writable_ones(installation: Instal
         (token_error("temporarily_unavailable", 0, status=503), ProviderFailureKind.TEMPORARY),
         # Throttled: the grant still holds, so the check is only retried later.
         (Refusal(429, {}, {"Retry-After": "7"}), ProviderFailureKind.TEMPORARY),
+        # No OAuth error, so it is not Microsoft's refusal of the grant.
+        (Refusal(403, {}, {}), ProviderFailureKind.TEMPORARY),
     ],
 )
 def test_an_access_check_whose_refresh_is_refused_says_how(

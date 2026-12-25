@@ -207,6 +207,7 @@ def _complete_with_identity(
     *,
     id_token: str | None,
     granted_scopes: tuple[str, ...],
+    google: StubGoogleCalendar | None = None,
 ) -> Any:
     class StubCredentials:
         def __init__(self) -> None:
@@ -225,7 +226,7 @@ def _complete_with_identity(
     database, _, oauth = _installed(tmp_path)
     SqliteAuthorizationStates(database).store("synthetic-state", USER, ProviderKind.GOOGLE)
     monkeypatch.setattr(oauth, "_flow", lambda _: StubFlow())
-    _google_is(monkeypatch, StubGoogleCalendar(PERSONAL))
+    _google_is(monkeypatch, google or StubGoogleCalendar(PERSONAL))
     return oauth.complete("synthetic-state", "synthetic-code", USER).account
 
 
@@ -324,6 +325,40 @@ def test_oauth_completion_rejects_a_grant_without_all_calendar_scopes(
         oauth.complete("synthetic-state", "synthetic-code", USER)
 
     assert store.for_user(USER).list() == ()
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected", "cause"),
+    [
+        ("insufficientPermissions", CalendarPermissionRequired, "access_revoked"),
+        # The person granted every permission: ticking the boxes again would change nothing.
+        ("accessNotConfigured", AuthorizationFailed, "api_disabled"),
+        ("rateLimitExceeded", AuthorizationFailed, "rate_limited"),
+    ],
+)
+def test_connecting_asks_for_permission_only_when_the_person_refused_it(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    reason: str,
+    expected: type[Exception],
+    cause: str,
+) -> None:
+    class Refused(Exception):
+        resp = SimpleNamespace(status=403)
+        content = json.dumps({"error": {"errors": [{"reason": reason}]}}).encode()
+
+    with pytest.raises(AuthorizationFailed) as raised:
+        _complete_with_identity(
+            tmp_path,
+            monkeypatch,
+            id_token=None,
+            granted_scopes=CALENDAR_SCOPES,
+            google=StubGoogleCalendar(refusal=Refused()),
+        )
+
+    assert type(raised.value) is expected
+    assert f"cause={cause}" in caplog.text
 
 
 def test_access_check_verifies_calendar_list_and_event_permissions(

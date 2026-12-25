@@ -217,6 +217,7 @@ def test_admission_rechecks_current_facts(admission: AdmissionHarness, mutation:
         assert connection.execute("SELECT count(*) FROM provider_identities").fetchone()[0] == 0
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_admission_races(admission: AdmissionHarness) -> None:
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
@@ -581,6 +582,7 @@ def test_admission_waits_are_bounded(admission: AdmissionHarness) -> None:
         assert time.monotonic() - start < 1
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_parallel_confirmations_have_one_session_winner(admission: AdmissionHarness) -> None:
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier

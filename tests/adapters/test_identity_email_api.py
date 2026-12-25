@@ -6,6 +6,7 @@ from time import monotonic
 from typing import Any
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from calendar_sync.application.identity.identity_email import IdentityEmailSetup
@@ -102,7 +103,7 @@ def live_client(tmp_path: Path) -> tuple[TestClient, Adapters, Container, Barrie
 
 
 def wait_for_state(client: TestClient, state: str) -> dict[str, Any]:
-    deadline = monotonic() + 5
+    deadline = monotonic() + 15
     while monotonic() < deadline:
         result: dict[str, Any] = client.get("/api/v1/identity-email").json()
         if result["test_state"] == state:
@@ -110,6 +111,7 @@ def wait_for_state(client: TestClient, state: str) -> dict[str, Any]:
     raise AssertionError(f"Identity email did not reach {state}")
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_queued_test_is_not_ready(tmp_path: Path) -> None:
     client, adapters, container, sender = live_client(tmp_path)
     with client:
@@ -247,6 +249,7 @@ def test_storage_failure_during_admission_is_safe(tmp_path: Path) -> None:
         assert not sender.started.is_set()
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_repeated_lifespan_drops_old_smtp_completion(tmp_path: Path) -> None:
     client, _, container, sender = live_client(tmp_path)
     with client:

@@ -239,7 +239,7 @@ class FakeGoogleCalendarApi:
             if time_max is not None and _instant(starts) >= _instant(time_max):
                 continue
             # As Google does, timeMin bounds where an instance ends now, exclusively.
-            ends = instance["end"]["dateTime"]
+            ends = instance["end"].get("dateTime") or f"{instance['end']['date']}T00:00:00+00:00"
             if time_min is not None and _instant(ends) <= _instant(time_min):
                 continue
             items.append(copy.deepcopy(instance))

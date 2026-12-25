@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from http.client import HTTPException
 
 from google.auth.exceptions import RefreshError, TransportError
-from httplib2 import ServerNotFoundError  # type: ignore[import-untyped]
+from httplib2 import HttpLib2Error  # type: ignore[import-untyped]
 
 from calendar_sync.domain.causes import Cause
 
@@ -56,14 +56,39 @@ CLIENT_ERRORS = frozenset({"invalid_client", "unauthorized_client", "deleted_cli
 _LOGGABLE_REASON = re.compile(r"[A-Za-z0-9_]{1,64}")
 
 
+# How google-auth words Google's `invalid_grant` when a Workspace's session policy ended the grant.
+_REAUTHENTICATION = "Reauthentication is needed"
+
+
+class UnusableAnswer(Exception):
+    """Google answered with success but without the JSON it documents, so nothing is known."""
+
+
 # How httplib2 ends a request that got no whole answer: a timeout, a dropped or refused connection,
-# a TLS failure, a name that does not resolve, or an answer cut short.
-_UNANSWERED = (OSError, HTTPException, ServerNotFoundError)
+# a TLS failure, a name that does not resolve, or an answer cut short, that does not decompress, or
+# that is no text.
+_UNANSWERED = (OSError, HTTPException, HttpLib2Error, UnicodeDecodeError, UnusableAnswer)
 
 
 def unanswered(error: Exception) -> bool:
-    """Whether the network failed before Google answered, so nothing was refused."""
+    """Whether no usable answer arrived from Google, so nothing was refused."""
     return isinstance(error, _UNANSWERED)
+
+
+def json_answer[Answer](answer: Answer) -> Answer:
+    """`answer`, unless a success carried a web page or a list instead of Google's JSON object."""
+    if isinstance(answer, str | list):
+        raise UnusableAnswer
+    return answer
+
+
+def grant_refused(error: RefreshError) -> bool:
+    """Whether Google refused to renew the access, so only a Reauthorization can restore it.
+
+    google-auth raises the same error, not marked retryable, for an outage's web page. Only an
+    answer that names an OAuth error is a refusal.
+    """
+    return not error.retryable and _token_error(error) is not None
 
 
 def status_code(error: Exception) -> int | None:
@@ -126,8 +151,7 @@ def _http_cause(reasons: frozenset[str], status: int | None) -> Cause:
 
 
 def _refresh_cause(error: RefreshError) -> Cause:
-    # google-auth marks a token endpoint it could not get an answer from as retryable.
-    if error.retryable:
+    if not grant_refused(error):
         return Cause.TEMPORARY
     code = _token_error(error)
     if code in REVOKED_GRANT_ERRORS:
@@ -139,16 +163,19 @@ def _refresh_cause(error: RefreshError) -> Cause:
 
 
 def _token_error(error: RefreshError) -> str | None:
-    """The token endpoint's `error` field. google-auth passes its answer as the second argument,
-    or only "error: description" as the first, so the code is the text before any colon."""
+    """The token endpoint's `error` field. google-auth passes its answer as the second argument.
+    A lone first argument is google-auth's own sentence or a body that is no JSON, whose first word
+    can look like a code, so only a code known to end the access counts there."""
     answer = error.args[1] if len(error.args) > 1 else None
     if isinstance(answer, Mapping) and isinstance(answer.get("error"), str):
         return str(answer["error"])
     first = error.args[0] if error.args else None
     if not isinstance(first, str):
         return None
+    if first.startswith(_REAUTHENTICATION):
+        return "invalid_grant"
     code = first.split(":", 1)[0].strip()
-    return code if _LOGGABLE_REASON.fullmatch(code) else None
+    return code if code in REVOKED_GRANT_ERRORS | CLIENT_ERRORS else None
 
 
 def _log_unrecognized(reason: str | None, status: int | None) -> None:

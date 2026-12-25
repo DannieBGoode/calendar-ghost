@@ -4,6 +4,7 @@ renewed or adopted, stopped by id and resourceId, and refused without Google's w
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
@@ -294,9 +295,18 @@ def test_an_account_without_credentials_is_unavailable_not_unsupported(gone: Exc
         assert _carries_no_provider_error(raised.value)
 
 
-def test_a_request_that_got_no_answer_is_temporary() -> None:
+@pytest.mark.parametrize(
+    "execute",
+    [
+        MagicMock(side_effect=OSError("network down")),
+        MagicMock(side_effect=sqlite3.OperationalError("database is locked")),
+        MagicMock(return_value="<html>Sign in to the network</html>"),
+    ],
+    ids=["no answer", "local error", "no JSON"],
+)
+def test_a_watch_google_did_not_refuse_is_tried_again(execute: MagicMock) -> None:
     request = MagicMock()
-    request.execute.side_effect = OSError("network down")
+    request.execute = execute
     service = MagicMock()
     service.events.return_value.watch.return_value = request
 

@@ -118,7 +118,11 @@ class McpEndpoint:
 
 
 def _sdk_app(services: McpServices) -> tuple[ASGIApp, StreamableHTTPSessionManager]:
-    server = MCPServer(name="calendar-ghost", instructions=INSTRUCTIONS, version=__version__)
+    # Without a level the SDK leaves the process's logging alone. With one it turns on every
+    # library's INFO lines, and httpx's name the calendars and events each request asked for.
+    server = MCPServer(
+        name="calendar-ghost", instructions=INSTRUCTIONS, version=__version__, log_level=None
+    )
 
     @server.tool(annotations=READ_ONLY)
     def get_status(ctx: Context) -> dict[str, object]:

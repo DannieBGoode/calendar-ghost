@@ -214,6 +214,7 @@ def test_disable_provider_cannot_strand_user(methods: MethodsHarness) -> None:
     assert len(methods.methods.show(SECOND.id).identities) == 2
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_disable_and_unlink_serialize(methods: MethodsHarness) -> None:
     barrier = Barrier(2)
     owner = methods.owner()

@@ -44,8 +44,6 @@ TOKEN_CAUSES = {
     # Conditional Access) and "The request requires user consent" (v2-oauth2-auth-code-flow).
     "interaction_required": Cause.ACCESS_REVOKED,
     "consent_required": Cause.ACCESS_REVOKED,
-    # "Retry the request."
-    "temporarily_unavailable": Cause.TEMPORARY,
 }
 
 # Graph `error.code` values.
@@ -121,7 +119,7 @@ def _graph_cause(error: GraphRefusal) -> Cause:
 def _token_cause(error: TokenRefusal) -> Cause:
     if error.status == 429:
         return Cause.RATE_LIMITED
-    if error.status is not None and error.status >= 500:
+    if not error.ends_access:
         return Cause.TEMPORARY
     cause = TOKEN_CAUSES.get(error.error or "", Cause.UNKNOWN)
     if cause is Cause.UNKNOWN:

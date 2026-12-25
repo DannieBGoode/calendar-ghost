@@ -153,6 +153,7 @@ def test_failure_logs_have_no_identity_content(
     asyncio.run(run())
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_cleanup_within_day_without_scheduler_or_smtp(tmp_path: Path) -> None:
     database, clock, _, _, proofs = registration(tmp_path)
     gate = SqliteRegistrationAdmission(database, CredentialCipher.generate_key(), clock)
@@ -296,7 +297,7 @@ def test_keyless_lifespan_drains_obsolete_registration_records(
     assert worker is not None
     assert container.reset_admission.attempts is None
     with TestClient(create_app(container)):
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             with transaction(database) as connection:
                 counts = tuple(

@@ -173,6 +173,29 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Fixed
 
+- Service logs no longer carry private text that an error message or a request address can quote:
+  calendar IDs, account and User emails, searched titles, OAuth codes, and a webhook's address.
+  Logs that earlier releases wrote can still hold them, so purge the log files in **Settings →
+  Administration → Storage** and recreate the container after updating.
+- A Google sign-in server outage, a rate limit, a used-up quota, or one calendar an account may not
+  read no longer counts as that account's lost access, nor does an answer from Microsoft's that
+  names no reason. Before, each could stop all of the account's rules and ask its owner to
+  reauthorize. An answer that is no JSON is retried instead of stopping the rule.
+- Connecting a Google account while the Calendar API is disabled or limiting requests no longer says
+  that the person refused the calendar permission.
+- An error inside Calendar Ghost, such as a locked database, reads "Local synchronization
+  infrastructure failed" instead of "Google Calendar rejected synchronization".
+- An Outlook answer with a missing or unreadable date, zone, or recurrence stops its rule with a
+  reason that names Outlook, and one without a usable token or link is retried. An occurrence
+  Outlook lists without its original start, or a Google page without its events, no longer reads as
+  cancelled.
+- One occurrence of an Outlook series made all-day, or given a time in an all-day series, keeps its
+  place. Before, its copy in Google was deleted, and with Outlook as the destination the whole
+  series was deleted and created again on every run.
+- Deleting your own account answers with the same private, never-cached headers as sign-in, and a
+  refused request no longer repeats the password it was sent.
+- **Settings → Administration → Identity email** always shows when email was verified once a test is
+  accepted. Before, the time could stay missing until the page was opened again.
 - A Google Calendar request that times out or loses its connection is retried like any temporary
   failure. Before, one such request stopped its rule with "Google Calendar rejected
   synchronization". Rules it already stopped still need a preview to restart.
