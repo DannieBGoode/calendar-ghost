@@ -98,6 +98,7 @@ def test_two_networks_can_exhaust_global_reset_budget(tmp_path: Path) -> None:
     assert h.links.reset(link.token, "new-hash") == SECOND.id
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_limits_survive_restart_and_concurrent_admission(tmp_path: Path) -> None:
     path, clock, _ = store(tmp_path)
 
@@ -260,6 +261,7 @@ def test_identity_traffic_runs_bounded_maintenance(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(("boundary", "cap"), [("invalid-token", 20), ("completion", 10)])
+@pytest.mark.usefixtures("patient_storage")
 def test_durable_boundary_concurrent_admission_is_exact(
     tmp_path: Path, boundary: str, cap: int
 ) -> None:

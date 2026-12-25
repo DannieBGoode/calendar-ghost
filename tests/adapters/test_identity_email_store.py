@@ -49,6 +49,7 @@ def test_identity_test_port_contract(tmp_path: Path, kind: str) -> None:
     assert tests.tested_at("other") is None
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_test_allowance_is_atomic_and_persists_restart(tmp_path: Path) -> None:
     database, tests = store(tmp_path)
     with ThreadPoolExecutor(max_workers=3) as pool:

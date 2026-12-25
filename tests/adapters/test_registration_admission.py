@@ -68,6 +68,7 @@ def test_exact_limits_cooldown_and_generic_suppression(tmp_path: Path) -> None:
     assert reset.admit("new@example.test", "198.51.100.1")
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_concurrent_limits_survive_restart_and_clock_rollback(tmp_path: Path) -> None:
     gate = admission(tmp_path)
     restarted = SqliteRegistrationAdmission(gate._database, MASTER, gate._clock)

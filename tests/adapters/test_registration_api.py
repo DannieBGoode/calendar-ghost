@@ -88,6 +88,7 @@ def test_generic_requests_match_without_lookup_or_delivery_wait(
 
 
 @pytest.mark.parametrize("blocked", ["lookup", "transport"])
+@pytest.mark.usefixtures("patient_storage")
 def test_request_does_not_wait_for_worker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, blocked: str
 ) -> None:

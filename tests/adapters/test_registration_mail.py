@@ -153,6 +153,7 @@ def test_failure_logs_have_no_identity_content(
     asyncio.run(run())
 
 
+@pytest.mark.usefixtures("patient_storage")
 def test_cleanup_within_day_without_scheduler_or_smtp(tmp_path: Path) -> None:
     database, clock, _, _, proofs = registration(tmp_path)
     gate = SqliteRegistrationAdmission(database, CredentialCipher.generate_key(), clock)
