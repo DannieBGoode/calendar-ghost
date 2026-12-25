@@ -8,10 +8,19 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
+from uvicorn.logging import DefaultFormatter
 
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.container import service_container
-from calendar_sync.bootstrap.logs import HANDLER, LOGGER, NoticePathFilter, configure_logging
+from calendar_sync.bootstrap.logs import (
+    HANDLER,
+    LOGGER,
+    AccessPathFilter,
+    PrivateTracebackFilter,
+    configure_logging,
+)
+from calendar_sync.infrastructure.log_files import RotatingLogFiles
 from calendar_sync.interfaces.api.app import create_app
 
 
@@ -70,6 +79,75 @@ def test_uvicorn_logging_is_left_alone(service_logger: logging.Logger) -> None:
     configure_logging("WARNING")
 
     assert (list(uvicorn.handlers), uvicorn.level, uvicorn.propagate) == before
+
+
+PRIVATE = ("calendar@example.test", "event-title", "recipient@example.test")
+
+
+def _fail_privately() -> None:
+    """An error whose text, cause, and context each quote something private."""
+    calendar, title, recipient = PRIVATE
+    try:
+        try:
+            raise KeyError(calendar)
+        finally:
+            int(title)
+    except ValueError as cause:
+        raise RuntimeError(recipient) from cause
+
+
+def _assert_only_code_is_named(logged: str) -> None:
+    assert not [text for text in PRIVATE if text in logged]
+    # What finds a bug stays: every error's class, oldest first, and where each was raised.
+    classes = [logged.index(f"builtins.{name}") for name in ("KeyError", "ValueError")]
+    assert classes == sorted(classes)
+    assert logged.rstrip().endswith("builtins.RuntimeError")
+    assert "in _fail_privately" in logged
+
+
+def test_a_logged_traceback_never_says_what_the_error_said(
+    service_logger: logging.Logger, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    service_logger.handlers[:] = []
+    configure_logging("INFO", RotatingLogFiles(tmp_path / "logs"))
+    try:
+        try:
+            _fail_privately()
+        except RuntimeError:
+            logging.getLogger("calendar_sync.anything").exception("Delivery failed")
+    finally:
+        for handler in service_logger.handlers:
+            handler.close()
+
+    [file] = (tmp_path / "logs").iterdir()
+    for logged in (capsys.readouterr().err, file.read_text()):
+        assert "ERROR calendar_sync.anything Delivery failed" in logged
+        _assert_only_code_is_named(logged)
+
+
+def test_uvicorns_traceback_of_a_failed_request_never_says_what_the_error_said(
+    service_logger: logging.Logger,
+) -> None:
+    configure_logging("INFO")
+    configure_logging("INFO")
+    error_logger = logging.getLogger("uvicorn.error")
+    assert len([f for f in error_logger.filters if isinstance(f, PrivateTracebackFilter)]) == 1
+    try:
+        _fail_privately()
+    except RuntimeError as error:
+        record = error_logger.makeRecord(
+            error_logger.name,
+            logging.ERROR,
+            __file__,
+            1,
+            "Exception in ASGI application\n",
+            (),
+            (type(error), error, error.__traceback__),
+        )
+
+    assert error_logger.filter(record)
+
+    _assert_only_code_is_named(DefaultFormatter("%(message)s").format(record))
 
 
 def test_an_unknown_level_stops_the_service_from_starting(service_logger: logging.Logger) -> None:
@@ -153,7 +231,7 @@ def test_uvicorns_access_log_never_names_a_watch_notices_registration(
     configure_logging("INFO")
 
     access = logging.getLogger("uvicorn.access")
-    filters = [each for each in access.filters if isinstance(each, NoticePathFilter)]
+    filters = [each for each in access.filters if isinstance(each, AccessPathFilter)]
     assert len(filters) == 1
     assert all(filters[0].filter(record) for record in (notice, validation, other))
     assert '"POST /api/v1/watch-notices/google/… HTTP/1.1" 202' in notice.getMessage()
@@ -162,28 +240,38 @@ def test_uvicorns_access_log_never_names_a_watch_notices_registration(
     assert '"POST /api/v1/rules HTTP/1.1" 202' in other.getMessage()
 
 
-def test_provider_callback_query_is_never_in_access_log(service_logger: logging.Logger) -> None:
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/sign-in/google/callback?code=private-code&state=private-state",
+        "/api/v1/oauth/google/callback?state=private-state&code=private-code",
+        "/api/v1/audit-entries?q=private-title&limit=50",
+        "/api/v1/users?search=private-person%40example.test",
+    ],
+)
+def test_no_query_is_ever_in_the_access_log(service_logger: logging.Logger, path: str) -> None:
     configure_logging("DEBUG")
-    record = logging.LogRecord(
-        "uvicorn.access",
-        logging.INFO,
-        "",
-        0,
-        '%s - "%s %s HTTP/%s" %d',
-        (
-            "client",
-            "GET",
-            "/api/v1/sign-in/google/callback?code=private-code&state=private-state",
-            "1.1",
-            303,
-        ),
-        None,
-    )
-    for installed in logging.getLogger("uvicorn.access").filters:
-        assert isinstance(installed, logging.Filter)
-        installed.filter(record)
-    assert "private-code" not in record.getMessage()
-    assert "private-state" not in record.getMessage()
+    record = _access_record(path)
+
+    assert logging.getLogger("uvicorn.access").filter(record)
+
+    assert "private" not in record.getMessage()
+    assert f'"POST {path.split("?")[0]} HTTP/1.1" 202' in record.getMessage()
+
+
+def test_the_running_service_leaves_every_other_librarys_logging_off(
+    service_logger: logging.Logger, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """httpx names the calendar and event of every request at INFO, so nothing may turn it on."""
+    monkeypatch.setenv("CALENDAR_SYNC_DATABASE_PATH", str(tmp_path / "calendar-sync.db"))
+    monkeypatch.delenv("CALENDAR_SYNC_MASTER_KEY", raising=False)
+    # As a new process has it; pytest's own handlers would keep a library from adding one.
+    monkeypatch.setattr(logging.root, "handlers", [])
+    monkeypatch.setattr(logging.root, "level", logging.WARNING)
+
+    with TestClient(create_app()):
+        assert logging.root.handlers == []
+        assert logging.root.level == logging.WARNING
 
 
 def test_auth_transport_debug_payloads_are_suppressed(service_logger: logging.Logger) -> None:
