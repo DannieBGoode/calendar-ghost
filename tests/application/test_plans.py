@@ -2,8 +2,7 @@
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, replace
-from datetime import datetime
+from dataclasses import replace
 
 import pytest
 
@@ -31,6 +30,7 @@ from calendar_sync.domain.plans import (
     PlansNeedDefault,
     SyncInterval,
 )
+from tests.fake_calendar import FixedClock
 from tests.helpers import NOW
 from tests.identity_fakes import MemoryPlans, MemoryUsers
 from tests.plans import FAMILY, FREE, as_new, plans_on
@@ -55,13 +55,7 @@ HOURLY = Plan(
 )
 
 
-@dataclass(frozen=True)
-class _Clock:
-    def now(self) -> datetime:
-        return NOW
-
-
-CLOCK = _Clock()
+CLOCK = FixedClock()
 BY_ADMIN = AssignmentChange(AssignmentSource.ADMINISTRATOR, ADMIN.id, NOW)
 
 

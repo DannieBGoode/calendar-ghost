@@ -16,8 +16,8 @@ from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.security import hash_password
 from calendar_sync.interfaces.api.app import create_app
 from calendar_sync.interfaces.api.dependencies import SESSION_COOKIE
-from tests.adapters.test_password_reset_api import configured, private
 from tests.adapters.test_plans_api import FAMILY_BODY, FREE_BODY, UNLIMITED
+from tests.identity_api import configured, private
 from tests.users import ADMIN_EMAIL, ADMIN_PASSWORD, OTHER_USER, add_user, session_for, sign_in
 
 REQUEST = "/api/v1/registrations/request"
@@ -68,7 +68,7 @@ def test_generic_requests_match_without_lookup_or_delivery_wait(
     client, container = ready(path)
     add_user(path, OTHER_USER, email="disabled@example.test", role="user", state="disabled")
     lookup = Mock(side_effect=AssertionError("anonymous account lookup"))
-    monkeypatch.setattr(container.identity.users, "by_email", lookup)
+    monkeypatch.setattr(container.identity.users, "sign_in_credentials", lookup)
     worker = container.identity_mail_worker
     assert worker
     submit = Mock(

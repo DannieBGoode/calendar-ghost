@@ -39,7 +39,7 @@ from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.application.sync.ports import UnitOfWorkFactory
 from calendar_sync.application.sync.run_ports import ProviderCallCounts, ScheduledRule
 from calendar_sync.application.sync.sync_run import SOURCE_CHANGE_RETENTION
-from calendar_sync.application.sync.synchronization import ExecuteSyncRule, SyncRunResult
+from calendar_sync.application.sync.synchronization import SyncRunResult
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.audit import AuditAction, AuditEntry, AuditOutcome
@@ -60,13 +60,7 @@ from calendar_sync.domain.model import (
 from calendar_sync.domain.plan_hold import PlanNotice, PlanNoticeKind
 from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.runs import RuleRunOutcome, RunKind
-from calendar_sync.domain.services import (
-    EventProjector,
-    ProjectionFingerprinter,
-    SyncDecisionService,
-)
 from calendar_sync.infrastructure.clock import SystemClock
-from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
 from calendar_sync.infrastructure.persistence.accounts import SqliteConnectedAccountStore
 from calendar_sync.infrastructure.persistence.activity_queries import (
     SqliteOperationsQueries,
@@ -79,15 +73,6 @@ from calendar_sync.infrastructure.persistence.health import (
 from calendar_sync.infrastructure.persistence.installation import (
     SqliteInstallationUnitOfWorkFactory,
 )
-from calendar_sync.infrastructure.persistence.memory import (
-    InMemoryUnitOfWorkFactory,
-    InMemoryUserUnitOfWorkFactory,
-    MemoryDatabase,
-)
-from calendar_sync.infrastructure.persistence.memory_installation import (
-    InMemoryInstallationUnitOfWork,
-    InMemoryInstallationUnitOfWorkFactory,
-)
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.sqlite.sync.accounts import (
     SqliteConnectedAccountRecords,
@@ -95,7 +80,16 @@ from calendar_sync.infrastructure.persistence.sqlite.sync.accounts import (
 from calendar_sync.infrastructure.persistence.sqlite.sync.rules import SqliteSyncRuleRepository
 from calendar_sync.infrastructure.scheduling import SchedulerWatch, SyncScheduler
 from calendar_sync.infrastructure.security import CredentialCipher
-from tests.fake_calendar import FakeCalendars, FixedClock
+from tests.fake_calendar import FakeCalendars, FixedClock, sync_use_case
+from tests.fakes.memory import (
+    InMemoryUnitOfWorkFactory,
+    InMemoryUserUnitOfWorkFactory,
+    MemoryDatabase,
+)
+from tests.fakes.memory_installation import (
+    InMemoryInstallationUnitOfWork,
+    InMemoryInstallationUnitOfWorkFactory,
+)
 from tests.helpers import endpoint, event, rule
 from tests.scheduled_fakes import RecordingExecuteRule, RecordingHealth
 from tests.users import (
@@ -142,10 +136,6 @@ def _installation_of(units: object) -> InstallationUnitOfWorkFactory:
         return InMemoryInstallationUnitOfWorkFactory(units.database)
     # None, when a test never lists rules, or its own installation-wide unit of work.
     return cast(InstallationUnitOfWorkFactory, units)
-
-
-def _scheduled(rule_: SyncRule) -> ScheduledRule:
-    return ScheduledRule(USER, rule_, None)
 
 
 def _rule_health(
@@ -1456,7 +1446,9 @@ def test_each_rule_runs_with_its_owners_services() -> None:
 
         return ScheduledServices(cast(SyncRuns, OwnersRuns()), cast(RunHealth, RecordingHealth()))
 
-    asyncio.run(_running(database.installation(), services_for).run_once())
+    asyncio.run(
+        _running(InMemoryInstallationUnitOfWorkFactory(database.database), services_for).run_once()
+    )
 
     assert sorted(ran, key=lambda item: item[1]) == [(USER, "rule-1"), (OTHER_USER, "rule-2")]
 
@@ -1499,22 +1491,17 @@ def test_a_queued_rule_does_not_run_once_its_user_is_disabled() -> None:
             database.database.disabled.add(OTHER_USER)
             return SyncRunResult(rule_id)
 
-    fingerprinter = ProjectionFingerprinter()
-    their_runs = ExecuteSyncRule(
-        database.for_user(OTHER_USER),
-        calendars,
-        SyncDecisionService(EventProjector(), fingerprinter),
-        fingerprinter,
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    )
+    their_runs = sync_use_case(database.for_user(OTHER_USER), calendars)
 
     def services_for(owner: UserId) -> ScheduledServices:
         runs = their_runs if owner == OTHER_USER else DisablingTheOtherUser()
         return ScheduledServices(cast(SyncRuns, runs), cast(RunHealth, health))
 
-    asyncio.run(_running(database.installation(), services_for, concurrency=1).run_once())
+    asyncio.run(
+        _running(
+            InMemoryInstallationUnitOfWorkFactory(database.database), services_for, concurrency=1
+        ).run_once()
+    )
 
     assert calendars.writes == []
     assert health.failures == []
@@ -1573,7 +1560,7 @@ def test_the_installation_hears_once_when_the_scheduler_stalls_and_again_after_i
 def test_the_scheduler_says_when_its_next_pass_begins(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = FixedClock()
     scheduler = _running(
-        InMemoryUnitOfWorkFactory().installation(),
+        InMemoryInstallationUnitOfWorkFactory(MemoryDatabase()),
         lambda _owner: cast(ScheduledServices, None),
         interval_seconds=300,
         clock=clock,
@@ -1610,9 +1597,8 @@ class PlanMailPass(ScheduledPass):
         self.listings = 0
         self.runs = 0
 
-    def begin(self, *, notices: dict[UserId, PlanNotice] | None = None) -> tuple[ScheduledRun, ...]:
-        if notices is not None:
-            notices.update(self.plan_notices_due())
+    def begin(self, notices: dict[UserId, PlanNotice]) -> tuple[ScheduledRun, ...]:
+        notices.update(self.plan_notices_due())
         self.listings += 1
         return (ScheduledRun(ScheduledRule(USER, rule(), None), False),)
 
@@ -1833,6 +1819,30 @@ def test_failed_plan_delivery_does_not_stop_next_notice_or_rules(
 
     asyncio.run(scenario())
     assert "OSError" in caplog.text
+    assert "private credentials" not in caplog.text
+
+
+def test_plan_delivery_that_fails_after_the_scheduler_stops_is_still_logged(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    planned = PlanMailPass()
+
+    def send(_owner: UserId, _notice: PlanNotice) -> None:
+        planned.started.set()
+        assert planned.release.wait(5)
+        raise OSError("private credentials")
+
+    monkeypatch.setattr(planned, "send_plan_notice", send)
+    scheduler = SyncScheduler(planned)
+
+    async def scenario() -> None:
+        await scheduler.run_once()
+        await _until(planned.started.is_set)
+        await scheduler._mail.stop()
+        planned.release.set()
+        await _until(lambda: "Plan notice delivery failed (OSError)" in caplog.text)
+
+    asyncio.run(scenario())
     assert "private credentials" not in caplog.text
 
 

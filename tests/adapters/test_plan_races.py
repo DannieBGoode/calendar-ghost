@@ -379,7 +379,7 @@ def test_a_start_that_waits_for_plans_to_turn_on_reads_the_limit(tmp_path: Path)
 
 def test_two_connects_for_the_last_account_place_store_exactly_one(tmp_path: Path) -> None:
     """The account limit is read inside the save's BEGIN IMMEDIATE, so a second connect waits
-    for the first to commit, then counts its account (Review Focus 3)."""
+    for the first to commit, then counts its account."""
     database = tmp_path / "test.db"
     initialize_database(database)
     plans = SqlitePlans(database)

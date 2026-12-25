@@ -14,7 +14,7 @@ from calendar_sync.application.identity.errors import (
     PasswordPolicyViolation,
     SignInStorageUnavailable,
 )
-from calendar_sync.application.identity.ports import Session
+from calendar_sync.application.identity.ports import Session, SignInBrowser
 from calendar_sync.application.identity.registration import (
     CheckRegistration,
     CompleteRegistration,
@@ -40,7 +40,7 @@ def test_request_never_looks_up_user_or_awaits_mail(tmp_path: Path) -> None:
     request = RequestRegistration(admission, readiness, queue, "current")
     release = Event()
     with (
-        patch.object(users, "by_email", side_effect=AssertionError("request lookup")),
+        patch.object(users, "sign_in_credentials", side_effect=AssertionError("request lookup")),
         patch.object(proofs, "issue", side_effect=AssertionError("request preparation")),
         patch(
             "calendar_sync.infrastructure.identity_email.IdentitySmtp.send_registration",
@@ -110,13 +110,17 @@ def test_completion_gates_before_hash_and_starts_session_after_commit(tmp_path: 
     original = use_case.sessions.start
 
     def start(
-        user_id: UserId, password_hash: str, email: str | None, revision: int
+        user_id: UserId,
+        password_hash: str,
+        email: str | None,
+        revision: int,
+        browser: SignInBrowser | None,
     ) -> Session | None:
         order.append("session")
         # A separate connection observes the committed User and consumed proof.
-        assert use_case.users.by_email("new@example.test")
+        assert use_case.users.sign_in_credentials("new@example.test")
         assert use_case.proofs.check(token, "current") is None
-        return original(user_id, password_hash, email, revision)
+        return original(user_id, password_hash, email, revision, browser)
 
     with patch.object(use_case.sessions, "start", side_effect=start):
         session = use_case.execute(token, "long-password", "network")
@@ -151,9 +155,9 @@ def test_session_failure_keeps_created_user(tmp_path: Path, failure: str) -> Non
         pytest.raises(RuntimeError if failure == "unexpected" else IncorrectCredentials),
     ):
         use_case.execute(token, "long-password", "network")
-    user = use_case.users.by_email("new@example.test")
-    assert user
-    assert use_case.users.password_hash(user.id) == "hashed"
+    credentials = use_case.users.sign_in_credentials("new@example.test")
+    assert credentials
+    assert credentials.credential.password_hash == "hashed"
     assert use_case.proofs.check(token, "current") is None
     cast(Mock, use_case.passwords).verify.return_value = True
     signed_in = SignIn(
@@ -163,7 +167,7 @@ def test_session_failure_keeps_created_user(tmp_path: Path, failure: str) -> Non
         MemorySignInThrottle(use_case.clock),
         use_case.clock,
     ).execute("new@example.test", "long-password", "192.0.2.1")
-    assert signed_in.user_id == user.id
+    assert signed_in.user_id == credentials.user.id
 
 
 @pytest.mark.parametrize("password", ["x" * 11, "x" * 1025])

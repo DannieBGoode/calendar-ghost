@@ -11,9 +11,8 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
 
 import httpx
 
@@ -34,7 +33,7 @@ UNVALIDATED_ENDPOINT = re.compile(
     r"validation request (?:failed|timed out)|notification endpoint", re.IGNORECASE
 )
 
-Json = dict[str, Any]
+Json = dict[str, object]
 
 
 # Not frozen: raising an error sets its __traceback__, which a frozen dataclass refuses.
@@ -82,7 +81,7 @@ def graph_refusal(response: httpx.Response) -> GraphRefusal:
     )
 
 
-def _says_endpoint_unvalidated(body: Mapping[str, Any]) -> bool:
+def _says_endpoint_unvalidated(body: Mapping[str, object]) -> bool:
     """Whether Graph's message says the notification URL failed validation; only this answer
     is kept, never the message."""
     error = body.get("error")
@@ -92,17 +91,17 @@ def _says_endpoint_unvalidated(body: Mapping[str, Any]) -> bool:
 
 def token_refusal(response: httpx.Response) -> TokenRefusal:
     body = _json(response)
-    error = body.get("error") if isinstance(body.get("error"), str) else None
+    error = body.get("error")
     codes = body.get("error_codes")
     return TokenRefusal(
         response.status_code,
-        error,
+        error if isinstance(error, str) else None,
         tuple(code for code in codes if isinstance(code, int)) if isinstance(codes, list) else (),
         response.headers.get("retry-after"),
     )
 
 
-def _graph_codes(body: Mapping[str, Any]) -> tuple[str, ...]:
+def _graph_codes(body: Mapping[str, object]) -> tuple[str, ...]:
     codes: list[str] = []
     level: object = body.get("error")
     while isinstance(level, Mapping):
@@ -127,7 +126,6 @@ class GraphHttp:
     """Sends Graph requests for an account, tallying each one by its operation name alone."""
 
     http: httpx.Client
-    timer: Callable[[], float] = time.monotonic
 
     def request(
         self,
@@ -137,11 +135,11 @@ class GraphHttp:
         token: str,
         *,
         params: Mapping[str, str] | None = None,
-        body: Json | None = None,
+        body: Mapping[str, object] | None = None,
         headers: Mapping[str, str] | None = None,
     ) -> Json:
         """One Graph request; its JSON answer, empty for 204, or a GraphRefusal."""
-        started = self.timer()
+        started = time.monotonic()
         status: int | None = None
         try:
             response = self.http.request(
@@ -164,7 +162,7 @@ class GraphHttp:
                 ProviderKind.OUTLOOK,
                 operation,
                 status,
-                self.timer() - started,
+                time.monotonic() - started,
                 rate_limited=status == 429,
             )
         if status >= 400:
@@ -191,7 +189,7 @@ class GraphHttp:
             yield page
 
 
-def items_of(page: Mapping[str, Any]) -> Sequence[Mapping[str, Any]]:
+def items_of(page: Mapping[str, object]) -> Sequence[Mapping[str, object]]:
     """A listing page's items. A page without a list in `value` is no answer, never an empty
     one, so it fails for now and proves nothing absent."""
     values = page.get("value")

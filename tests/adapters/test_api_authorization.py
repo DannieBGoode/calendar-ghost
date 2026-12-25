@@ -208,7 +208,7 @@ def test_restricted_upgrade_session_cannot_use_email_change_verification_routes(
 
 
 def test_an_administrator_naming_a_malformed_user_is_told_nobody_has_it(tmp_path: Path) -> None:
-    """A blank identifier names nobody: 404, never a server error (review on PR 68)."""
+    """A blank identifier names nobody: 404, never a server error."""
     app = create_app(build_container(Settings(tmp_path / "test.db")))
     with TestClient(app) as client:
         sign_in(client)

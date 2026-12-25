@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from calendar_sync.application.identity.administration import AdministratorRequired
 from calendar_sync.application.identity.credentials import CredentialSnapshot
 from calendar_sync.application.identity.errors import EmailTaken, SignInStorageUnavailable
 from calendar_sync.application.identity.ports import (
@@ -24,7 +25,11 @@ from calendar_sync.application.identity.ports import (
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import Role, User, UserId, UserState, require_administrator_remains
 from calendar_sync.domain.plans import InvalidPlan, PlanKey
-from calendar_sync.infrastructure.persistence.connections import BUSY_TIMEOUT_SECONDS, transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    BUSY_TIMEOUT_SECONDS,
+    sqlite_failures_as,
+    transaction,
+)
 from calendar_sync.infrastructure.persistence.email_change_records import revoke_email_changes
 from calendar_sync.infrastructure.persistence.provider_flow_records import cancel_browser
 from calendar_sync.infrastructure.security import token_hash
@@ -45,11 +50,26 @@ _SORT_COLUMNS = {
 
 @contextmanager
 def _sign_in_transaction(database: Path, *, timeout: float) -> Iterator[sqlite3.Connection]:
-    try:
-        with transaction(database, timeout=timeout) as connection:
-            yield connection
-    except sqlite3.Error:
-        raise SignInStorageUnavailable from None
+    with (
+        sqlite_failures_as(SignInStorageUnavailable),
+        transaction(database, timeout=timeout) as connection,
+    ):
+        yield connection
+
+
+def active_administrator(connection: sqlite3.Connection, user_id: UserId) -> bool:
+    """Whether `user_id` may act as an Installation Administrator at this moment."""
+    row = connection.execute(
+        "SELECT 1 FROM users WHERE id = ? AND role = 'installation_administrator' "
+        "AND state = 'active'",
+        (user_id.value,),
+    ).fetchone()
+    return row is not None
+
+
+def require_active_administrator(connection: sqlite3.Connection, user_id: UserId) -> None:
+    if not active_administrator(connection, user_id):
+        raise AdministratorRequired("an active Installation Administrator is required")
 
 
 class SqliteUserDirectory:
@@ -116,9 +136,6 @@ class SqliteUserDirectory:
     def get(self, user_id: UserId) -> User | None:
         return self._one("id = ?", user_id.value)
 
-    def by_email(self, email: str) -> User | None:
-        return self._one("email = ?", email)
-
     def without_email(self) -> User | None:
         return self._one("email IS NULL")
 
@@ -134,18 +151,6 @@ class SqliteUserDirectory:
     def add(self, user: User, password_hash: str) -> None:
         with transaction(self._database_path) as connection:
             insert_user(connection, user, password_hash)
-
-    def set_email(self, user_id: UserId, email: str) -> None:
-        try:
-            with transaction(self._database_path) as connection:
-                connection.execute(
-                    "UPDATE users SET email = ?, email_verified = 0, "
-                    "credential_revision = credential_revision + 1 WHERE id = ?",
-                    (email, user_id.value),
-                )
-                revoke_email_changes(connection, user_id, datetime.now(UTC).isoformat())
-        except sqlite3.IntegrityError as error:
-            raise _taken_or(error) from error
 
     def set_notification_email(self, user_id: UserId, notify_by_email: bool) -> None:
         with transaction(self._database_path) as connection:
@@ -166,15 +171,6 @@ class SqliteUserDirectory:
                 "SELECT password_hash FROM users WHERE id = ?", (user_id.value,)
             ).fetchone()
         return row[0] if row is not None and row[0] is not None else None
-
-    def set_password_hash(self, user_id: UserId, password_hash: str) -> None:
-        with transaction(self._database_path) as connection:
-            connection.execute(
-                "UPDATE users SET password_hash = ?, "
-                "credential_revision = credential_revision + 1 WHERE id = ?",
-                (password_hash, user_id.value),
-            )
-            revoke_email_changes(connection, user_id, datetime.now(UTC).isoformat())
 
     def record_sign_in(self, user_id: UserId, at: datetime) -> None:
         with _sign_in_transaction(self._database_path, timeout=self._sign_in_timeout) as connection:
@@ -424,10 +420,6 @@ class SqliteSessions:
                 "DELETE FROM user_sessions WHERE token_hash = ?", (token_hash(token),)
             )
 
-    def end_all(self, user_id: UserId, *, keep: str | None = None) -> None:
-        kept = token_hash(keep) if keep else None
+    def end_all(self, user_id: UserId) -> None:
         with transaction(self._database_path) as connection:
-            connection.execute(
-                "DELETE FROM user_sessions WHERE user_id = ? AND token_hash IS NOT ?",
-                (user_id.value, kept),
-            )
+            connection.execute("DELETE FROM user_sessions WHERE user_id = ?", (user_id.value,))

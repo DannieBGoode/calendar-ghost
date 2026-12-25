@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from contextlib import nullcontext, suppress
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from calendar_sync.application.shared.best_effort import best_effort
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.change_feeds import ChangeFeedCursors
 from calendar_sync.application.sync.errors import (
     ProviderFailure,
     RuleNotExecutable,
-    RuleNotFound,
     UnsupportedProjection,
 )
 from calendar_sync.application.sync.event_sync import SynchronizeEvents
@@ -26,6 +26,7 @@ from calendar_sync.application.sync.planning import (
 from calendar_sync.application.sync.ports import UnitOfWork, UnitOfWorkFactory
 from calendar_sync.application.sync.provider_ports import CalendarProvider, ProviderChangeSet
 from calendar_sync.application.sync.resource_use import record_provider_calls
+from calendar_sync.application.sync.rule_lookup import existing_rule
 from calendar_sync.application.sync.run_log import UntalliedProviderCalls, failure_site
 from calendar_sync.application.sync.run_ports import (
     ProviderCallStats,
@@ -51,7 +52,6 @@ from calendar_sync.domain.model import (
     CalendarEvent,
     EventRef,
     EventStatus,
-    ProjectionFingerprint,
     SyncAction,
     SyncDecision,
     SyncReason,
@@ -80,9 +80,7 @@ class SyncRunResult:
 
 
 def _executable_rule(uow: UnitOfWork, rule_id: SyncRuleId) -> SyncRule:
-    rule = uow.rules.get(rule_id)
-    if rule is None:
-        raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+    rule = existing_rule(uow, rule_id)
     if not rule.synchronizes:
         raise RuleNotExecutable(f"sync rule is {rule.state}, not enabled")
     # The scheduler lists rules before it runs them, so a User disabled since is caught here.
@@ -185,7 +183,8 @@ class ExecuteSyncRule:
         provider: ProviderKind | None = None,
     ) -> None:
         # Recording evidence must never replace the failure the scheduler classifies.
-        with suppress(Exception), self.unit_of_work() as uow:
+        work = f"Recording the failed run of rule {rule_id.value}"
+        with best_effort(work), self.unit_of_work() as uow:
             if uow.rules.get(rule_id) is not None:
                 uow.run_outcomes.record(
                     RuleRunOutcome(
@@ -566,11 +565,6 @@ class ExecuteSyncRule:
                 return
             run.uow.mappings.save(mapping.confirm_revision(source_series.revision))
             run.uow.commit()
-
-
-def stored_fingerprint(value: str) -> ProjectionFingerprint:
-    """Reconstitute a persisted fingerprint without exposing event content."""
-    return ProjectionFingerprint(value)
 
 
 @dataclass(slots=True)

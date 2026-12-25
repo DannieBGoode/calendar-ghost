@@ -56,7 +56,7 @@ class SqliteConnectedAccountStore:
             self._cipher,
             self._clock,
             self._ids,
-            allowances=self._allowances,
+            self._allowances,
         )
 
     def provider_of(self, account_id: ConnectedAccountId) -> ProviderKind | None:
@@ -121,7 +121,7 @@ class SqliteUserConnectedAccounts:
         cipher: CredentialCipher,
         clock: Clock,
         ids: IdGenerator,
-        allowances: Allowances | None = None,
+        allowances: Allowances | None,
     ) -> None:
         self._database_path = database_path
         self._owner = user_id

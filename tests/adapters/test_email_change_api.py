@@ -1,14 +1,11 @@
 """Signed-in email changes stay private, bounded, and scoped to their owner."""
 
-import asyncio
 import sqlite3
 from pathlib import Path
-from typing import Any
 from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
-from starlette.types import Message, Scope
 
 from calendar_sync.application.identity.email_change_admission import (
     EmailChangeStorageUnavailable,
@@ -17,32 +14,15 @@ from calendar_sync.application.identity.email_change_admission import (
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.container import Container, build_container
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
-from calendar_sync.infrastructure.security import CredentialCipher, hash_password
+from calendar_sync.infrastructure.security import hash_password
 from calendar_sync.interfaces.api.app import create_app
 from calendar_sync.interfaces.api.dependencies import SESSION_COOKIE
 from tests.adapters.test_user_migration import database_at_version
+from tests.identity_api import KEY, configured, private, streamed
 from tests.users import ADMIN_EMAIL, ADMIN_PASSWORD, OTHER_USER, add_user, session_for, sign_in
 
 BASE = "/api/v1/account/email-change"
 LEGACY = "/api/v1/account/email"
-KEY = CredentialCipher.generate_key()
-
-
-def configured(path: Path, **changes: object) -> Settings:
-    values: dict[str, Any] = {
-        "master_key": KEY,
-        "smtp_host": "smtp.example.test",
-        "smtp_sender": "ghost@example.test",
-        "public_url": "https://calendar.example.test",
-    }
-    values.update(changes)
-    return Settings(path, **values)
-
-
-def private(response: object) -> None:
-    headers = response.headers  # type: ignore[attr-defined]
-    assert headers["cache-control"] == "no-store"
-    assert headers["referrer-policy"] == "no-referrer"
 
 
 def owner_client(path: Path, **changes: object) -> tuple[TestClient, Container]:
@@ -310,39 +290,9 @@ def test_streamed_boundary_ignores_content_length(
     tmp_path: Path, method: str, url: str, length: int, content_length: str | None
 ) -> None:
     app = create_app(build_container(configured(tmp_path / "test.db")))
-    data = b"{}".ljust(length)
-    headers = [(b"content-type", b"application/json")]
-    if content_length is not None:
-        headers.append((b"content-length", content_length.encode()))
-    pieces = [data[:100], data[100:8000], data[8000:]]
-    messages: list[Message] = []
-
-    async def receive() -> Message:
-        chunk = pieces.pop(0)
-        return {"type": "http.request", "body": chunk, "more_body": bool(pieces)}
-
-    async def send(message: Message) -> None:
-        messages.append(message)
-
-    scope: Scope = {
-        "type": "http",
-        "asgi": {"version": "3.0"},
-        "http_version": "1.1",
-        "method": method,
-        "scheme": "http",
-        "path": url,
-        "raw_path": url.encode(),
-        "query_string": b"",
-        "root_path": "",
-        "headers": headers,
-        "client": ("192.0.2.1", 1234),
-        "server": ("test", 80),
-    }
-    asyncio.run(app(scope, receive, send))
-    assert messages[0]["status"] == (401 if length == 8192 else 413)
-    response_headers = dict(messages[0]["headers"])
-    assert response_headers[b"cache-control"] == b"no-store"
-    assert response_headers[b"referrer-policy"] == b"no-referrer"
+    response = streamed(app, method, url, b"{}".ljust(length), content_length)
+    assert response.status_code == (401 if length == 8192 else 413)
+    private(response)
 
 
 def test_email_change_private_headers_on_every_outcome(

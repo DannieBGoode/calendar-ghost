@@ -1,4 +1,4 @@
-"""Independent public joining allowances; no account-dependent admission decisions."""
+"""Rate limits on joining by email, counted without looking up any User."""
 
 from collections.abc import Callable
 from datetime import datetime

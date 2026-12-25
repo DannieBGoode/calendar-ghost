@@ -14,10 +14,12 @@ from calendar_sync.application.sync.errors import (
 from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.application.sync.ports import UnitOfWorkFactory
 from calendar_sync.application.sync.provider_ports import (
+    CalendarProvider,
     CalendarReader,
     CreatedProjection,
     ProviderChangeSet,
 )
+from calendar_sync.application.sync.reconciliation import ReconcileSyncRule
 from calendar_sync.application.sync.synchronization import ExecuteSyncRule
 from calendar_sync.domain.model import (
     AllDayRange,
@@ -27,6 +29,7 @@ from calendar_sync.domain.model import (
     EventProjection,
     EventRef,
     EventStatus,
+    EventTime,
     ManagedOrigin,
     OccurrenceIdentity,
     OccurrenceStart,
@@ -40,10 +43,11 @@ from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.services import (
     EventProjector,
     ProjectionFingerprinter,
+    ReconciliationService,
     SyncDecisionService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import NOW, instance_id, rule
 from tests.users import RULE_ACCOUNTS, memory_units, rule_accounts
 
@@ -220,7 +224,7 @@ class FakeCalendars:
     ) -> CalendarEvent:
         if isinstance(master.time, TimedInterval):
             assert isinstance(start, datetime)
-            time: TimedInterval | AllDayRange = TimedInterval(
+            time: EventTime = TimedInterval(
                 start, start + (master.time.ends_at - master.time.starts_at)
             )
         else:
@@ -486,7 +490,10 @@ def enabled_rule_factory(rule_: SyncRule | None = None) -> InMemoryUserUnitOfWor
     return factory
 
 
-def sync_use_case(factory: UnitOfWorkFactory, calendars: FakeCalendars) -> ExecuteSyncRule:
+def sync_use_case(
+    factory: UnitOfWorkFactory, calendars: CalendarProvider, locks: RuleLocks | None = None
+) -> ExecuteSyncRule:
+    """A Sync Run as the application composes it, at NOW."""
     fingerprinter = ProjectionFingerprinter()
     return ExecuteSyncRule(
         factory,
@@ -495,7 +502,22 @@ def sync_use_case(factory: UnitOfWorkFactory, calendars: FakeCalendars) -> Execu
         fingerprinter,
         FixedClock(),
         UuidRunIdGenerator(),
-        locks=RuleLocks(),
+        locks=locks if locks is not None else RuleLocks(),
+    )
+
+
+def reconcile_use_case(
+    factory: UnitOfWorkFactory, calendars: CalendarReader, locks: RuleLocks | None = None
+) -> ReconcileSyncRule:
+    """A Reconciliation as the application composes it, at NOW."""
+    return ReconcileSyncRule(
+        factory,
+        calendars,
+        EventProjector(),
+        ReconciliationService(ProjectionFingerprinter()),
+        FixedClock(),
+        UuidRunIdGenerator(),
+        locks=locks if locks is not None else RuleLocks(),
     )
 
 

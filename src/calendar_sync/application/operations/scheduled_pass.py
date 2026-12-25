@@ -105,7 +105,6 @@ class ScheduledPass:
     """Each User's Sync Cadence, read once per pass: a Plan's interval longer than a pass makes
     its rules due once per window of it (ADR 0038)."""
     plan_holds: ScheduledPlanHolds | None = None
-    _notices: dict[UserId, PlanNotice] = field(default_factory=dict, init=False)
     _checked: dict[UserId, datetime] = field(default_factory=dict, init=False)
     """When each User's accounts an administrator's Cause stopped were last checked again."""
     _due: tuple[UserId, ...] = field(default=(), init=False)
@@ -115,23 +114,23 @@ class ScheduledPass:
 
     def prepare(self) -> ScheduledPreparation:
         """Give the scheduler invocation-scoped work without exposing Plan policy or content."""
+        # This invocation owns its collector. A cancelled worker may finish later, but its notices
+        # cannot enter a subsequent pass or lifecycle.
         notices: dict[UserId, PlanNotice] = {}
         return ScheduledPreparation(
-            partial(self.begin, notices=notices),
+            partial(self.begin, notices),
             lambda: tuple(
                 PlanNoticeDelivery(owner.value, partial(self.send_plan_notice, owner, notice))
                 for owner, notice in notices.items()
             ),
         )
 
-    def begin(self, *, notices: dict[UserId, PlanNotice] | None = None) -> tuple[ScheduledRun, ...]:
+    def begin(self, notices: dict[UserId, PlanNotice]) -> tuple[ScheduledRun, ...]:
         """Prepare a pass, then list its runs: the enabled rules due at it of every User who is
         not disabled, taking turns between Users. A rule is due once per window of its Plan's
         interval, and at every pass while it never ran, is failing, was previewed since its last
-        run, or awaits reprojection (`scheduled_run_due`)."""
-        # The scheduler supplies a collector owned by this invocation. A cancelled worker may
-        # finish later, but its notices cannot enter a subsequent pass or lifecycle.
-        notices = self._notices if notices is None else notices
+        run, or awaits reprojection (`scheduled_run_due`). Newly decided Plan notices go into
+        `notices`."""
         now = self.clock.now()
         today = now.astimezone(UTC).date()
         with self.installation() as installation:
@@ -216,19 +215,11 @@ class ScheduledPass:
                 type(error).__name__,
             )
 
-    def plan_notices_due(self) -> tuple[tuple[UserId, PlanNotice], ...]:
-        """Drain newly decided notices once; delivery is independent of rule execution."""
-        notices = tuple(self._notices.items())
-        self._notices.clear()
-        return notices
-
     def send_plan_notice(self, owner: UserId, notice: PlanNotice) -> None:
-        try:
-            notifier = self.services_for(owner).plan_notices
-            if notifier is not None:
-                notifier.plan_changed(notice)
-        except Exception as error:
-            logger.error("Plan notice delivery failed (%s)", type(error).__name__)
+        """Send one notice; the scheduler, which sends them apart from the runs, logs a failure."""
+        notifier = self.services_for(owner).plan_notices
+        if notifier is not None:
+            notifier.plan_changed(notice)
 
     def checks_due(self) -> tuple[UserId, ...]:
         """The Users whose accounts an administrator's Cause stopped this pass checks again, once;

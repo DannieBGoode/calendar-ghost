@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.application.sync.synchronization import ExecuteSyncRule
 from calendar_sync.domain.accounts import ConnectedAccountState, ProviderKind
 from calendar_sync.domain.model import (
@@ -19,22 +18,16 @@ from calendar_sync.domain.model import (
     SyncRuleId,
     SyncRuleState,
 )
-from calendar_sync.domain.services import (
-    EventProjector,
-    ProjectionFingerprinter,
-    SyncDecisionService,
-)
 from calendar_sync.infrastructure.google.provider import GoogleCalendarProvider
-from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
-from calendar_sync.infrastructure.persistence.memory import (
+from calendar_sync.infrastructure.providers.routing import RoutingCalendarProvider
+from tests.adapters.microsoft.test_calendar_provider_contract import MAILBOXES, outlook
+from tests.fake_calendar import sync_use_case
+from tests.fake_google_calendar_api import FakeGoogleCalendarApi
+from tests.fake_microsoft_graph_api import FakeMicrosoftGraph
+from tests.fakes.memory import (
     InMemoryUnitOfWorkFactory,
     InMemoryUserUnitOfWorkFactory,
 )
-from calendar_sync.infrastructure.providers.routing import RoutingCalendarProvider
-from tests.adapters.microsoft.test_calendar_provider_contract import MAILBOXES, outlook
-from tests.fake_calendar import FixedClock
-from tests.fake_google_calendar_api import FakeGoogleCalendarApi
-from tests.fake_microsoft_graph_api import FakeMicrosoftGraph
 from tests.helpers import NOW, endpoint
 from tests.users import USER
 
@@ -96,16 +89,7 @@ def _installation(*rules: SyncRule) -> Installation:
         for rule in rules:
             uow.rules.add(rule)
         uow.commit()
-    fingerprinter = ProjectionFingerprinter()
-    sync = ExecuteSyncRule(
-        factory,
-        router,
-        SyncDecisionService(EventProjector(), fingerprinter),
-        fingerprinter,
-        FixedClock(),
-        UuidRunIdGenerator(),
-        RuleLocks(),
-    )
+    sync = sync_use_case(factory, router)
     return Installation(google, graph, factory, sync)
 
 
@@ -139,10 +123,6 @@ def _outlook_native(installation: Installation, title: str = "Planning") -> str:
             },
         },
     )
-
-
-def _utc(moment: Any) -> dict[str, str]:
-    return {"dateTime": moment.strftime("%Y-%m-%dT%H:%M:%S"), "timeZone": "UTC"}
 
 
 def _origin(event: Any) -> ManagedOrigin | None:

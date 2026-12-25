@@ -1,6 +1,5 @@
-"""Purpose-separated email-change allowances with a bounded memory front gate."""
+"""Rate limits on changing a sign-in email: in memory first, then in SQLite."""
 
-import math
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
@@ -21,6 +20,7 @@ from calendar_sync.infrastructure.identity_front_gate import (
     client_network,
 )
 from calendar_sync.infrastructure.persistence.email_change_records import email_change_transaction
+from calendar_sync.infrastructure.persistence.identity_admission_counters import window_wait
 from calendar_sync.infrastructure.security import EmailChangeAdmissionDigests
 
 
@@ -38,17 +38,13 @@ def admit_issuance(
         "ORDER BY admitted_at DESC LIMIT 1",
         (digest, at - 60),
     ).fetchone()
-    wait = max(_wait(user, at, 3600), _wait(target, at, 60))
+    wait = max(window_wait(user, at, 3600), window_wait(target, at, 60))
     if wait:
         raise EmailChangeThrottled(wait)
     connection.execute(
         "INSERT INTO email_change_attempts(user_id, target_digest, admitted_at) VALUES (?, ?, ?)",
         (user_id.value, digest, at),
     )
-
-
-def _wait(row: sqlite3.Row | None, at: float, window: int) -> int:
-    return max(1, math.ceil(float(row[0]) + window - at)) if row else 0
 
 
 @contextmanager
@@ -107,7 +103,7 @@ class EmailChangeAdmission:
                 "DESC LIMIT 1 OFFSET ?",
                 (boundary, digest, at - 900, LIMITS[boundary] - 1),
             ).fetchone()
-            wait = _wait(row, at, 900)
+            wait = window_wait(row, at, 900)
             if wait:
                 raise EmailChangeThrottled(wait)
             if record:

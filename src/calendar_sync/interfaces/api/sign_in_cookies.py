@@ -1,4 +1,4 @@
-"""Browser context comes only from cookies received by the HTTP boundary."""
+"""The cookies that tie a sign-in to the browser that began it."""
 
 from fastapi import Request
 

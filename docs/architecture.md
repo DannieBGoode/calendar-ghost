@@ -81,7 +81,8 @@ The domain imports only Python's standard library and provider-neutral domain mo
 Web API routes only parse input, call one use case or port, and map its result or application
 error to HTTP. `bootstrap/container.py` composes in two steps: `build_adapters` makes the SQLite and
 provider adapters from Settings, and `compose` wires the use cases from them into the `Container`
-the routes call. The root retains `Container`, `Adapters`, and those factory functions;
+the routes call. The root retains `Container` and those factory functions;
+`bootstrap/adapters.py` declares `Adapters`, which every composition module reads;
 `bootstrap/sync.py` composes provider descriptors and each User's synchronization services,
 `bootstrap/identity.py` composes identity and administration, `bootstrap/operations.py` composes
 Plans and the scheduled and Instant Sync loops, and `bootstrap/shared.py` holds `UserServices`
@@ -338,7 +339,7 @@ Only a Provider Kind names a provider in the domain, application, and interfaces
 outside a provider's package names a Provider Kind member: `tests/test_provider_neutrality.py`
 fails otherwise. Its one exception is `interfaces/api/routes/compatibility.py`, which keeps
 `GET /api/v1/google/configuration` for earlier clients. Import-linter (`pyproject.toml`) enforces
-the rest, with no `ignore_imports` for any provider:
+the rest, with no `ignored_imports` for any provider:
 
 - the domain and application import no provider package, SDK, or HTTP client;
 - the neutral infrastructure (`oauth`, `providers`, `provider_calls`, `retry_after`, persistence)
@@ -430,11 +431,12 @@ and closes in one block. A test fails if any other module under `src/calendar_sy
 `infrastructure/persistence/migrations.py` applies the schema migrations at startup.
 `infrastructure/persistence/sqlite/unit_of_work.py` holds one User's unit of work. Its
 Synchronization repositories live in `sqlite/sync/accounts.py`, `sqlite/sync/rules.py`,
-`sqlite/sync/mappings.py`, and `sqlite/sync/records.py`, with ownership and time helpers in
-`sqlite/shared.py`. The existing identity and operations adapters remain in their focused
+`sqlite/sync/mappings.py`, and `sqlite/sync/records.py`, with the ownership helper in
+`sqlite/shared.py`; `stored_times.py` reads an optional stored time. The existing identity and operations adapters remain in their focused
 persistence modules, and `infrastructure/persistence/installation.py` holds the installation-wide
-unit of work. The in-memory store that application tests use also separates these scopes:
-`memory.py` holds one User's unit of work, and `memory_installation.py` the installation-wide one.
+unit of work. The in-memory store that application tests use lives in `tests/fakes/` and separates
+the same scopes: `memory.py` holds one User's unit of work, and `memory_installation.py` the
+installation-wide one.
 
 Every table holding a User's records carries `user_id`. A child refers to its parent by identifier
 and User together, such as a mapping's `(rule_id, user_id)` to its rule's `(id, user_id)`, so SQLite

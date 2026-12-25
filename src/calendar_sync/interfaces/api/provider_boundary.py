@@ -1,5 +1,6 @@
 """Trusted cookies, exact Origin, and safe failures shared by provider sign-in routes."""
 
+import logging
 import secrets
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -36,14 +37,16 @@ from calendar_sync.application.identity.sign_in_methods import (
     SetOwnPassword,
     UnlinkProviderIdentity,
 )
+from calendar_sync.application.shared.errors import ApplicationError
 from calendar_sync.domain.errors import DomainValidationError
 from calendar_sync.interfaces.api.dependencies import SESSION_COOKIE, app_services
 from calendar_sync.interfaces.api.problems import ApiProblem, problem, problem_from
-from calendar_sync.interfaces.api.routes.registration import Registrations
 from calendar_sync.interfaces.api.sign_in_cookies import (
     BROWSER_COOKIE,
     cookie_proof,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class ProviderRuntime(Protocol):
@@ -86,8 +89,6 @@ class ProviderServices(Protocol):
 class ProviderApiServices(Protocol):
     @property
     def provider_sign_in(self) -> ProviderServices: ...
-    @property
-    def registrations(self) -> Registrations: ...
 
 
 Services = Annotated[ProviderApiServices, Depends(app_services)]
@@ -128,8 +129,13 @@ def runtime(services: ProviderServices) -> ProviderRuntime:
     return services.runtime
 
 
-def client(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+def log_unexpected(error: Exception) -> None:
+    """Name the class of an error no use case raises, since the public answer never shows it.
+
+    Its text stays out: it can hold a code, a token, or an address.
+    """
+    if not isinstance(error, ApplicationError | DomainValidationError):
+        logger.error("Provider sign-in failed unexpectedly (%s)", type(error).__name__)
 
 
 @contextmanager
@@ -152,6 +158,7 @@ def provider_errors() -> Iterator[None]:
         raise problem_from(422, error) from None
     except DomainValidationError:
         raise problem_from(422, ProviderSignInUnavailable()) from None
-    except Exception:
+    except Exception as error:
         # Public storage/transport failures expose neither provider diagnostics nor inputs.
+        log_unexpected(error)
         raise problem_from(503, ProviderSignInUnavailable()) from None

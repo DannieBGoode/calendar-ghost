@@ -18,16 +18,17 @@ from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.reset_admission import SqliteResetAdmission
 from calendar_sync.infrastructure.security import CredentialCipher, ResetAdmissionDigests
-from tests.adapters.test_password_reset_store import ResetClock, _sqlite_identity
+from tests.adapters.test_password_reset_store import _sqlite_identity
 from tests.adapters.test_users_store import FIRST, SECOND
+from tests.helpers import MovableClock
 
 KEY = CredentialCipher.generate_key()
 
 
-def store(tmp_path: Path) -> tuple[Path, ResetClock, SqliteResetAdmission]:
+def store(tmp_path: Path) -> tuple[Path, MovableClock, SqliteResetAdmission]:
     path = tmp_path / "admission.db"
     initialize_database(path)
-    clock = ResetClock()
+    clock = MovableClock()
     return path, clock, SqliteResetAdmission(path, KEY, clock)
 
 

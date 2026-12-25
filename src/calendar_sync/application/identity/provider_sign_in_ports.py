@@ -169,13 +169,7 @@ class ProviderFlows(Protocol):
         """Claim exactly once before exchange, bound to the actual current browser and owner."""
         ...
 
-    def defer(self, flow: ProviderFlow, claims: ProviderClaims) -> PendingLink:
-        """Issue a fresh proof, invalidating any older pending proof for this browser."""
-        ...
-
     def pending(self, browser: BrowserProof, token: str) -> PendingLink | None: ...
-
-    def cancel(self, browser: BrowserProof) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,7 +203,8 @@ class ProviderSignInDescriptor:
     authorization: ProviderAuthorization | None
 
 
+ProviderSignInBoundary = Literal["begin", "callback", "confirmation"]
+
+
 class ProviderSignInLimits(Protocol):
-    def admit(
-        self, client: str, boundary: Literal["begin", "callback", "confirmation"]
-    ) -> None: ...
+    def admit(self, client: str, boundary: ProviderSignInBoundary) -> None: ...

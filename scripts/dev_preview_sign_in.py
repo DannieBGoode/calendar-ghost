@@ -6,8 +6,9 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from calendar_sync.application.identity.provider_sign_in_ports import ProviderAuthorization
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
-from calendar_sync.bootstrap.container import Adapters, Container
+from calendar_sync.bootstrap.container import Container
 from calendar_sync.bootstrap.provider_sign_in import compose_provider_sign_in
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.provider_identity import ProviderClaims, ProviderIdentityKey

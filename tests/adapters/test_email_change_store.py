@@ -12,17 +12,18 @@ from calendar_sync.application.identity.ports import Session
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.email_changes import SqliteEmailChangeProofs
 from calendar_sync.infrastructure.security import CredentialCipher, token_hash
-from tests.adapters.test_password_reset_store import ResetClock, _sqlite_identity
+from tests.adapters.test_password_reset_store import _sqlite_identity
 from tests.adapters.test_user_migration import LATEST_VERSION
 from tests.adapters.test_users_store import FIRST, SECOND, SequentialIds
 from tests.contracts.persistence import CredentialPersistenceHarness
+from tests.helpers import MovableClock
 
 
 def setup(
     tmp_path: Path,
 ) -> tuple[
     Path,
-    ResetClock,
+    MovableClock,
     CredentialPersistenceHarness,
     SqliteEmailChangeProofs,
     CredentialSnapshot,
@@ -217,7 +218,7 @@ def test_direct_change_requires_pending_cancel(tmp_path: Path) -> None:
 def test_email_change_reset_password_and_disable_races(tmp_path: Path, first: str) -> None:
     from calendar_sync.domain.access import UserState
 
-    _path, clock, h, store, expected, session = setup(tmp_path)
+    path, clock, h, store, expected, session = setup(tmp_path)
     request = store.request(expected, "new@example.test", session.token)
     prepared = store.prepare(request.id)
     assert prepared
@@ -231,8 +232,13 @@ def test_email_change_reset_password_and_disable_races(tmp_path: Path, first: st
     elif first == "password":
         assert h.changes.change_password(expected, "new-hash", session.token)
     elif first == "email-aba":
-        h.users.set_email(SECOND.id, "away@example.test")
-        h.users.set_email(SECOND.id, SECOND.email or "")
+        with transaction(path) as connection:
+            for email in ("away@example.test", SECOND.email):
+                connection.execute(
+                    "UPDATE users SET email = ?, credential_revision = credential_revision + 1 "
+                    "WHERE id = ?",
+                    (email, SECOND.id.value),
+                )
     else:
         h.users.set_state(SECOND.id, UserState.DISABLED)
         h.users.set_state(SECOND.id, UserState.ACTIVE)
@@ -501,7 +507,7 @@ def test_preparation_and_requests_refuse_stale_facts(tmp_path: Path, change: str
             store.request(expected, "second@example.test", session.token)
         return
     if change == "revision":
-        h.users.set_password_hash(SECOND.id, "changed-hash")
+        assert h.changes.change_password(expected, "changed-hash", session.token)
     elif change == "disabled":
         h.users.set_state(SECOND.id, UserState.DISABLED)
     else:

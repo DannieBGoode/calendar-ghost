@@ -13,15 +13,18 @@ from calendar_sync.infrastructure.persistence.health import SqliteIncidentReposi
 from calendar_sync.infrastructure.persistence.installation import (
     SqliteInstallationUnitOfWorkFactory,
 )
-from calendar_sync.infrastructure.persistence.memory import (
-    InMemoryIncidentRepository,
-    InMemoryUnitOfWorkFactory,
-    raise_instant_request,
-)
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.sqlite.unit_of_work import SqliteUnitOfWorkFactory
 from calendar_sync.infrastructure.security import CredentialCipher, HistoryCipher
 from tests.contracts.persistence import PersistenceContract, PersistenceHarness
+from tests.fakes.memory import (
+    InMemoryIncidentRepository,
+    InMemoryUnitOfWorkFactory,
+    raise_instant_request,
+)
+from tests.fakes.memory_installation import (
+    InMemoryInstallationUnitOfWorkFactory,
+)
 from tests.helpers import NOW
 from tests.users import OTHER_USER, RULE_ACCOUNTS, USER, add_account, add_user
 
@@ -64,7 +67,7 @@ class TestInMemoryUnitOfWork(PersistenceContract):
             connect=connect,
             disconnect=disconnect,
             disable=database.database.disabled.add,
-            installation=database.installation(),
+            installation=InMemoryInstallationUnitOfWorkFactory(database.database),
             incidents=lambda user: InMemoryIncidentRepository(database.database, user),
             request_run=request_run,
             prefer=prefer,

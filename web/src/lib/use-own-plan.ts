@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { useI18n } from "@/i18n/provider"
-import { api, type OwnPlan, type RuleSummary } from "@/lib/api"
+import { api, type OwnPlan } from "@/lib/api"
 import { previewedStartRefusal } from "@/lib/plans"
+import type { RuleDisplayState } from "@/lib/rule-change"
 
 /** The signed-in User's own Plan; a change to their rules, accounts, or tokens refreshes it. */
 export const OWN_PLAN_QUERY = ["own-plan"] as const
@@ -37,7 +38,7 @@ export function usePlanWarning(): boolean {
  * Why Start would refuse each previewed rule a page shows, from Your plan; null for a rule that
  * may start, and for every rule while the Plan is unknown.
  */
-export function usePreviewedStartRefusal(): (rule: Pick<RuleSummary, "state" | "keeps_place">) => string | null {
+export function usePreviewedStartRefusal(): (rule: { state: RuleDisplayState; keeps_place: boolean }) => string | null {
   const i18n = useI18n()
   const plan = usePlanHints()
   return (rule) => previewedStartRefusal(i18n, plan, rule)

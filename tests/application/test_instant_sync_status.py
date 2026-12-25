@@ -33,11 +33,11 @@ from calendar_sync.domain.watches import (
     WatchScope,
     token_hash,
 )
-from calendar_sync.infrastructure.persistence.memory import (
+from tests.fake_calendar import FixedClock
+from tests.fakes.memory import (
     InMemoryUnitOfWorkFactory,
     InMemoryUserUnitOfWorkFactory,
 )
-from tests.fake_calendar import FixedClock
 from tests.helpers import NOW, rule
 from tests.identity_fakes import BrokenAllowances, MemoryPlans, MemoryUsers
 from tests.plans import FREE, plans_on

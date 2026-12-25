@@ -308,8 +308,7 @@ def test_a_new_installation_has_only_its_first_user(tmp_path: Path) -> None:
 
 
 def test_preview_previews_a_paused_rule_from_its_synthetic_calendar(tmp_path: Path) -> None:
-    # Regression: ISSUE-001, the preview could not run a Rule Preview at all (503).
-    # Found by /qa on 2026-10-13
+    # Regression: the preview could not run a Rule Preview at all (503).
     container = build_preview_container(tmp_path / "dev-preview.db", NOW, scenario=Scenario.PAUSED)
 
     with TestClient(create_app(container)) as client:
@@ -328,9 +327,8 @@ def test_preview_previews_a_paused_rule_from_its_synthetic_calendar(tmp_path: Pa
 
 
 def test_your_plan_counts_each_preview_users_calendar_accounts(tmp_path: Path) -> None:
-    # Regression: ISSUE-001, Your plan counted no calendar accounts in the preview, so Connect
-    # never stopped at a Plan's account limit there.
-    # Found by /qa on 2026-10-16
+    # Regression: Your plan counted no calendar accounts in the preview, so Connect never stopped
+    # at a Plan's account limit there.
     container = build_preview_container(tmp_path / "dev-preview.db", NOW)
     limits = {"rules": None, "integration_tokens": None, "sync_interval": "5_minutes"}
 

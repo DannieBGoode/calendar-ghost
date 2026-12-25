@@ -1,8 +1,8 @@
-"""Short anonymous sign-up counters, isolated from password recovery allowances."""
+"""Rate limits on joining by email: in memory first, then in SQLite."""
 
 import sqlite3
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -12,10 +12,14 @@ from calendar_sync.application.identity.registration_admission import (
 )
 from calendar_sync.application.identity.registration_ports import RegistrationStorageUnavailable
 from calendar_sync.application.identity.reset_admission import ResetBoundary, ResetNetworkThrottled
+from calendar_sync.application.shared.best_effort import best_effort
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import email_address
 from calendar_sync.infrastructure.identity_front_gate import MemoryIdentityFrontGate, client_network
-from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    sqlite_failures_as,
+    transaction,
+)
 from calendar_sync.infrastructure.persistence.identity_admission_counters import (
     HOUR,
     allowance_wait,
@@ -110,11 +114,11 @@ class SqliteRegistrationAdmission:
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
-        try:
-            with transaction(self._database, timeout=0.1) as connection:
-                yield connection
-        except sqlite3.Error:
-            raise RegistrationStorageUnavailable from None
+        with (
+            sqlite_failures_as(RegistrationStorageUnavailable),
+            transaction(self._database, timeout=0.1) as connection,
+        ):
+            yield connection
 
     def purge(self, before: datetime, limit: int) -> int:
         if limit <= 0:
@@ -132,9 +136,9 @@ class SqliteRegistrationAdmission:
     def _maintain(self) -> None:
         # Admission is already committed; independent half-batches cannot reject it.
         now = self._clock.now()
-        with suppress(Exception):
+        with best_effort("Registration proof cleanup"):
             purge_registration_proofs(self._database, self._clock, now, 250)
-        with suppress(Exception):
+        with best_effort("Registration admission cleanup"):
             self.purge(now, 250)
 
 

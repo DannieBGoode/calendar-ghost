@@ -18,6 +18,7 @@ from calendar_sync.application.identity.provider_sign_in_ports import (
     ProviderCallback,
     ProviderFlow,
     ProviderSignInRefused,
+    ProviderSignInUnavailable,
 )
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import email_address
@@ -192,18 +193,6 @@ class SqliteProviderFlows:
             return None
         return pending
 
-    def cancel(self, browser: BrowserProof) -> None:
-        if not proof_valid(browser.value):
-            return
-        hashed = token_hash(browser.value)
-        with flow_transaction(self._database) as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            connection.execute("DELETE FROM provider_flows WHERE browser_hash = ?", (hashed,))
-            connection.execute("DELETE FROM provider_link_flows WHERE browser_hash = ?", (hashed,))
-            connection.execute(
-                "DELETE FROM provider_pending_links WHERE browser_hash = ?", (hashed,)
-            )
-
     def purge(self, before: datetime, limit: int) -> int:
         remaining = min(max(0, limit), 250)
         removed = 0
@@ -226,7 +215,7 @@ class SqliteProviderFlows:
         return removed
 
     def _maintain(self) -> None:
-        with suppress(Exception):
+        with suppress(ProviderSignInUnavailable):
             self.purge(self._clock.now(), 250)
 
 

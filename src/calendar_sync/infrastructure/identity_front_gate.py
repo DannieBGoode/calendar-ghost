@@ -1,4 +1,4 @@
-"""Bounded, process-local protection before anonymous identity storage access."""
+"""Rate limits per client network, in memory, checked before a request reaches SQLite."""
 
 import ipaddress
 import math

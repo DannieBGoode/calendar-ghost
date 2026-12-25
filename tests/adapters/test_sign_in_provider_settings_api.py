@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from calendar_sync.bootstrap.container import build_container
 from calendar_sync.interfaces.api.app import create_app
 from calendar_sync.interfaces.api.dependencies import SESSION_COOKIE
-from tests.adapters.test_password_reset_api import configured
 from tests.adapters.test_provider_sign_in_api import ORIGIN, ready
+from tests.identity_api import configured
 from tests.users import OTHER_USER, add_user, session_for, sign_in
 
 ROOT = "/api/v1/settings/sign-in-providers"

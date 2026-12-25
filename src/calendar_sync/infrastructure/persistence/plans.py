@@ -30,8 +30,9 @@ from calendar_sync.domain.plans import (
 )
 from calendar_sync.infrastructure.persistence.connections import (
     BUSY_TIMEOUT_SECONDS,
-    USERS_PER_QUERY,
+    batches,
     transaction,
+    user_batches,
 )
 
 logger = logging.getLogger(__name__)
@@ -59,10 +60,9 @@ class SqlitePlans:
 
     def of_users(self, users: Collection[UserId]) -> Mapping[UserId, Allowance]:
         allowances = dict.fromkeys(users, UNLIMITED)
-        ordered = sorted({user.value for user in users})
         with transaction(self._database_path, timeout=self._allowance_timeout) as connection:
-            for start in range(0, len(ordered), USERS_PER_QUERY):
-                for row in _allowance_rows(connection, ordered[start : start + USERS_PER_QUERY]):
+            for batch in user_batches(users):
+                for row in _allowance_rows(connection, batch):
                     allowances[UserId(str(row["id"]))] = _allowance(row)
         return allowances
 
@@ -174,8 +174,7 @@ class SqlitePlans:
             for plan in dict.fromkeys(plans.values()):
                 if plan is not None:
                     _require_plan(connection, plan)
-            everyone = _chunks(sorted(user.value for user in plans))
-            if sum(_existing(connection, chunk) for chunk in everyone) != len(plans):
+            if sum(_existing(connection, batch) for batch in user_batches(plans)) != len(plans):
                 return False
             recorded = (
                 change.source.value,
@@ -183,7 +182,7 @@ class SqlitePlans:
                 change.at.isoformat(),
             )
             for key, users in _by_plan(plans, _setting(connection).default).items():
-                for chunk in _chunks(users):
+                for chunk in batches(users):
                     marks = ", ".join("?" * len(chunk))
                     # Interpolates only `?` placeholders; values stay bound.
                     connection.execute(
@@ -198,10 +197,8 @@ class SqlitePlans:
 
     def last_changes(self, users: Collection[UserId]) -> dict[UserId, AssignmentChange]:
         changes: dict[UserId, AssignmentChange] = {}
-        ordered = sorted({user.value for user in users})
         with transaction(self._database_path) as connection:
-            for start in range(0, len(ordered), USERS_PER_QUERY):
-                chunk = ordered[start : start + USERS_PER_QUERY]
+            for chunk in user_batches(users):
                 marks = ", ".join("?" * len(chunk))
                 # Interpolates only `?` placeholders; values stay bound.
                 rows = connection.execute(
@@ -250,13 +247,6 @@ def _by_plan(
         key = plan.value if plan is not None and plan != default else None
         given.setdefault(key, []).append(user.value)
     return given
-
-
-def _chunks(users: Sequence[str]) -> list[Sequence[str]]:
-    """`users` in runs of USERS_PER_QUERY, so no statement passes SQLite's bound values."""
-    return [
-        users[start : start + USERS_PER_QUERY] for start in range(0, len(users), USERS_PER_QUERY)
-    ]
 
 
 def _existing(connection: sqlite3.Connection, users: Sequence[str]) -> int:

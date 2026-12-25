@@ -25,9 +25,9 @@ from calendar_sync.domain.services import (
     ProjectionFingerprinter,
     SyncDecisionService,
 )
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.application.test_sync_window import OLD_STARTS, ended_series, moved_occurrence
 from tests.fake_calendar import FakeCalendars, FixedClock, enabled_rule_factory, sync_use_case
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import NOW, event, occurrence, rule, series, week_start
 
 STARTS = tuple(week_start(week) for week in range(4))

@@ -306,7 +306,7 @@ class CalendarProviderContract:
         assert native.reference in reported
         assert reported[native.reference].managed_origin is None
 
-    # Recurring series (ADR 0011) ---------------------------------------------------------
+    # Recurring series (ADR 0011)
 
     def test_a_series_projection_resolves_each_occurrence_by_its_original_start(
         self, harness: ProviderHarness
@@ -457,7 +457,7 @@ class CalendarProviderContract:
         }
         assert len(exceptions) == 2
 
-    # Change feeds -------------------------------------------------------------------------
+    # Change feeds
 
     def test_a_cursor_reports_what_was_added_and_removed_since_it(
         self, harness: ProviderHarness

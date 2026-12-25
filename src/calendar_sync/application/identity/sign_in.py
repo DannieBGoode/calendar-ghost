@@ -87,7 +87,7 @@ class SignIn:
         self, email: str | None, password: str, client: str, browser: SignInBrowser | None = None
     ) -> Session:
         address = _normal_email(email)
-        keys = (f"email:{address or ''}", f"client:{client}")
+        keys = throttle_keys(address, client)
         wait = self.throttle.wait(keys)
         if wait > 0:
             raise SignInThrottled(wait)
@@ -126,23 +126,24 @@ def start_session(
     password_hash: str,
     email: str | None,
     revision: int,
-    browser: SignInBrowser | None = None,
+    browser: SignInBrowser | None,
 ) -> Session:
     """A session for the User whose password was just checked against `password_hash`.
 
     Checking a password is slow, so an email or password change, reset, or disabling can land in
     between; the session starts only if none did, atomically with its start.
     """
-    session = (
-        sessions.start(user_id, password_hash, email, revision, browser)
-        if browser is not None
-        else sessions.start(user_id, password_hash, email, revision)
-    )
+    session = sessions.start(user_id, password_hash, email, revision, browser)
     if session is None:
         raise IncorrectCredentials(
             "the credentials changed or the User was disabled; sign in again"
         )
     return session
+
+
+def throttle_keys(address: str | None, client: str) -> tuple[str, str]:
+    """What failed passwords are counted by, wherever a User's email and password are checked."""
+    return (f"email:{address or ''}", f"client:{client}")
 
 
 def _normal_email(email: str | None) -> str | None:
@@ -205,8 +206,7 @@ class ChangeOwnPassword:
     passwords: PasswordHasher
 
     def execute(self, user_id: UserId, current: str, new: str, session: str | None) -> None:
-        expected = _current(self.credentials, user_id)
-        _confirm(expected, self.passwords, current)
+        expected = confirmed_credential(self.credentials, self.passwords, user_id, current)
         hashed = self.passwords.hash(require_password(new))
         if not self.credentials.change_password(expected, hashed, session):
             raise IncorrectCredentials("the credentials changed; sign in again")
@@ -217,6 +217,15 @@ def _existing(users: UserDirectory, user_id: UserId) -> User:
     if user is None:
         raise IncorrectCredentials("the signed-in User no longer exists")
     return user
+
+
+def confirmed_credential(
+    credentials: CredentialChanges, passwords: PasswordHasher, user_id: UserId, password: str | None
+) -> CredentialSnapshot:
+    """The signed-in User's credentials, once `password` proved it is really them."""
+    expected = _current(credentials, user_id)
+    _confirm(expected, passwords, password)
+    return expected
 
 
 def _current(credentials: CredentialChanges, user_id: UserId) -> CredentialSnapshot:

@@ -24,6 +24,7 @@ from calendar_sync.domain.watches import (
     WatchScope,
 )
 from calendar_sync.infrastructure.persistence.refusals import refusals
+from calendar_sync.infrastructure.persistence.stored_times import optional_time
 
 
 def stored_time(value: datetime) -> str:
@@ -33,10 +34,6 @@ def stored_time(value: datetime) -> str:
 
 def _stored(value: datetime | None) -> str | None:
     return None if value is None else stored_time(value)
-
-
-def _read(value: object) -> datetime | None:
-    return None if value is None else datetime.fromisoformat(str(value))
 
 
 class SqliteCalendarWatchRepository:
@@ -271,7 +268,7 @@ def watch_from_row(
         account=ConnectedAccountId(str(row["account_id"])),
         scope=WatchScope(str(row["scope_key"])),
         coverage=coverage,
-        retry_at=_read(row["retry_at"]),
+        retry_at=optional_time(row["retry_at"]),
         failures=int(row["failures"]),
     )
 
@@ -286,10 +283,10 @@ def registration_from_row(row: sqlite3.Row) -> WatchRegistration:
         created_at=datetime.fromisoformat(str(row["created_at"])),
         requested_until=datetime.fromisoformat(str(row["requested_until"])),
         handle=None if row["handle"] is None else str(row["handle"]),
-        expires_at=_read(row["expires_at"]),
-        confirmed_at=_read(row["confirmed_at"]),
-        renew_at=_read(row["renew_at"]),
-        renew_requested_at=_read(row["renew_requested_at"]),
+        expires_at=optional_time(row["expires_at"]),
+        confirmed_at=optional_time(row["confirmed_at"]),
+        renew_at=optional_time(row["renew_at"]),
+        renew_requested_at=optional_time(row["renew_requested_at"]),
     )
 
 
@@ -300,7 +297,7 @@ def request_from_row(row: sqlite3.Row) -> PendingRequest:
         handled_seq=int(row["handled_seq"]),
         first_requested_at=datetime.fromisoformat(str(row["first_requested_at"])),
         last_requested_at=datetime.fromisoformat(str(row["last_requested_at"])),
-        last_run_at=_read(row["last_run_at"]),
+        last_run_at=optional_time(row["last_run_at"]),
     )
 
 

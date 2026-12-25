@@ -1,4 +1,4 @@
-"""Anonymous reset admission, separate from sign-in and Invitation allowances."""
+"""Rate limits on Password Reset Links: asking for one, trying a token, and using one."""
 
 from collections.abc import Callable
 from contextlib import suppress
@@ -48,7 +48,7 @@ class ResetAdmissionAttempts(Protocol):
         ...
 
     def check_invalid(self, network: str) -> None:
-        """Read the invalid-token allowance before looking up a proof."""
+        """Raise when this network tried too many invalid tokens, before looking up a proof."""
         ...
 
     def record_invalid(self, network: str) -> None:
@@ -62,7 +62,7 @@ class ResetAdmissionAttempts(Protocol):
     def purge(self, before: datetime, limit: int) -> int:
         """Bounded cleanup of obsolete counters and expired/consumed/revoked reset proofs.
 
-        Clamp the cutoff to the current clock so a caller cannot remove a live allowance.
+        Clamp the cutoff to the current clock so a caller cannot remove attempts that still count.
         """
         ...
 

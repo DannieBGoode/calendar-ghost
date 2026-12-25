@@ -2,6 +2,7 @@
 
 import argparse
 import getpass
+import sys
 import warnings
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -75,8 +76,6 @@ def run(argv: Sequence[str] | None, factory: Callable[[Path], OfflineRestore]) -
                 print(f"{category}={count}")
         return 0
     except RestoreFailure as error:
-        import sys
-
         print(error.code, file=sys.stderr)
         return error.status
     except SystemExit as error:

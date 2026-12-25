@@ -12,7 +12,7 @@ stores it as an exception, cancelled when deleted, which listings then report li
 from __future__ import annotations
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -67,7 +67,7 @@ class RecordedWrite:
     method: str
     calendar_id: str
     event_id: str | None
-    body: EventJson | None
+    body: Mapping[str, Any] | None
     send_updates: str | None
 
 
@@ -137,7 +137,7 @@ class FakeGoogleCalendarApi:
         method: str,
         key: tuple[str, str],
         event_id: str | None,
-        body: EventJson | None,
+        body: Mapping[str, Any] | None,
         send_updates: str | None,
     ) -> None:
         if send_updates != "none":
@@ -167,20 +167,22 @@ class FakeGoogleCalendarApi:
         raise GoogleApiError(404, reason="notFound")
 
     def patch(
-        self, key: tuple[str, str], event_id: str, body: EventJson, send_updates: str | None
+        self, key: tuple[str, str], event_id: str, body: Mapping[str, Any], send_updates: str | None
     ) -> EventJson:
         existing = self._existing_or_instance(key, event_id)
         self._write("patch", key, event_id, body, send_updates)
         return copy.deepcopy(self._store(key, {**copy.deepcopy(existing), **copy.deepcopy(body)}))
 
-    def insert(self, key: tuple[str, str], body: EventJson, send_updates: str | None) -> EventJson:
+    def insert(
+        self, key: tuple[str, str], body: Mapping[str, Any], send_updates: str | None
+    ) -> EventJson:
         self._write("insert", key, None, body, send_updates)
         self.inserted += 1
         created = {"status": "confirmed", **copy.deepcopy(body), "id": f"fake{self.inserted:04d}"}
         return copy.deepcopy(self._store(key, created))
 
     def update(
-        self, key: tuple[str, str], event_id: str, body: EventJson, send_updates: str | None
+        self, key: tuple[str, str], event_id: str, body: Mapping[str, Any], send_updates: str | None
     ) -> EventJson:
         self._existing(key, event_id)
         self._write("update", key, event_id, body, send_updates)
@@ -333,6 +335,7 @@ class FakeEvents:
         timeMin: str | None = None,
         syncToken: str | None = None,
         privateExtendedProperty: str | None = None,
+        fields: str | None = None,
         pageToken: str | None = None,
     ) -> FakeRequest:
         query = EventQuery(
@@ -368,21 +371,31 @@ class FakeEvents:
         )
 
     def patch(
-        self, *, calendarId: str, eventId: str, body: EventJson, sendUpdates: str | None = None
+        self,
+        *,
+        calendarId: str,
+        eventId: str,
+        body: Mapping[str, Any],
+        sendUpdates: str | None = None,
     ) -> FakeRequest:
         return FakeRequest(
             lambda: self.api.patch((self.account_id, calendarId), eventId, body, sendUpdates)
         )
 
     def insert(
-        self, *, calendarId: str, body: EventJson, sendUpdates: str | None = None
+        self, *, calendarId: str, body: Mapping[str, Any], sendUpdates: str | None = None
     ) -> FakeRequest:
         return FakeRequest(
             lambda: self.api.insert((self.account_id, calendarId), body, sendUpdates)
         )
 
     def update(
-        self, *, calendarId: str, eventId: str, body: EventJson, sendUpdates: str | None = None
+        self,
+        *,
+        calendarId: str,
+        eventId: str,
+        body: Mapping[str, Any],
+        sendUpdates: str | None = None,
     ) -> FakeRequest:
         return FakeRequest(
             lambda: self.api.update((self.account_id, calendarId), eventId, body, sendUpdates)

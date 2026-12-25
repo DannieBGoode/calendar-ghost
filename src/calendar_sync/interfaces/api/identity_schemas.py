@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 from calendar_sync.application.identity.identity_email import IdentityEmailReason
 from calendar_sync.domain.access import InvalidEmail, email_address
 from calendar_sync.domain.email_changes import EmailChangeMode
+from calendar_sync.interfaces.api.schemas.shared import LinkToken
 
 
 class EmailAddressRequest(BaseModel):
@@ -31,7 +32,7 @@ class RequestEmailChangeRequest(EmailAddressRequest):
 
 
 class EmailChangeTokenRequest(BaseModel):
-    token: str = Field(min_length=1, max_length=128, pattern=r"^[\x00-\x7f]+$", repr=False)
+    token: LinkToken = Field(repr=False)
 
 
 class ConfirmEmailChangeRequest(EmailChangeTokenRequest):

@@ -13,7 +13,7 @@ from calendar_sync.application.identity.reset_admission import (
     ResetNetworkThrottled,
 )
 from calendar_sync.infrastructure.identity_front_gate import MemoryIdentityFrontGate
-from tests.adapters.test_password_reset_store import ResetClock
+from tests.helpers import MovableClock
 
 
 class Attempts:
@@ -40,7 +40,7 @@ class Attempts:
 
 
 def test_front_gate_denied_flood_never_writes() -> None:
-    clock = ResetClock()
+    clock = MovableClock()
     attempts = Attempts()
     admission = ResetAdmission(MemoryIdentityFrontGate(clock), attempts, clock)
     for _ in range(20):
@@ -53,7 +53,7 @@ def test_front_gate_denied_flood_never_writes() -> None:
 
 
 def test_administrator_reset_without_master_key_uses_memory_limits() -> None:
-    clock = ResetClock()
+    clock = MovableClock()
     admission = ResetAdmission(MemoryIdentityFrontGate(clock), None, clock)
     assert admission.check_token("192.0.2.1", lambda: True)
     admission.admit_completion("192.0.2.1")
@@ -71,7 +71,7 @@ def test_administrator_reset_without_master_key_uses_memory_limits() -> None:
 
 
 def test_invalid_callback_is_checked_then_counted_and_valid_is_not_counted() -> None:
-    clock = ResetClock()
+    clock = MovableClock()
     attempts = Attempts()
     admission = ResetAdmission(MemoryIdentityFrontGate(clock), attempts, clock)
 
@@ -96,7 +96,7 @@ def test_invalid_callback_is_checked_then_counted_and_valid_is_not_counted() -> 
 def test_admission_storage_decision_faults_propagate(
     monkeypatch: pytest.MonkeyPatch, method: str
 ) -> None:
-    clock = ResetClock()
+    clock = MovableClock()
     attempts = Attempts()
     admission = ResetAdmission(MemoryIdentityFrontGate(clock), attempts, clock)
     monkeypatch.setattr(attempts, method, Mock(side_effect=ResetAdmissionStorageUnavailable))
@@ -115,7 +115,7 @@ def test_admission_storage_decision_faults_propagate(
 def test_unexpected_cleanup_errors_propagate(
     monkeypatch: pytest.MonkeyPatch, boundary: str
 ) -> None:
-    clock = ResetClock()
+    clock = MovableClock()
     attempts = Attempts()
     admission = ResetAdmission(MemoryIdentityFrontGate(clock), attempts, clock)
     monkeypatch.setattr(attempts, "purge", Mock(side_effect=RuntimeError("programming error")))
@@ -129,7 +129,7 @@ def test_unexpected_cleanup_errors_propagate(
 
 
 def test_explicit_cleanup_storage_fault_still_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
-    clock = ResetClock()
+    clock = MovableClock()
     attempts = Attempts()
     admission = ResetAdmission(MemoryIdentityFrontGate(clock), attempts, clock)
     monkeypatch.setattr(attempts, "purge", Mock(side_effect=ResetAdmissionStorageUnavailable))

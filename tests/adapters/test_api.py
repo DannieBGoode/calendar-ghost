@@ -39,9 +39,9 @@ from calendar_sync.application.sync.reconciliation import ReconcileNow, Reconcil
 from calendar_sync.application.sync.removal import RemoveSyncRule
 from calendar_sync.application.sync.synchronization import ExecuteSyncRule, SyncRunResult
 from calendar_sync.application.sync.watch_ports import PlanCadence
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.container import (
-    Adapters,
     Container,
     build_adapters,
     build_container,
@@ -78,12 +78,10 @@ from calendar_sync.domain.runs import RuleRunOutcome, RunKind
 from calendar_sync.domain.services import (
     EventProjector,
     ProjectionFingerprinter,
-    ReconciliationService,
     SyncDecisionService,
 )
 from calendar_sync.infrastructure.google.guide import GOOGLE
 from calendar_sync.infrastructure.google.oauth import GoogleOAuthService, discovered_calendar
-from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
 from calendar_sync.infrastructure.persistence import activity_queries
 from calendar_sync.infrastructure.persistence.accounts import SqliteUserConnectedAccounts
 from calendar_sync.infrastructure.persistence.authorization_states import SqliteAuthorizationStates
@@ -92,7 +90,7 @@ from calendar_sync.infrastructure.providers.routing import RoutingAccountCalenda
 from calendar_sync.infrastructure.security import CredentialCipher
 from calendar_sync.interfaces.api.app import create_app
 from calendar_sync.interfaces.api.dependencies import SESSION_COOKIE
-from tests.fake_calendar import FakeCalendars, FixedClock
+from tests.fake_calendar import FakeCalendars, FixedClock, reconcile_use_case, sync_use_case
 from tests.helpers import (
     RecentSchedulerHeartbeat,
     all_day_event,
@@ -1295,7 +1293,6 @@ def _refuse_code_exchange(google: GoogleOAuthService, monkeypatch: pytest.Monkey
 
 CALLBACK = "/api/v1/oauth/google/callback?state=synthetic-state&code=synthetic-code"
 AUTHORIZATION_FAILED = "/settings/connections?oauth=authorization_failed&provider=google"
-PERMISSION_REQUIRED = "/settings/connections?oauth=calendar_permission_required&provider=google"
 
 
 def test_google_oauth_callback_without_a_session_exchanges_nothing(
@@ -1655,9 +1652,6 @@ def test_enabled_rule_can_be_paused_through_api(tmp_path: Path) -> None:
     assert paused.status_code == 200
     assert paused.json()["state"] == "paused"
     assert repeated.status_code == 409
-
-
-PASSWORD = {"password": "correct horse battery staple"}
 
 
 def _reconcile_now(container: Container) -> ReconcileNow:
@@ -2113,16 +2107,7 @@ def test_reconcile_now_reports_conflicts_apart_from_drift_and_lists_them_as_bloc
         uow.commit()
     calendars = FakeCalendars()
     calendars.put(event())
-    fingerprinter = ProjectionFingerprinter()
-    synchronize = ExecuteSyncRule(
-        _units(adapters),
-        calendars,
-        SyncDecisionService(EventProjector(), fingerprinter),
-        fingerprinter,
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=adapters.locks,
-    )
+    synchronize = sync_use_case(_units(adapters), calendars, adapters.locks)
     synchronize.execute(rule().id)
     # The source is gone for good, so the full pass blocks its projection; the check that
     # follows finds an unmapped projection only it can see.
@@ -2133,16 +2118,10 @@ def test_reconcile_now_reports_conflicts_apart_from_drift_and_lists_them_as_bloc
             managed_origin=ManagedOrigin(rule().id, EventRef(rule().source, EventId("gone"))),
         )
     )
-    reconcile = ReconcileSyncRule(
-        _units(adapters),
-        calendars,
-        EventProjector(),
-        ReconciliationService(fingerprinter),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=adapters.locks,
+    reconcile = reconcile_use_case(_units(adapters), calendars, adapters.locks)
+    container = _with_services(
+        container, reconcile_now=ReconcileNow(synchronize, reconcile, Mock())
     )
-    container = _with_services(container, reconcile_now=ReconcileNow(synchronize, reconcile))
 
     with TestClient(create_app(container)) as client:
         sign_in(client)

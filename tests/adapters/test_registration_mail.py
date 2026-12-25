@@ -17,6 +17,7 @@ from calendar_sync.domain.access import RegistrationPolicy, UserId
 from calendar_sync.infrastructure.identity_email import IdentitySmtp
 from calendar_sync.infrastructure.identity_registration import RegistrationMaintenance
 from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.credentials import SqliteCredentialChanges
 from calendar_sync.infrastructure.persistence.registration_admission import (
     SqliteRegistrationAdmission,
 )
@@ -24,6 +25,7 @@ from calendar_sync.infrastructure.security import CredentialCipher
 from tests.adapters.test_identity_mail_worker import checkpoint, stop, worker_services
 from tests.adapters.test_registration_store import registration
 from tests.adapters.test_users_store import FIRST
+from tests.users import change_email
 
 
 def test_three_lanes_are_fair_and_signup_cannot_exhaust_reset(tmp_path: Path) -> None:
@@ -99,7 +101,7 @@ def test_prepare_rechecks_eligibility(tmp_path: Path, change: str) -> None:
     from calendar_sync.infrastructure.persistence.registration import SqliteInvitations
     from tests.adapters.test_registration_store import RandomIds
 
-    database, clock, users, settings, proofs = registration(tmp_path)
+    database, clock, _users, settings, proofs = registration(tmp_path)
     invitations = SqliteInvitations(database, RandomIds(), clock)
     invitation = invitations.issue(FIRST.id, clock.now())
     assert invitation
@@ -110,7 +112,7 @@ def test_prepare_rechecks_eligibility(tmp_path: Path, change: str) -> None:
     elif change == "parent":
         invitations.revoke(invitation.id, clock.now())
     elif change == "email":
-        users.set_email(FIRST.id, "new@example.test")
+        change_email(SqliteCredentialChanges(database, clock), FIRST.id, "new@example.test")
     request = RegistrationEmailRequest(
         "new@example.test", "stale" if change == "fingerprint" else "current", invitation.token
     )

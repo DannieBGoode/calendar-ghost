@@ -57,6 +57,9 @@ from calendar_sync.domain.registration import may_accept_invitation_directly, ma
 
 logger = logging.getLogger(__name__)
 
+InvitationAcceptance = Literal["direct", "verified"]
+"""How a usable Invitation is accepted: at once, or by an email that proves the address."""
+
 
 class AdministratorRequired(ApplicationError):
     """Only an Installation Administrator may do this."""
@@ -226,7 +229,7 @@ class CheckInvitation:
     def execute(self, token: str, client: str) -> bool:
         return self.acceptance(token, client) is not None
 
-    def acceptance(self, token: str, client: str) -> Literal["direct", "verified"] | None:
+    def acceptance(self, token: str, client: str) -> InvitationAcceptance | None:
         now = self.clock.now()
         usable = self.attempts.usable(
             client, lambda: _invitation_usable(self.settings, self.invitations, token, now)
@@ -389,7 +392,7 @@ class OwnedRules:
 
     unit_of_work: UnitOfWorkFactory
     removal: RemoveSyncRule
-    stop_watches: Callable[[], None] = lambda: None
+    stop_watches: Callable[[], None]
     """Stops the User's watches, best effort; their rows go with the User."""
 
 

@@ -1,4 +1,4 @@
-"""Sealed provider-flow encoding and short SQLite boundaries."""
+"""Rows of provider sign-in flows and pending links: sealed, opened, and claimed once."""
 
 import json
 import re
@@ -20,24 +20,27 @@ from calendar_sync.application.identity.provider_sign_in_ports import (
 )
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.provider_identity import ProviderClaims, ProviderIdentityKey
-from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    sqlite_failures_as,
+    transaction,
+)
 from calendar_sync.infrastructure.security import ProviderSignInSecrets
 
 
 @contextmanager
 def flow_transaction(database: Path) -> Iterator[sqlite3.Connection]:
-    try:
-        with transaction(database, timeout=0.1) as connection:
-            yield connection
-    except sqlite3.Error:
-        raise ProviderSignInUnavailable from None
+    with (
+        sqlite_failures_as(ProviderSignInUnavailable),
+        transaction(database, timeout=0.1) as connection,
+    ):
+        yield connection
 
 
 def proof_valid(value: str) -> bool:
     return re.fullmatch(r"[A-Za-z0-9_-]{43,128}", value) is not None
 
 
-def context_json(context: FlowContext) -> dict[str, Any]:
+def context_json(context: FlowContext) -> dict[str, object]:
     invitation, owner = context.invitation, context.owner
     return {
         "invitation": [invitation.token_hash, invitation.email] if invitation else None,

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
-from threading import Event, Lock, Thread
+from threading import Event, Thread
 
 import pytest
 
@@ -19,14 +19,13 @@ from calendar_sync.application.sync.health import RuleHealth
 from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.application.sync.ports import UnitOfWork, UnitOfWorkFactory
 from calendar_sync.application.sync.preview import PreviewSyncRule
-from calendar_sync.application.sync.provider_ports import CalendarProvider, ProviderChangeSet
+from calendar_sync.application.sync.provider_ports import ProviderChangeSet
 from calendar_sync.application.sync.removal import RemoveSyncRule
 from calendar_sync.application.sync.synchronization import ExecuteSyncRule, SyncRunResult
 from calendar_sync.domain.model import (
     CalendarEndpoint,
     ProjectionContent,
     ProjectionHandling,
-    SyncRuleId,
     SyncRuleState,
     TransformationPolicy,
 )
@@ -48,11 +47,11 @@ from tests.adapters.test_plan_races import (
     _stored_rule,
 )
 from tests.adapters.test_plan_races import _join_plan_workers as _join_plan_workers
-from tests.application.test_execute_sync_rule import FakeCalendarProvider, FixedClock
+from tests.application.test_execute_sync_rule import FakeCalendarProvider, SignalingRuleLocks
 from tests.application.test_health import Incidents, Records
 from tests.application.test_plan_holds import engine, expired
 from tests.application.test_plan_limits import _units
-from tests.fake_calendar import FakeCalendars, enabled_rule_factory
+from tests.fake_calendar import FakeCalendars, FixedClock, enabled_rule_factory, sync_use_case
 from tests.helpers import NOW, event, occurrence, rule, series, week_start
 from tests.users import memory_units
 
@@ -108,16 +107,7 @@ def test_clearing_reprojection_waits_for_the_rule_write_lock() -> None:
     provider = FakeCalendarProvider(event())
     provider.source_changes = ()
     locks = RuleLocks()
-    fingerprinter = ProjectionFingerprinter()
-    run = ExecuteSyncRule(
-        unit_of_work,
-        provider,
-        SyncDecisionService(EventProjector(), fingerprinter),
-        fingerprinter,
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks,
-    )
+    run = sync_use_case(unit_of_work, provider, locks)
 
     assert _blocks_until_released(locks, lambda: run.execute(rule().id))
     assert unit_of_work.state.rules[rule().id].reprojection_required is False
@@ -173,43 +163,17 @@ class _WriterGate:
         return self.units()
 
 
-class _CursorLocks(RuleLocks):
-    def __init__(self) -> None:
-        super().__init__()
-        self.armed = Event()
-        self.attempted = Event()
-
-    def for_writes(self, rule_id: SyncRuleId) -> Lock:
-        lock = super().for_writes(rule_id)
-        if self.armed.is_set():
-            self.attempted.set()
-        return lock
-
-
-def _run(units: UnitOfWorkFactory, provider: CalendarProvider, locks: RuleLocks) -> ExecuteSyncRule:
-    fingerprinter = ProjectionFingerprinter()
-    return ExecuteSyncRule(
-        units,
-        provider,
-        SyncDecisionService(EventProjector(), fingerprinter),
-        fingerprinter,
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks,
-    )
-
-
 def test_cursor_advance_and_settle_finish_without_busy_timeout(tmp_path: Path) -> None:
     plans, units = _member_with_rules(tmp_path / "test.db", rule())
     gate = _WriterGate(units)
-    locks = _CursorLocks()
+    locks = SignalingRuleLocks()
     provider = FakeCalendarProvider(event())
     provider.source_changes = ()
     holding = _Job(_holds(gate, plans, locks).settle)
     try:
         assert gate.locked.wait(2)
         locks.armed.set()
-        running = _Job(lambda: _run(units, provider, locks).execute(rule().id))
+        running = _Job(lambda: sync_use_case(units, provider, locks).execute(rule().id))
         assert locks.attempted.wait(2)
     finally:
         gate.proceed.set()
@@ -239,7 +203,7 @@ def test_in_flight_run_stops_before_its_next_write_after_hold(tmp_path: Path) ->
             return super().changes(source, cursor, not_ended_before)
 
     provider = HeldReadProvider(event())
-    running = _Job(lambda: _run(units, provider, locks).execute(rule().id))
+    running = _Job(lambda: sync_use_case(units, provider, locks).execute(rule().id))
     try:
         assert reading.wait(2)
         # A live run owns its run lock, but settlement can take its idle write lock.
@@ -277,6 +241,6 @@ def test_hold_release_as_lapse_then_intervention_prevents_authorized_restoration
     assert units.state.rules[rule().id].stop_cause is None
     provider = FakeCalendarProvider(event())
     with pytest.raises(RuleNotExecutable):
-        _run(units, provider, locks).execute(rule().id)
+        sync_use_case(units, provider, locks).execute(rule().id)
     assert provider.operation_keys == []
     assert provider.destination is None

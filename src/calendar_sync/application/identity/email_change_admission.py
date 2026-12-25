@@ -1,4 +1,4 @@
-"""Failures from admitting an email-change request or proof attempt."""
+"""Rate limits on changing a sign-in email, and the errors that report one."""
 
 from collections.abc import Callable
 from datetime import datetime
@@ -19,7 +19,7 @@ class EmailChangeStorageUnavailable(InfrastructureFailure):
 
 
 class EmailChangeAdmission(Protocol):
-    """Independent bounded request, invalid-proof and password-submission allowances."""
+    """Requests, unusable links, and password attempts, each counted apart per client network."""
 
     def admit_request(self, network: str) -> None: ...
 

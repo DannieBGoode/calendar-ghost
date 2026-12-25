@@ -20,7 +20,6 @@ from tests.fake_calendar import FixedClock
 from tests.helpers import NOW, event, rule
 from tests.users import first_user, sign_in, sqlite_units
 
-PASSWORD = "correct horse battery staple"
 KEY = CredentialCipher.generate_key()
 
 

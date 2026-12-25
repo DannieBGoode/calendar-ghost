@@ -1,4 +1,4 @@
-"""Atomic owned provider method writes; all slow credential work precedes this boundary."""
+"""A User's sign-in methods in SQLite. Passwords are hashed before its lock is taken."""
 
 import sqlite3
 from pathlib import Path
@@ -19,6 +19,7 @@ from calendar_sync.infrastructure.persistence.email_change_records import (
     credential_matches,
     revoke_email_changes,
 )
+from calendar_sync.infrastructure.persistence.provider_flow_records import live_owner
 
 
 def enabled_providers(
@@ -32,18 +33,6 @@ def enabled_providers(
             "SELECT provider FROM provider_sign_in_settings WHERE enabled = 1"
         )
         if row[0] in available
-    )
-
-
-def _live_owner(connection: sqlite3.Connection, owner: LinkOwner, now: str) -> bool:
-    return (
-        connection.execute(
-            "SELECT 1 FROM users u JOIN user_sessions s ON s.user_id = u.id "
-            "WHERE u.id = ? AND u.state = 'active' AND u.credential_revision = ? "
-            "AND s.token_hash = ? AND s.expires_at > ?",
-            (owner.user_id.value, owner.revision, owner.session_hash, now),
-        ).fetchone()
-        is not None
     )
 
 
@@ -91,7 +80,7 @@ class SqliteProviderMethods:
         with transaction(self._database_path) as connection:
             connection.execute("BEGIN IMMEDIATE")
             now = self._clock.now().isoformat()
-            if not _live_owner(connection, owner, now):
+            if not live_owner(connection, owner, now):
                 return False
             methods = _methods(connection, owner.user_id)
             if not any(identity.id == identity_id for identity in methods.identities):
@@ -116,7 +105,7 @@ class SqliteProviderMethods:
         with transaction(self._database_path) as connection:
             connection.execute("BEGIN IMMEDIATE")
             now = self._clock.now().isoformat()
-            if not _live_owner(connection, owner, now) or not credential_matches(
+            if not live_owner(connection, owner, now) or not credential_matches(
                 connection, expected
             ):
                 return False

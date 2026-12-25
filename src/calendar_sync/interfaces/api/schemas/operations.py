@@ -9,6 +9,9 @@ from pydantic import (
     Field,
 )
 
+from calendar_sync.application.operations.activity import (
+    ActivityCategory,
+)
 from calendar_sync.interfaces.api.schemas.identity import (
     AppliedPlanResponse,
     PlanLimitsResponse,
@@ -25,16 +28,22 @@ from calendar_sync.interfaces.api.schemas.shared import (
     IncidentCategoryValue,
     IncidentMessageResponse,
     IncidentStepValue,
+    InstallationIncidentKindValue,
     LimitedResourceValue,
+    PrivacyPolicy,
     ProblemKindValue,
     RecordedTimeResponse,
+    RoleValue,
     RulePlaceValue,
     RuleSideValue,
+    RuleStateValue,
     RuleStopCauseValue,
     RunReasonValue,
     SourceComparisonValue,
     StatusVerdictValue,
     SyncIntervalValue,
+    UserStateValue,
+    WorkKind,
 )
 
 
@@ -111,7 +120,7 @@ class AuditEntryResponse(ApiResponse):
     rule_id: str
     action: str
     outcome: str
-    category: Literal["changed", "unchanged", "skipped", "blocked"]
+    category: ActivityCategory
     reason: str | None
     detail: str
     source_event_id: str | None
@@ -231,13 +240,13 @@ class StatusCalendarResponse(ApiResponse):
 class StatusRuleResponse(ApiResponse):
     id: str
     name: str
-    state: str
+    state: RuleStateValue
     stop_cause: RuleStopCauseValue | None
     source: StatusCalendarResponse
     destination: StatusCalendarResponse
-    projection: str
+    projection: PrivacyPolicy
     last_succeeded_at: str | None
-    running: str | None
+    running: WorkKind | None
     problem: ProblemResponse | None
 
 
@@ -453,8 +462,8 @@ class PeopleQuery(BaseModel):
     """Which people one page of People shows, as its address names them."""
 
     search: str = Field(default="", max_length=200)
-    role: Literal["installation_administrator", "user"] | None = None
-    state: Literal["active", "disabled"] | None = None
+    role: RoleValue | None = None
+    state: UserStateValue | None = None
     verdict: StatusVerdictValue | None = None
     """Only people whose Installation Status has this verdict."""
     plan: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
@@ -471,7 +480,7 @@ class PeopleQuery(BaseModel):
 
 
 class InstallationIncidentResponse(ApiResponse):
-    kind: Literal["scheduler_stalled", "client_secret_expiring"]
+    kind: InstallationIncidentKindValue
     since: str
     provider: str | None = None
     """For an expiring client secret, the Provider Kind it belongs to."""

@@ -137,9 +137,7 @@ explicit keep-choice save. It makes no provider writes or SMTP calls and reads n
 environment settings for these fixtures. Omitting the flag keeps healthy preview data unchanged.
 Inspect 1440px and 390px, light, Twilight, Midnight, `?locale=pseudo` through Vite, and 200% text.
 Check keyboard access through the chooser, Preview, and recovery links. Keep scratch screenshots
-under `.context/`. Selected synthetic review images are committed in the
-[Plan Hold review gallery](assets/reviews/plan-hold/README.md) for PR review. Never use personal
-calendar exports.
+under `.context/`. Never use personal calendar exports.
 
 ### Registration preview
 
@@ -162,9 +160,6 @@ resets the fixture. `http://127.0.0.1:8001/invitation#preview-invitation` is a f
 Invitation: verification under Open, direct joining under Invitation Only. Requests do not
 consume the Invitation. The public proof is unusable under Invitation Only and temporarily
 unavailable with the unavailable Open fixture.
-
-The synthetic before/after registration screenshots in `docs/assets/reviews/open-registration/`
-show sign-in, email-first joining, verification, and Administration at desktop and narrow widths.
 
 ## Landing page
 
@@ -367,10 +362,6 @@ storage, and synthetic local provider responses. They load no environment client
 provider network calls, send no mail, and start no calendar synchronization. They add no routes
 to the production application. On light and dark appearances, check the sign-in page at 390px
 and desktop widths, then Your account, Administration, and the provider-link form.
-
-The [synthetic review gallery](assets/reviews/provider-sign-in/README.md) compares sign-in in both
-themes and viewport sizes, plus selected Your account and Administration views, and records the
-source revision and limits of the live checks.
 
 OIDC tests use synthetic signed tokens, fake transport, a fixed clock, and temporary SQLite
 databases. They exercise issuer/audience/nonce/expiry checks, Microsoft tenant and JWK issuer

@@ -65,7 +65,7 @@ from calendar_sync.infrastructure.persistence.migrations import initialize_datab
 from calendar_sync.infrastructure.persistence.sqlite.sync.records import SqliteAuditRepository
 from calendar_sync.infrastructure.security import CredentialCipher
 from tests.adapters.test_user_migration import LATEST_VERSION, database_at_version
-from tests.helpers import NOW, endpoint, event, rule, week_start
+from tests.helpers import NOW, MovableClock, endpoint, event, rule, week_start
 from tests.users import OTHER_USER, RULE_ACCOUNTS, USER, add_user, memory_units, sqlite_units
 
 
@@ -823,14 +823,6 @@ def test_account_records_report_state_inside_the_unit_of_work(tmp_path: Path) ->
         assert uow.accounts.state(ConnectedAccountId("missing")) is None
 
 
-class _MovableClock:
-    def __init__(self, now: datetime) -> None:
-        self.moment = now
-
-    def now(self) -> datetime:
-        return self.moment
-
-
 def _calendar(calendar_id: str, name: str) -> DiscoveredCalendar:
     return DiscoveredCalendar(calendar_id, name, access=CalendarAccess.OWNER, primary=False)
 
@@ -843,7 +835,7 @@ def test_calendar_names_record_only_changes_and_go_with_their_account(tmp_path: 
     account = store.for_user(USER).save(
         "Personal", "person@example.test", "{}", provider=ProviderKind.GOOGLE
     )
-    clock = _MovableClock(datetime(2026, 9, 1, tzinfo=UTC))
+    clock = MovableClock(datetime(2026, 9, 1, tzinfo=UTC))
     factory = sqlite_units(database, clock)
     family = CalendarEndpoint(account.id, CalendarId("family"))
     work = CalendarEndpoint(account.id, CalendarId("work"))

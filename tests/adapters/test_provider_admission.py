@@ -26,6 +26,7 @@ from calendar_sync.infrastructure.persistence.provider_admission import (
     PreparedAdmission,
     SqliteProviderAdmission,
 )
+from calendar_sync.infrastructure.persistence.provider_flow_records import cancel_browser
 from calendar_sync.infrastructure.persistence.provider_flows import SqliteProviderFlows
 from calendar_sync.infrastructure.security import CredentialCipher, token_hash
 from tests.application.test_provider_sign_in import enabled_settings
@@ -202,7 +203,8 @@ def test_admission_rechecks_current_facts(admission: AdmissionHarness, mutation:
     elif mutation == "expired":
         admission.clock.value += timedelta(minutes=10)
     elif mutation == "cancelled":
-        admission.flows.cancel(browser)
+        with transaction(admission.path) as connection:
+            cancel_browser(connection, token_hash(browser.value))
     else:
         with transaction(admission.path) as connection:
             if mutation == "disabled":
@@ -610,20 +612,15 @@ def test_parallel_confirmations_have_one_session_winner(admission: AdmissionHarn
         assert connection.execute("SELECT count(*) FROM provider_identities").fetchone()[0] == 1
 
 
-@pytest.mark.parametrize("writer", ["direct", "directory"])
 def test_unproven_local_email_requires_password_before_matching_provider_link(
-    admission: AdmissionHarness, writer: str
+    admission: AdmissionHarness,
 ) -> None:
     from calendar_sync.infrastructure.persistence.credentials import SqliteCredentialChanges
-    from calendar_sync.infrastructure.persistence.users import SqliteUserDirectory
 
-    if writer == "direct":
-        changes = SqliteCredentialChanges(admission.path, admission.clock)
-        expected = changes.current(UserId("existing"))
-        assert expected is not None
-        assert changes.change_email(expected, "claimed@example.test")
-    else:
-        SqliteUserDirectory(admission.path).set_email(UserId("existing"), "claimed@example.test")
+    changes = SqliteCredentialChanges(admission.path, admission.clock)
+    expected = changes.current(UserId("existing"))
+    assert expected is not None
+    assert changes.change_email(expected, "claimed@example.test")
     browser, command = admission.command("claimed@example.test")
     result = admission.admission.complete(command)
     assert result.session is None

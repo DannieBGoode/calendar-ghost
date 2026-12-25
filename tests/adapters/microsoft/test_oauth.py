@@ -42,6 +42,7 @@ from tests.fake_microsoft_graph_api import (
     graph_error,
     token_error,
 )
+from tests.helpers import MovableClock
 from tests.users import OTHER_USER, USER, add_user
 
 NOW = datetime(2026, 10, 11, 9, 0, tzinfo=UTC)
@@ -51,20 +52,12 @@ ADDRESS = "person@example.test"
 
 
 @dataclass
-class Clock:
-    moment: datetime = NOW
-
-    def now(self) -> datetime:
-        return self.moment
-
-
-@dataclass
 class Installation:
     graph: FakeMicrosoftGraph
     oauth: MicrosoftOAuthService
     store: SqliteConnectedAccountStore
     database: Path
-    clock: Clock
+    clock: MovableClock
 
 
 @pytest.fixture
@@ -76,7 +69,7 @@ def installation(tmp_path: Path) -> Installation:
     graph = FakeMicrosoftGraph()
     graph.mailbox(ADDRESS, display_name="Person", mail=ADDRESS)
     store = SqliteConnectedAccountStore(database, CredentialCipher(KEY))
-    clock = Clock()
+    clock = MovableClock(NOW)
     client = MicrosoftClient(OAuthClientConfig(graph.client_id, graph.client_secret, REDIRECT))
     oauth = MicrosoftOAuthService(
         client, store, SqliteAuthorizationStates(database, clock), KEY, graph.client(), clock

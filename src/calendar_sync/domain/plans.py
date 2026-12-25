@@ -14,13 +14,10 @@ from collections.abc import Container, Iterable
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from enum import StrEnum
-from typing import TYPE_CHECKING
 
 from calendar_sync.domain.cadence import DEFAULT_CADENCE, SyncCadence
 from calendar_sync.domain.errors import DomainError, DomainValidationError
-
-if TYPE_CHECKING:
-    from calendar_sync.domain.model import SyncRule
+from calendar_sync.domain.model import SyncRule
 
 PLAN_KEY_LIMIT = 32
 """The longest Plan key."""

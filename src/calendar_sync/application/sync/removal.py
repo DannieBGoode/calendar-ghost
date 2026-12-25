@@ -14,7 +14,6 @@ from calendar_sync.application.sync.errors import (
     RemovalInterrupted,
     RemovalRequiresAuthorization,
     RemovalRequiresProvider,
-    RuleNotFound,
     UnsupportedProjection,
 )
 from calendar_sync.application.sync.health_ports import RemovalIncidents
@@ -24,6 +23,7 @@ from calendar_sync.application.sync.provider_ports import ProjectionDeleter
 from calendar_sync.application.sync.resource_use import record_provider_calls
 from calendar_sync.application.sync.retry import with_retries
 from calendar_sync.application.sync.rule_insertion import insert_rule
+from calendar_sync.application.sync.rule_lookup import existing_rule
 from calendar_sync.application.sync.run_log import UntalliedProviderCalls, call_summary, duration
 from calendar_sync.application.sync.run_ports import ProviderCallStats, ProviderCallTally
 from calendar_sync.domain.audit import AuditAction, AuditEntry, AuditOutcome
@@ -57,8 +57,8 @@ class RemoveSyncRule:
     def check(self, rule_id: SyncRuleId, handling: ProjectionHandling) -> None:
         """Raise the error execute() would raise before changing anything."""
         with self.unit_of_work() as uow:
-            rule = uow.rules.get(rule_id)
-        self._require_possible(rule, rule_id, handling)
+            rule = existing_rule(uow, rule_id)
+        self._require_possible(rule, handling)
 
     def execute(
         self,
@@ -93,7 +93,8 @@ class RemoveSyncRule:
     ) -> RemovalResult:
         with self.unit_of_work() as uow:
             with self.locks.for_writes(rule_id):
-                rule = self._require_possible(uow.rules.get(rule_id), rule_id, handling)
+                rule = existing_rule(uow, rule_id)
+                self._require_possible(rule, handling)
                 # The save takes SQLite's writer lock, so the successor's checks below see
                 # every committed rule and account, and any of them raising rolls both back.
                 uow.rules.save(rule.begin_removal())
@@ -201,11 +202,7 @@ class RemoveSyncRule:
             self.sleep,
         )
 
-    def _require_possible(
-        self, rule: SyncRule | None, rule_id: SyncRuleId, handling: ProjectionHandling
-    ) -> SyncRule:
-        if rule is None:
-            raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+    def _require_possible(self, rule: SyncRule, handling: ProjectionHandling) -> None:
         if handling is ProjectionHandling.DELETE:
             if self.provider is None or self.accounts is None:
                 raise RemovalRequiresProvider(
@@ -217,7 +214,6 @@ class RemoveSyncRule:
                     "reauthorize the destination account before deleting projections, "
                     "or keep them as detached events"
                 )
-        return rule
 
     def _projection_entry(self, mapping: EventMapping, deleting: bool, owned: bool) -> AuditEntry:
         if not owned:

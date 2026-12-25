@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import pytest
 
@@ -15,7 +15,7 @@ from calendar_sync.application.operations.operator_overview import (
     OverviewQuery,
     PersonPlan,
     UserStatuses,
-    calendar_labels,
+    calendar_numbers,
 )
 from calendar_sync.application.operations.ports import (
     InstallationUnitOfWork,
@@ -43,11 +43,12 @@ from calendar_sync.domain.plans import (
     UseCount,
 )
 from calendar_sync.domain.runs import RuleRunOutcome, RunKind
-from calendar_sync.infrastructure.persistence.memory import (
+from tests.fake_calendar import FixedClock
+from tests.fakes.memory import (
     InMemoryUnitOfWorkFactory,
     MemoryDatabase,
 )
-from calendar_sync.infrastructure.persistence.memory_installation import (
+from tests.fakes.memory_installation import (
     InMemoryInstallationUnitOfWorkFactory,
 )
 from tests.helpers import NOW, RecentSchedulerHeartbeat, endpoint, rule
@@ -59,11 +60,6 @@ from tests.users import OTHER_USER, USER, memory_units, rule_accounts
 DAY = timedelta(days=1)
 
 
-class FixedClock:
-    def now(self) -> datetime:
-        return NOW
-
-
 FAMILY = endpoint("personal-account", "family@group.calendar.example")
 WORK = endpoint("work-account", "work-calendar")
 TRIPS = endpoint("personal-account", "trips-calendar")
@@ -71,7 +67,10 @@ TRIPS = endpoint("personal-account", "trips-calendar")
 
 def _statuses(units: InMemoryUnitOfWorkFactory) -> UserStatuses:
     return UserStatuses(
-        units.installation(), RuleLocks(), FixedClock(), RecentSchedulerHeartbeat(FixedClock())
+        InMemoryInstallationUnitOfWorkFactory(units.database),
+        RuleLocks(),
+        FixedClock(),
+        RecentSchedulerHeartbeat(FixedClock()),
     )
 
 
@@ -79,11 +78,7 @@ def test_calendars_are_numbered_in_the_order_their_rules_were_created() -> None:
     first = replace(rule(), id=SyncRuleId("rule-z"), source=FAMILY, destination=WORK)
     second = replace(rule(), id=SyncRuleId("rule-a"), source=WORK, destination=TRIPS)
 
-    assert calendar_labels([first, second]) == {
-        FAMILY: "Calendar 1",
-        WORK: "Calendar 2",
-        TRIPS: "Calendar 3",
-    }
+    assert calendar_numbers([first, second]) == {FAMILY: 1, WORK: 2, TRIPS: 3}
 
 
 def test_each_users_status_names_calendars_only_by_their_labels() -> None:
@@ -161,10 +156,11 @@ def _installation() -> OperatorOverview:
         uow.commit()
     clock = FixedClock()
     plans = MemoryPlans(users=users)
+    installation = InMemoryInstallationUnitOfWorkFactory(units.database)
     return OperatorOverview(
         users,
-        UserStatuses(units.installation(), RuleLocks(), clock, RecentSchedulerHeartbeat(clock)),
-        units.installation(),
+        UserStatuses(installation, RuleLocks(), clock, RecentSchedulerHeartbeat(clock)),
+        installation,
         clock,
         plans,
         plans,
@@ -268,7 +264,7 @@ def test_sorting_by_verdict_reads_resource_use_only_for_the_page_shown() -> None
 
 
 def test_filtering_by_verdict_reads_everyone_who_matches_whatever_the_count_said() -> None:
-    """A person who joins between counting and reading is still assessed (review on PR 68)."""
+    """A person who joins between counting and reading is still assessed."""
     overview = _installation()
     users = overview.users
     assert isinstance(users, MemoryUsers)

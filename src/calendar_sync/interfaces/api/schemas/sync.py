@@ -1,21 +1,26 @@
 from __future__ import annotations
 
-from typing import (
-    Literal,
-)
+from typing import Literal
 
 from pydantic import (
     BaseModel,
     Field,
 )
 
+from calendar_sync.application.sync.preview import (
+    PreviewItemKind,
+)
 from calendar_sync.interfaces.api.schemas.shared import (
     ApiResponse,
     CauseValue,
     EffectiveCadenceValue,
+    FailureKindValue,
+    InvitationResponseValue,
     PrivacyPolicy,
     ProjectionChoice,
+    RuleStateValue,
     RuleStopCauseValue,
+    SyncActionValue,
     TentativeChoice,
     UnansweredChoice,
     WorkKind,
@@ -58,7 +63,7 @@ class RuleResponse(ApiResponse):
     unanswered_invitations: UnansweredChoice
     sync_birthdays: bool
     include_guest_list: bool
-    state: str
+    state: RuleStateValue
     stop_cause: RuleStopCauseValue | None
     reprojection_required: bool
 
@@ -73,7 +78,7 @@ class RunOutcomeResponse(ApiResponse):
     conflicts: int
     checked_mappings: int
     drift: int
-    failure_kind: str | None
+    failure_kind: FailureKindValue | None
     failure_provider: str | None = None
     """The Provider Kind of the calendar that failed, when a provider did."""
     last_succeeded_at: str | None
@@ -97,7 +102,7 @@ class SyncResultResponse(ApiResponse):
 
 
 class DriftResponse(ApiResponse):
-    kind: str
+    kind: Literal["missing", "unexpected", "incorrect_projection"]
     detail: str
 
 
@@ -129,7 +134,7 @@ class PreviewItemResponse(ApiResponse):
     """One source event and what the rule would do with it; shown once, never stored."""
 
     source_event_id: str
-    kind: Literal["single", "series", "occurrence"]
+    kind: PreviewItemKind
     title: str
     starts_at: str | None
     """A timed event's start, as an ISO 8601 instant; None for an all-day or cancelled event."""
@@ -145,9 +150,9 @@ class PreviewItemResponse(ApiResponse):
     original_start: str | None
     """An occurrence's regular start in its series: an instant, or a date for an all-day series."""
     cancelled: bool
-    response: Literal["accepted", "tentative", "declined", "needs_action"]
+    response: InvitationResponseValue
     birthday: bool
-    planned_action: Literal["create", "update", "delete", "ignore", "conflict"]
+    planned_action: SyncActionValue
     reason: str
     projection: PreviewProjectionResponse | None
     """None when the destination would hold nothing for this event."""
@@ -165,7 +170,7 @@ class RulePreviewResponse(ApiResponse):
 class RuleWorkResponse(ApiResponse):
     kind: WorkKind
     started_at: str
-    handling: Literal["delete", "detach"] | None
+    handling: ProjectionChoice | None
     total: int | None
     done: int
     # Reconcile Now's part running now: its full pass ("sync"), then the check.
@@ -262,7 +267,7 @@ class ConnectedAccountResponse(ApiResponse):
     email: str
     provider: str
     avatar_url: str | None
-    state: str
+    state: Literal["connected", "disconnected"]
     rule_count: int
     authorized_at: str | None
     authorization_lapsed_at: str | None

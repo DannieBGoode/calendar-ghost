@@ -22,10 +22,10 @@ Sources, checked 2026-10-14:
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from threading import Lock
-from typing import Any
 
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.watch_ports import (
@@ -86,13 +86,9 @@ class OutlookCalendarWatcher:
     def scope(self, calendar: CalendarEndpoint) -> WatchScope | None:
         account = calendar.connected_account_id
         started = self._clock.now()
-        try:
+        with self._refusals(account, started):
             mailbox = self._owner(account, "/me/calendar", started)
             owner = self._owner(account, f"/me/calendars/{calendar.calendar_id.value}", started)
-        except (GraphRefusal, TokenRefusal) as error:
-            raise self._failure(error, account, started) from None
-        except ACCOUNT_UNAVAILABLE:
-            raise account_unavailable() from None
         # A calendar another mailbox shares cannot be watched with delegated permissions.
         return WatchScope.account() if mailbox is not None and owner == mailbox else None
 
@@ -120,7 +116,7 @@ class OutlookCalendarWatcher:
             "expirationDateTime": _stamp(expiry),
             "clientState": token,
         }
-        try:
+        with self._refusals(account, started):
             answer = self._graph.request(
                 "subscriptions.create",
                 "POST",
@@ -128,10 +124,6 @@ class OutlookCalendarWatcher:
                 self._tokens.access_token(account),
                 body=body,
             )
-        except (GraphRefusal, TokenRefusal) as error:
-            raise self._failure(error, account, started) from None
-        except ACCOUNT_UNAVAILABLE:
-            raise account_unavailable() from None
         receipt = _receipt(answer, expiry)
         if receipt is None:
             raise WatchFailure(
@@ -147,23 +139,20 @@ class OutlookCalendarWatcher:
             return None
         started = self._clock.now()
         expiry = _capped(until, started)
-        try:
-            answer = self._graph.request(
-                "subscriptions.update",
-                "PATCH",
-                f"/subscriptions/{registration.handle}",
-                self._tokens.access_token(account),
-                body={"expirationDateTime": _stamp(expiry)},
-            )
-        except GraphRefusal as error:
-            if error.status in GONE:
-                # Graph removed it: None asks upkeep for a new subscription in its place.
-                return None
-            raise self._failure(error, account, started) from None
-        except TokenRefusal as error:
-            raise self._failure(error, account, started) from None
-        except ACCOUNT_UNAVAILABLE:
-            raise account_unavailable() from None
+        with self._refusals(account, started):
+            try:
+                answer = self._graph.request(
+                    "subscriptions.update",
+                    "PATCH",
+                    f"/subscriptions/{registration.handle}",
+                    self._tokens.access_token(account),
+                    body={"expirationDateTime": _stamp(expiry)},
+                )
+            except GraphRefusal as error:
+                if error.status in GONE:
+                    # Graph removed it: None asks upkeep for a new subscription in its place.
+                    return None
+                raise
         return _instant(answer.get("expirationDateTime")) or expiry
 
     def adopt(
@@ -176,32 +165,25 @@ class OutlookCalendarWatcher:
         if scope != WatchScope.account() or not _names(address, registration_id):
             return None
         started = self._clock.now()
-        try:
+        with self._refusals(account, started):
             found = self._find(account, address)
-        except (GraphRefusal, TokenRefusal) as error:
-            raise self._failure(error, account, started) from None
-        except ACCOUNT_UNAVAILABLE:
-            raise account_unavailable() from None
         return None if found is None else _receipt(found, None)
 
     def stop(self, account: ConnectedAccountId, registration: WatchRegistration) -> None:
         started = self._clock.now()
-        try:
-            handle = registration.handle or self._lost(account, registration)
-            if handle is not None:
-                self._graph.request(
-                    "subscriptions.delete",
-                    "DELETE",
-                    f"/subscriptions/{handle}",
-                    self._tokens.access_token(account),
-                )
-        except GraphRefusal as error:
-            if error.status not in GONE:
-                raise self._failure(error, account, started) from None
-        except TokenRefusal as error:
-            raise self._failure(error, account, started) from None
-        except ACCOUNT_UNAVAILABLE:
-            raise account_unavailable() from None
+        with self._refusals(account, started):
+            try:
+                handle = registration.handle or self._lost(account, registration)
+                if handle is not None:
+                    self._graph.request(
+                        "subscriptions.delete",
+                        "DELETE",
+                        f"/subscriptions/{handle}",
+                        self._tokens.access_token(account),
+                    )
+            except GraphRefusal as error:
+                if error.status not in GONE:
+                    raise
 
     def _owner(self, account: ConnectedAccountId, path: str, now: datetime) -> str | None:
         """Who owns the calendar at `path`, remembered for about one upkeep cycle; None when it
@@ -234,7 +216,7 @@ class OutlookCalendarWatcher:
             self._owners[key] = (owner, now)
         return owner
 
-    def _find(self, account: ConnectedAccountId, address: str) -> Mapping[str, Any] | None:
+    def _find(self, account: ConnectedAccountId, address: str) -> Mapping[str, object] | None:
         """The subscription to the mailbox's events whose notification URL is exactly
         `address`, among those this application holds for the signed-in mailbox."""
         token = self._tokens.access_token(account)
@@ -252,6 +234,16 @@ class OutlookCalendarWatcher:
         found = self._find(account, registration.address)
         handle = None if found is None else found.get("id")
         return handle if isinstance(handle, str) and handle else None
+
+    @contextmanager
+    def _refusals(self, account: ConnectedAccountId, started: datetime) -> Iterator[None]:
+        """Raise a refusal, or an account whose credentials are gone, as a watch failure."""
+        try:
+            yield
+        except (GraphRefusal, TokenRefusal) as error:
+            raise self._failure(error, account, started) from None
+        except ACCOUNT_UNAVAILABLE:
+            raise account_unavailable() from None
 
     def _failure(
         self, error: GraphRefusal | TokenRefusal, account: ConnectedAccountId, started: datetime
@@ -307,7 +299,7 @@ def _notice(registration_id: WatchRegistrationId, item: object) -> WatchNotice:
     return WatchNotice(registration_id, token, handle, kind)
 
 
-def _receipt(item: Mapping[str, Any], fallback: datetime | None) -> Receipt | None:
+def _receipt(item: Mapping[str, object], fallback: datetime | None) -> Receipt | None:
     """A subscription as upkeep records it. Graph validated its address before creating it, so
     delivery is proven."""
     handle = item.get("id")
@@ -322,7 +314,7 @@ def _names(address: str, registration_id: WatchRegistrationId) -> bool:
     return address.endswith(f"/{registration_id.value}")
 
 
-def _resource(item: Mapping[str, Any]) -> str:
+def _resource(item: Mapping[str, object]) -> str:
     return str(item.get("resource") or "").strip("/").lower()
 
 

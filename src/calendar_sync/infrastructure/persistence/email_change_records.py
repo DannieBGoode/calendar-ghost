@@ -10,17 +10,20 @@ from calendar_sync.application.identity.credentials import CredentialSnapshot
 from calendar_sync.application.identity.email_change_admission import EmailChangeStorageUnavailable
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.email_changes import CredentialRevision, EmailChangeProof
-from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    sqlite_failures_as,
+    transaction,
+)
 from calendar_sync.infrastructure.security import token_hash
 
 
 @contextmanager
 def email_change_transaction(path: Path) -> Iterator[sqlite3.Connection]:
-    try:
-        with transaction(path, timeout=0.1) as connection:
-            yield connection
-    except sqlite3.Error:
-        raise EmailChangeStorageUnavailable from None
+    with (
+        sqlite_failures_as(EmailChangeStorageUnavailable),
+        transaction(path, timeout=0.1) as connection,
+    ):
+        yield connection
 
 
 def revoke_email_changes(connection: sqlite3.Connection, user_id: UserId, at: str) -> None:

@@ -12,11 +12,11 @@ from calendar_sync.domain.causes import Cause
 from calendar_sync.domain.incidents import IncidentReport, IncidentResolution
 from calendar_sync.domain.model import ConnectedAccountId, SyncRuleId, SyncRuleState
 from calendar_sync.domain.providers import ProviderFailureKind
-from calendar_sync.infrastructure.persistence.memory import (
+from tests.fake_calendar import FixedClock
+from tests.fakes.memory import (
     InMemoryIncidentRepository,
     InMemoryUserUnitOfWorkFactory,
 )
-from tests.fake_calendar import FixedClock
 from tests.helpers import NOW, endpoint, rule
 from tests.users import USER, memory_units
 

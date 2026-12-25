@@ -21,7 +21,8 @@ from calendar_sync.infrastructure.persistence.migrations import initialize_datab
 from calendar_sync.infrastructure.persistence.registration import SqliteRegistrationSettings
 from calendar_sync.infrastructure.persistence.users import SqliteUserDirectory
 from tests.adapters.test_user_migration import LATEST_VERSION
-from tests.adapters.test_users_store import FIRST, NOW, SECOND, MovableClock
+from tests.adapters.test_users_store import FIRST, NOW, SECOND
+from tests.helpers import MovableClock
 from tests.identity_email_fakes import MemoryIdentityEmailTests
 
 

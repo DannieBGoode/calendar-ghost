@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import threading
 import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from google.auth.exceptions import RefreshError, TransportError
 
@@ -33,7 +31,14 @@ from calendar_sync.infrastructure.google.causes import (
     RATE_LIMIT_REASONS,
     cause_of,
     http_reasons,
+    status_code,
     unanswered,
+)
+from calendar_sync.infrastructure.google.client import (
+    EventsClient,
+    EventsQuery,
+    GoogleRequest,
+    InstancesQuery,
 )
 from calendar_sync.infrastructure.google.guide import GOOGLE
 from calendar_sync.infrastructure.google.translation import (
@@ -43,10 +48,8 @@ from calendar_sync.infrastructure.google.translation import (
     projection_payload,
     to_domain_event,
 )
-from calendar_sync.infrastructure.provider_calls import record_call
+from calendar_sync.infrastructure.provider_calls import CredentialReads, record_call
 from calendar_sync.infrastructure.retry_after import retry_after_seconds
-
-GoogleServiceFactory = Callable[[ConnectedAccountId], Any]
 
 
 class GoogleCalendarProvider:
@@ -54,26 +57,22 @@ class GoogleCalendarProvider:
 
     def __init__(
         self,
-        service_for: GoogleServiceFactory,
+        service_for: Callable[[ConnectedAccountId], EventsClient],
         clock: Clock | None = None,
         timer: Callable[[], float] = time.monotonic,
     ) -> None:
         self._service_for = service_for
         self._clock = clock or SystemClock()
-        # When this thread last read each account's credentials, for the failures they meet.
-        self._credentials_read = threading.local()
+        self._credentials_read = CredentialReads()
         # Seconds from an arbitrary start, for timing calls; the clock tells wall time.
         self._timer = timer
 
-    def _service(self, account: ConnectedAccountId) -> Any:
+    def _service(self, account: ConnectedAccountId) -> EventsClient:
         """The account's Calendar service, built from its credentials as they are now."""
-        read: dict[ConnectedAccountId, datetime] = self._credentials_read.__dict__.setdefault(
-            "at", {}
-        )
-        read[account] = self._clock.now()
+        self._credentials_read.record(account, self._clock.now())
         return self._service_for(account)
 
-    def _call(self, operation: str, request: Any) -> Any:
+    def _call[Answer](self, operation: str, request: GoogleRequest[Answer]) -> Answer:
         """Send one Google request, tallying and logging it by its operation name alone."""
         return send(operation, request, self._timer)
 
@@ -83,7 +82,7 @@ class GoogleCalendarProvider:
         cursor: str | None,
         not_ended_before: datetime,
     ) -> ProviderChangeSet:
-        parameters: dict[str, Any] = {
+        parameters: EventsQuery = {
             "calendarId": source.calendar_id.value,
             "showDeleted": True,
             "singleEvents": False,
@@ -191,17 +190,8 @@ class GoogleCalendarProvider:
         operation_key: str,
     ) -> CalendarEvent:
         existing = self.get_event(destination)
-        if (
-            existing is None
-            or existing.managed_origin is None
-            or existing.managed_origin.rule_id != rule_id
-            or existing.managed_origin.source != source
-        ):
-            raise ProjectionOwnershipMismatch(
-                "Google event does not carry compatible ownership metadata",
-                provider=ProviderKind.GOOGLE,
-                provider_label=GOOGLE.calendar_name,
-            )
+        if existing is None or not _owned(existing.managed_origin, rule_id, source):
+            raise _mismatch("Google event does not carry compatible ownership metadata")
         try:
             payload = self._call(
                 "events.update",
@@ -231,16 +221,8 @@ class GoogleCalendarProvider:
         existing = self.get_event(destination)
         if existing is None or existing.status is EventStatus.CANCELLED:
             return
-        if (
-            existing.managed_origin is None
-            or existing.managed_origin.rule_id != rule_id
-            or existing.managed_origin.source != source
-        ):
-            raise ProjectionOwnershipMismatch(
-                "Google event does not carry compatible ownership metadata",
-                provider=ProviderKind.GOOGLE,
-                provider_label=GOOGLE.calendar_name,
-            )
+        if not _owned(existing.managed_origin, rule_id, source):
+            raise _mismatch("Google event does not carry compatible ownership metadata")
         try:
             self._call(
                 "events.delete",
@@ -285,9 +267,7 @@ class GoogleCalendarProvider:
             },
         )
 
-    def _list(
-        self, calendar: CalendarEndpoint, parameters: dict[str, Any]
-    ) -> Sequence[CalendarEvent]:
+    def _list(self, calendar: CalendarEndpoint, parameters: EventsQuery) -> Sequence[CalendarEvent]:
         """Every page of one events.list request, without asking for a synchronization token."""
         try:
             events_api = self._service(calendar.connected_account_id).events()
@@ -307,7 +287,7 @@ class GoogleCalendarProvider:
     ) -> CalendarEvent | None:
         # No maxResults: Google pages before it filters by originalStart, so a one-result page
         # comes back empty for an occurrence that was moved and absence would be reported.
-        parameters: dict[str, Any] = {
+        parameters: InstancesQuery = {
             "calendarId": series.calendar.calendar_id.value,
             "eventId": series.event_id.value,
             "originalStart": format_occurrence_start(original_start),
@@ -355,7 +335,7 @@ class GoogleCalendarProvider:
         wanted = set(original_starts)
         if not wanted:
             return {}
-        parameters: dict[str, Any] = {
+        parameters: InstancesQuery = {
             "calendarId": series.calendar.calendar_id.value,
             "eventId": series.event_id.value,
             "showDeleted": True,
@@ -397,7 +377,7 @@ class GoogleCalendarProvider:
         policy: TransformationPolicy,
         not_ended_before: datetime | None = None,
     ) -> bool:
-        parameters: dict[str, Any] = {
+        parameters: InstancesQuery = {
             "calendarId": series.calendar.calendar_id.value,
             "eventId": series.event_id.value,
             "showDeleted": False,
@@ -431,7 +411,7 @@ class GoogleCalendarProvider:
                 parameters["pageToken"] = page_token
         except Exception as error:
             # Only an answered lookup may report that none remain. A series Google cannot expand
-            # counts as live, so it synchronizes as before instead of failing the whole rule.
+            # counts as live, so it keeps synchronizing instead of failing the whole rule.
             if status_code(error) in UNLISTABLE_SERIES_STATUSES:
                 return True
             raise self._failure(error, series.calendar.connected_account_id) from error
@@ -441,7 +421,7 @@ class GoogleCalendarProvider:
     def occurrence_exceptions(
         self, series: EventRef, not_ended_before: datetime
     ) -> Sequence[CalendarEvent]:
-        parameters: dict[str, Any] = {
+        parameters: InstancesQuery = {
             "calendarId": series.calendar.calendar_id.value,
             "eventId": series.event_id.value,
             "showDeleted": True,
@@ -553,9 +533,9 @@ class GoogleCalendarProvider:
         # When the request read the account's credentials tells whether a Reauthorization has
         # replaced them since.
         now = self._clock.now()
-        read: dict[ConnectedAccountId, datetime] = self._credentials_read.__dict__.get("at", {})
+        attempted_at = self._credentials_read.last(account, default=now)
         return google_failure(
-            error, account, attempted_at=read.get(account, now), now=now, event_scoped=event_scoped
+            error, account, attempted_at=attempted_at, now=now, event_scoped=event_scoped
         )
 
     def _owned_occurrence(
@@ -602,7 +582,9 @@ def _owned(origin: ManagedOrigin | None, rule_id: SyncRuleId, source: EventRef) 
     return origin is not None and origin.rule_id == rule_id and origin.source == source
 
 
-def send(operation: str, request: Any, timer: Callable[[], float]) -> Any:
+def send[Answer](
+    operation: str, request: GoogleRequest[Answer], timer: Callable[[], float]
+) -> Answer:
     """Send one Google request, tallying and logging it by its operation name alone."""
     started = timer()
     status: int | None = 200
@@ -723,12 +705,6 @@ def _retry_after_seconds(error: Exception, now: datetime) -> int | None:
     response = getattr(error, "resp", None)
     value = response.get("retry-after") if isinstance(response, Mapping) else None
     return retry_after_seconds(value if isinstance(value, str) else None, now)
-
-
-def status_code(error: Exception) -> int | None:
-    response = getattr(error, "resp", None)
-    status = getattr(response, "status", None)
-    return int(status) if isinstance(status, int) else None
 
 
 def _is_rate_limit_error(error: Exception) -> bool:

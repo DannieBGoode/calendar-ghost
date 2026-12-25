@@ -142,11 +142,6 @@ class ProviderDirectory:
         """The provider whose connection flow lives under `slug`, configured or not."""
         return next((d for d in self.descriptors if d.guide.slug == slug), None)
 
-    def watching(self, slug: str) -> ProviderDescriptor | None:
-        """The provider whose watch notices arrive under `slug`, when it reads them."""
-        found = self.at(slug)
-        return found if found is not None and found.notice_reader is not None else None
-
     def slug_of(self, kind: ProviderKind) -> str:
         """Where `kind`'s connection flow and watch notices live. Every provider this release
         knows has a descriptor, so a missing one is a composition error."""

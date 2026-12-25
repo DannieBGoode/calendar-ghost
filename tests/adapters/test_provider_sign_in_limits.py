@@ -3,11 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from calendar_sync.application.identity.provider_sign_in_ports import ProviderSignInThrottled
+from calendar_sync.application.identity.provider_sign_in_ports import (
+    ProviderSignInBoundary,
+    ProviderSignInThrottled,
+)
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.provider_sign_in_limits import (
-    Boundary,
     SqliteProviderSignInLimits,
 )
 from calendar_sync.infrastructure.security import CredentialCipher
@@ -17,7 +19,9 @@ from tests.fakes.oidc import FixedClock
 @pytest.mark.parametrize(
     ("boundary", "limit"), [("begin", 20), ("callback", 20), ("confirmation", 10)]
 )
-def test_denied_flood_does_not_write(tmp_path: Path, boundary: Boundary, limit: int) -> None:
+def test_denied_flood_does_not_write(
+    tmp_path: Path, boundary: ProviderSignInBoundary, limit: int
+) -> None:
     path = tmp_path / "limits.db"
     initialize_database(path)
     clock = FixedClock()

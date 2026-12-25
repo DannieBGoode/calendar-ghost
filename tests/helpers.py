@@ -14,6 +14,7 @@ from calendar_sync.domain.model import (
     EventId,
     EventRef,
     EventStatus,
+    EventTime,
     ManagedOrigin,
     OccurrenceIdentity,
     OccurrenceStart,
@@ -25,6 +26,16 @@ from calendar_sync.domain.model import (
 )
 
 NOW = datetime(2026, 8, 30, 10, 0, tzinfo=UTC)
+
+
+@dataclass
+class MovableClock:
+    """A clock that stands still until a test moves `moment`."""
+
+    moment: datetime = NOW
+
+    def now(self) -> datetime:
+        return self.moment
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,7 +164,7 @@ def occurrence(
     managed_origin: ManagedOrigin | None = None,
 ) -> CalendarEvent:
     start = week_start(week)
-    time: TimedInterval | AllDayRange | None
+    time: EventTime | None
     if status is EventStatus.CANCELLED:
         time = None
     elif all_day:

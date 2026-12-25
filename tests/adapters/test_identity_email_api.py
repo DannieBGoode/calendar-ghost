@@ -9,15 +9,16 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from calendar_sync.application.identity.identity_email import IdentityEmailSetup
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
-from calendar_sync.bootstrap.container import Adapters, Container, build_adapters, compose
+from calendar_sync.bootstrap.container import Container, build_adapters, compose
 from calendar_sync.domain.access import UserId, UserState
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.interfaces.api.app import create_app
 from tests.adapters.test_identity_email_transport import configured
 from tests.adapters.test_identity_mail_worker import BarrierSender
 from tests.adapters.test_users_api import ADMIN
-from tests.users import OTHER_USER, USER, add_user, session_for
+from tests.users import OTHER_USER, USER, add_user, change_email, session_for
 
 
 def client_for(tmp_path: Path, **values: Any) -> tuple[TestClient, Adapters, Container]:
@@ -158,7 +159,7 @@ def test_test_recipient_cannot_be_overridden(tmp_path: Path) -> None:
         setup = client.post("/api/v1/setup/admin", json=ADMIN)
         actor = UserId(setup.json()["user"]["id"])
         adapters.users.set_notification_email(actor, False)
-        adapters.users.set_email(actor, "current@example.test")
+        change_email(adapters.credential_changes, actor, "current@example.test")
         result = client.post(
             "/api/v1/identity-email/test", json={"recipient": "other@example.test"}
         )

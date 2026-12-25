@@ -107,7 +107,7 @@ class FakeMicrosoftGraph:
         """Refusals answered, in order, to the first request each one matches; each answers
         once."""
 
-    # Test helpers -------------------------------------------------------------------------
+    # Test helpers
 
     def mailbox(self, address: str, **details: Any) -> FakeMailbox:
         box = FakeMailbox(address, **details)
@@ -149,7 +149,7 @@ class FakeMicrosoftGraph:
         # Through a lambda, so a test may replace `handle` after the client was made.
         return httpx.Client(transport=httpx.MockTransport(lambda request: self.handle(request)))
 
-    # Serving ------------------------------------------------------------------------------
+    # Serving
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)

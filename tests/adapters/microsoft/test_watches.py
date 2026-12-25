@@ -40,7 +40,7 @@ from calendar_sync.infrastructure.microsoft.watches import (
 from calendar_sync.infrastructure.provider_calls import ContextProviderCallStats
 from tests.adapters.microsoft.test_calendar_provider_contract import MAILBOXES, IssuedTokens
 from tests.fake_microsoft_graph_api import FakeCalendar, FakeMicrosoftGraph, Refusal, graph_error
-from tests.helpers import NOW, endpoint
+from tests.helpers import NOW, MovableClock, endpoint
 
 ACCOUNT = ConnectedAccountId("personal-account")
 MAILBOX = MAILBOXES["personal-account"][0]
@@ -55,16 +55,8 @@ TOKEN = "synthetic-client-state"
 UNTIL = NOW + timedelta(days=3)
 
 
-@dataclass
-class MovingClock:
-    moment: datetime = NOW
-
-    def now(self) -> datetime:
-        return self.moment
-
-
 def outlook(
-    clock: MovingClock | None = None,
+    clock: MovableClock | None = None,
 ) -> tuple[OutlookCalendarWatcher, FakeMicrosoftGraph]:
     graph = FakeMicrosoftGraph()
     tokens = {}
@@ -80,7 +72,7 @@ def outlook(
         )
         tokens[account] = graph.issue(address)["access_token"]
     watcher = OutlookCalendarWatcher(
-        IssuedTokens(tokens), GraphHttp(graph.client()), clock or MovingClock()
+        IssuedTokens(tokens), GraphHttp(graph.client()), clock or MovableClock()
     )
     return watcher, graph
 
@@ -113,7 +105,7 @@ def sent(graph: FakeMicrosoftGraph, method: str, path: str) -> list[httpx.Reques
     return [r for r in graph.requests if r.method == method and r.url.path == f"/v1.0{path}"]
 
 
-# Scope ------------------------------------------------------------------------------------
+# Scope
 
 
 def test_a_calendar_the_mailbox_owns_is_watched_with_the_whole_mailbox() -> None:
@@ -135,7 +127,7 @@ def test_a_calendar_that_is_gone_cannot_be_watched() -> None:
 
 
 def test_who_owns_a_calendar_is_read_once_per_upkeep_cycle() -> None:
-    clock = MovingClock()
+    clock = MovableClock()
     watcher, graph = outlook(clock)
 
     watcher.scope(OWN)
@@ -161,7 +153,7 @@ def test_a_cold_scope_is_measured_as_two_provider_calls_and_a_warm_one_as_none()
     assert warm.calls == 0
 
 
-# Subscriptions ----------------------------------------------------------------------------
+# Subscriptions
 
 
 def test_a_subscription_covers_the_mailbox_and_proves_delivery() -> None:
@@ -307,7 +299,7 @@ def test_stopping_never_deletes_a_subscription_another_registration_holds() -> N
     assert not any(request.method == "DELETE" for request in graph.requests)
 
 
-# Refusals ---------------------------------------------------------------------------------
+# Refusals
 
 
 @pytest.mark.parametrize(
@@ -408,7 +400,7 @@ class UnavailableTokens:
 def test_an_account_without_credentials_is_unavailable_in_every_call(gone: Exception) -> None:
     graph = FakeMicrosoftGraph()
     watcher = OutlookCalendarWatcher(
-        UnavailableTokens(gone), GraphHttp(graph.client()), MovingClock()
+        UnavailableTokens(gone), GraphHttp(graph.client()), MovableClock()
     )
     calls = (
         lambda: watcher.scope(OWN),
@@ -437,7 +429,7 @@ def test_a_scope_graph_refuses_is_a_watch_failure() -> None:
     assert raised.value.kind is WatchFailureKind.TEMPORARY
 
 
-# Notices ----------------------------------------------------------------------------------
+# Notices
 
 
 def item(**fields: object) -> dict[str, object]:

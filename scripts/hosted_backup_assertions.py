@@ -1,7 +1,6 @@
 """Assertions on restored synthetic state, independent of the operator command's output."""
 
 from pathlib import Path
-from typing import cast
 
 from calendar_sync.infrastructure.security import CredentialCipher, ScryptPasswords
 from scripts.hosted_backup_process import DrillFailure, rows
@@ -60,9 +59,9 @@ def _assert_owner_state(database: Path, key: str) -> None:
     for state, sealed in rows(
         database, "SELECT state,encrypted_credentials FROM connected_accounts"
     ):
-        if state != "disconnected" or cipher.decrypt(cast(bytes, sealed)) != "{}":
+        if state != "disconnected" or cipher.decrypt(sealed) != "{}":
             raise DrillFailure("Connected Account authority remains")
-    password = cast(str, rows(database, "SELECT password_hash FROM users WHERE id='user-1'")[0][0])
+    password = rows(database, "SELECT password_hash FROM users WHERE id='user-1'")[0][0]
     if not ScryptPasswords().verify("synthetic recovery password", password):
         raise DrillFailure("fresh administrator password differs")
 

@@ -4,7 +4,7 @@
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 
@@ -29,7 +29,11 @@ from calendar_sync.domain.plans import (
     PlanLimits,
     SyncInterval,
 )
-from calendar_sync.infrastructure.persistence.memory import InMemoryUnitOfWorkFactory
+from tests.fake_calendar import FixedClock
+from tests.fakes.memory import InMemoryUnitOfWorkFactory
+from tests.fakes.memory_installation import (
+    InMemoryInstallationUnitOfWorkFactory,
+)
 from tests.helpers import NOW
 from tests.identity_fakes import MemoryPlans, MemoryUsers
 from tests.plans import FAMILY, FREE, as_new, plans_on
@@ -49,11 +53,6 @@ GIVEN = AssignmentChange(AssignmentSource.ADMINISTRATOR, ADMIN.id, NOW)
 PRO = Plan(PlanKey("pro"), "Pro", PlanLimits(10, 10, 10, SyncInterval.INSTANT))
 UNDO = {ALICE.id: FREE.key, BOB.id: None}
 """What Undo sends once Alice, who had Free of her own, and Bob, who followed Family, have Pro."""
-
-
-class FixedClock:
-    def now(self) -> datetime:
-        return NOW
 
 
 class DeletedMeanwhile(MemoryPlans):
@@ -93,10 +92,11 @@ def _installation(store: type[MemoryPlans] = MemoryPlans) -> Installation:
     plans = store(users=users)
     plans_on(plans, FAMILY, FREE)
     clock = FixedClock()
+    installation = InMemoryInstallationUnitOfWorkFactory(units.database)
     overview = OperatorOverview(
         users,
-        UserStatuses(units.installation(), RuleLocks(), clock, None),
-        units.installation(),
+        UserStatuses(installation, RuleLocks(), clock, None),
+        installation,
         clock,
         plans,
         plans,

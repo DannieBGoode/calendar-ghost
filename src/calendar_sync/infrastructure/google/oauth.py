@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import base64
 import json
 import logging
 import os
 from collections.abc import Mapping
-from typing import Any, cast
 from urllib.parse import urlparse
 
 from google.auth.exceptions import RefreshError
@@ -32,12 +30,14 @@ from calendar_sync.domain.access import UserId
 from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.model import ConnectedAccountId
 from calendar_sync.domain.providers import ProviderFailureKind
-from calendar_sync.infrastructure.google.causes import cause_of
+from calendar_sync.infrastructure.google.causes import cause_of, status_code
+from calendar_sync.infrastructure.google.client import CalendarClient
 from calendar_sync.infrastructure.oauth import (
     OAuthClientConfig,
     OAuthStates,
     RefreshLocks,
     connect_account,
+    id_token_claims,
     pkce_verifier,
 )
 from calendar_sync.infrastructure.persistence.accounts import SqliteConnectedAccountStore
@@ -112,16 +112,16 @@ class GoogleOAuthService:
         except Exception as error:
             raise AuthorizationFailed("Google authorization could not be completed") from error
         credentials = flow.credentials
-        granted_scopes = set(getattr(credentials, "granted_scopes", None) or ())
+        granted_scopes = set(credentials.granted_scopes or ())
         if not set(CALENDAR_SCOPES).issubset(granted_scopes):
             raise CalendarPermissionRequired(
                 "Google Calendar permission is required to connect this account"
             )
         try:
-            service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
+            service = _calendar_client(credentials)
             calendars = self._calendar_items(service)
         except Exception as error:
-            if _google_status_code(error) in {401, 403}:
+            if status_code(error) in {401, 403}:
                 raise CalendarPermissionRequired(
                     "Google Calendar permission is required to connect this account"
                 ) from error
@@ -134,7 +134,7 @@ class GoogleOAuthService:
         email = str(primary.get("id") or "")
         if not email:
             raise AuthorizationFailed("Google primary calendar did not expose an identity")
-        profile = _profile_claims(getattr(credentials, "id_token", None))
+        profile = id_token_claims(credentials.id_token)
         display_name = _optional_text(profile.get("name")) or str(primary.get("summary") or email)
         return connect_account(
             self._accounts,
@@ -151,9 +151,7 @@ class GoogleOAuthService:
 
     def calendars(self, account_id: ConnectedAccountId) -> tuple[DiscoveredCalendar, ...]:
         try:
-            credentials = self._credentials(account_id)
-            service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
-            items = self._calendar_items(service)
+            items = self._calendar_items(self.service_for(account_id))
         except (ConnectedAccountDisconnected, ConnectedAccountNotFound):
             raise
         except Exception as error:
@@ -164,8 +162,7 @@ class GoogleOAuthService:
         try:
             # Inside the check: an expired token is refreshed here, and a rejected refresh is the
             # most common reason access fails.
-            credentials = self._credentials(account_id)
-            service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
+            service = self.service_for(account_id)
             calendars = self._calendar_items(service)
             calendar_id = next(
                 (
@@ -204,9 +201,8 @@ class GoogleOAuthService:
             ),
         )
 
-    def service_for(self, account_id: ConnectedAccountId) -> Any:
-        credentials = self._credentials(account_id)
-        return build("calendar", "v3", credentials=credentials, cache_discovery=False)
+    def service_for(self, account_id: ConnectedAccountId) -> CalendarClient:
+        return _calendar_client(self._credentials(account_id))
 
     def _credentials(self, account_id: ConnectedAccountId) -> Credentials:
         """Usable credentials, refreshing an expired access token once and keeping the new one.
@@ -215,11 +211,8 @@ class GoogleOAuthService:
         """
         with self._refresh_locks.of(account_id):
             stored = self._accounts.credential_json(account_id)
-            credentials = cast(
-                Credentials,
-                Credentials.from_authorized_user_info(  # type: ignore[no-untyped-call]
-                    json.loads(stored), scopes=CALENDAR_SCOPES
-                ),
+            credentials: Credentials = Credentials.from_authorized_user_info(  # type: ignore[no-untyped-call]
+                json.loads(stored), scopes=CALENDAR_SCOPES
             )
             if not credentials.valid:
                 credentials.refresh(Request())  # type: ignore[no-untyped-call]
@@ -256,8 +249,8 @@ class GoogleOAuthService:
         return pkce_verifier(self._verifier_key, PKCE_PURPOSE, state)
 
     @staticmethod
-    def _calendar_items(service: Any) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
+    def _calendar_items(service: CalendarClient) -> list[dict[str, object]]:
+        items: list[dict[str, object]] = []
         page_token: str | None = None
         while True:
             response = service.calendarList().list(pageToken=page_token).execute()
@@ -273,7 +266,12 @@ class GoogleOAuthService:
             )
 
 
-def discovered_calendar(item: Mapping[str, Any]) -> DiscoveredCalendar:
+def _calendar_client(credentials: Credentials) -> CalendarClient:
+    client: CalendarClient = build("calendar", "v3", credentials=credentials, cache_discovery=False)
+    return client
+
+
+def discovered_calendar(item: Mapping[str, object]) -> DiscoveredCalendar:
     """One Google calendar list entry, without Google's access-role vocabulary."""
     summary = item.get("summary")
     named = isinstance(summary, str) and bool(summary.strip())
@@ -294,20 +292,6 @@ def _google_access(role: object) -> CalendarAccess:
     return CalendarAccess.READER
 
 
-def _profile_claims(id_token: object) -> dict[str, Any]:
-    # The ID token arrives directly from Google's token endpoint over TLS, which OpenID Connect
-    # accepts in place of signature validation. Its claims only label the account in the UI and
-    # never authorize access.
-    if not isinstance(id_token, str):
-        return {}
-    try:
-        payload = id_token.split(".")[1]
-        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except (IndexError, ValueError):
-        return {}
-    return claims if isinstance(claims, dict) else {}
-
-
 def _optional_text(value: object) -> str | None:
     return value.strip() or None if isinstance(value, str) else None
 
@@ -320,25 +304,19 @@ def _https_url(value: object) -> str | None:
     return url if parsed.scheme == "https" and parsed.netloc else None
 
 
-def _google_status_code(error: Exception) -> int | None:
-    response = getattr(error, "resp", None)
-    status_code = getattr(response, "status", None)
-    return int(status_code) if isinstance(status_code, int) else None
-
-
 def _refused_access(error: Exception) -> AccountAccessCheckFailed:
     """Why Google refused a request about an account, as an access check reports it."""
-    status_code = _google_status_code(error)
-    cause = cause_of(error, status_code)
+    status = status_code(error)
+    cause = cause_of(error, status)
     # A refresh Google rejected carries no status; one it could not answer is retryable.
     revoked = isinstance(error, RefreshError) and not error.retryable
-    if status_code == 401 or revoked:
+    if status == 401 or revoked:
         return AccountAccessCheckFailed(
             "Google authorization has expired; reauthorize this account",
             ProviderFailureKind.AUTHENTICATION,
             cause,
         )
-    if status_code == 403:
+    if status == 403:
         return AccountAccessCheckFailed(
             "Google Calendar access was denied; confirm the Calendar API is enabled "
             "and reauthorize this account",

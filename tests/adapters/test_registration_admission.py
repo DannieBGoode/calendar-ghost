@@ -25,7 +25,7 @@ from calendar_sync.infrastructure.security import (
     ResetAdmissionDigests,
 )
 from tests.adapters.test_registration_store import registration
-from tests.adapters.test_users_store import MovableClock
+from tests.helpers import MovableClock
 
 MASTER = CredentialCipher.generate_key()
 

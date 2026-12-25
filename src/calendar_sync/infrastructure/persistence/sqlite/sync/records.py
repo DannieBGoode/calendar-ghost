@@ -8,12 +8,19 @@ from calendar_sync.domain.access import UserId
 from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.audit import AuditAction, AuditEntry, RecordedDecision, RecordedEvent
 from calendar_sync.domain.causes import NO_CAUSE, WITHOUT_CAUSE, Cause
-from calendar_sync.domain.model import AllDayRange, SyncReason, SyncRuleId, TimedInterval
+from calendar_sync.domain.model import (
+    AllDayRange,
+    EventTime,
+    SyncReason,
+    SyncRuleId,
+    TimedInterval,
+)
 from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.runs import RuleRunOutcome, RunKind
 from calendar_sync.infrastructure.persistence.refusals import refusals
 from calendar_sync.infrastructure.persistence.source_changes import change_columns
-from calendar_sync.infrastructure.persistence.sqlite.shared import _require_own, optional_time
+from calendar_sync.infrastructure.persistence.sqlite.shared import _require_own
+from calendar_sync.infrastructure.persistence.stored_times import optional_time
 from calendar_sync.infrastructure.security import HistoryCipher
 
 
@@ -137,7 +144,7 @@ def _recorded_event(row: sqlite3.Row) -> RecordedEvent | None:
     """The event an entry recorded, as `append` wrote it."""
     if row["event_title"] is None:
         return None
-    time: TimedInterval | AllDayRange | None = None
+    time: EventTime | None = None
     if row["event_starts"] is not None and row["event_all_day"]:
         time = AllDayRange(
             date.fromisoformat(row["event_starts"]), date.fromisoformat(row["event_ends"])

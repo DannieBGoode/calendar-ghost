@@ -21,7 +21,6 @@ from calendar_sync.bootstrap.container import Container, service_container
 from calendar_sync.domain.access import UserId
 from calendar_sync.interfaces.api.identity_boundary import IdentityBoundary
 from calendar_sync.interfaces.api.problems import install_problem_handlers, problem
-from calendar_sync.interfaces.api.provider_boundary import ProviderApiServices
 from calendar_sync.interfaces.api.routes import (
     account,
     accounts,
@@ -47,11 +46,11 @@ from calendar_sync.interfaces.api.routes import (
     watch_notices,
 )
 from calendar_sync.interfaces.mcp.server import (
+    McpEndpoint,
     McpIdentity,
     McpNotFound,
     McpServices,
     McpUserServices,
-    build_mcp,
 )
 
 # python:3.12-slim has no /etc/mime.types entry for woff2, so StaticFiles would otherwise serve
@@ -99,7 +98,7 @@ class ApiIdentityEmail(
 
 
 class ApiServices(
-    ProviderApiServices,
+    provider_sign_in.SignInServices,
     session.SessionServices,
     users.AdministrationServices,
     registration.RegistrationApiServices,
@@ -133,13 +132,11 @@ def create_app(container: Container | None = None) -> FastAPI:
     resolved = container or service_container()
     # Typed so mypy proves the container provides what every router reads from it.
     services: ApiServices = resolved
-    mcp = build_mcp(services)
+    mcp = McpEndpoint(services)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        tasks: list[asyncio.Task[None]] = []
-        if resolved.identity_mail_worker is not None:
-            tasks.append(asyncio.create_task(resolved.identity_mail_worker.run_forever()))
+        tasks = [asyncio.create_task(resolved.identity_mail_worker.run_forever())]
         if resolved.scheduler is not None:
             tasks.append(asyncio.create_task(resolved.scheduler.run_forever()))
         if resolved.scheduler_watch is not None:
@@ -152,8 +149,7 @@ def create_app(container: Container | None = None) -> FastAPI:
             async with mcp.running():
                 yield
         finally:
-            if resolved.identity_mail_worker is not None:
-                resolved.identity_mail_worker.stop()
+            resolved.identity_mail_worker.stop()
             for task in tasks:
                 task.cancel()
                 with suppress(asyncio.CancelledError):

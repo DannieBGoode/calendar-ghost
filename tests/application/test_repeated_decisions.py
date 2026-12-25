@@ -20,10 +20,10 @@ from calendar_sync.domain.model import (
     SyncRuleId,
 )
 from calendar_sync.infrastructure.persistence.activity_queries import open_blocks
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.security import CredentialCipher, HistoryCipher
 from tests.fake_calendar import FakeCalendars, enabled_rule_factory, sync_use_case
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import event, occurrence, rule, series, week_start
 from tests.users import USER, sqlite_units
 
@@ -221,10 +221,8 @@ def test_a_blocked_event_decided_again_without_a_change_is_recorded_and_unblocks
         latest = connection.execute(
             "SELECT action, reason, source_comparison FROM audit_entries ORDER BY id DESC LIMIT 1"
         ).fetchone()
-    # Regression: ISSUE-001: without a History Cipher every comparison was no_baseline, so this
-    # test could not reach the repeat check it guards.
-    # Found by /qa on 2026-10-15
-    # Report: .gstack/qa-reports/run-20261015T080853Z/qa-report-calendar-ghost-2026-10-15.md
+    # Without a History Cipher every comparison is no_baseline, which never reaches the repeat
+    # check this test guards.
     assert tuple(latest) == (
         AuditAction.IGNORE.value,
         SyncReason.PROJECTION_CURRENT.value,

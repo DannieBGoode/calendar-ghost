@@ -2,7 +2,7 @@
 
 import logging
 import sqlite3
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -31,6 +31,7 @@ from calendar_sync.domain.access import (
 )
 from calendar_sync.domain.plans import UNLIMITED, AssignmentSource, PlanKey
 from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.credentials import SqliteCredentialChanges
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.plans import SqlitePlans
 from calendar_sync.infrastructure.persistence.registration import (
@@ -45,8 +46,10 @@ from tests.adapters.test_user_migration import (
     database_at_version,
     seed_single_administrator,
 )
+from tests.helpers import MovableClock
 from tests.identity_fakes import MemoryPlans, MemoryRegistration, MemoryUsers
 from tests.plans import FAMILY, FREE, as_new, plans_on
+from tests.users import change_email
 
 NOW = datetime(2026, 10, 9, 9, 0, tzinfo=UTC)
 FIRST = User(
@@ -55,14 +58,6 @@ FIRST = User(
 SECOND = User(
     UserId("second"), "second@example.test", Role.USER, UserState.ACTIVE, NOW + timedelta(1)
 )
-
-
-@dataclass
-class MovableClock:
-    moment: datetime
-
-    def now(self) -> datetime:
-        return self.moment
 
 
 def _users(tmp_path: Path) -> SqliteUserDirectory:
@@ -191,7 +186,10 @@ def test_users_are_found_by_id_and_email_and_keep_what_is_saved(tmp_path: Path) 
     users.set_notification_email(SECOND.id, False)
     users.record_sign_in(SECOND.id, NOW)
 
-    assert users.by_email("second@example.test") == replace(changed, last_sign_in_at=NOW)
+    kept = replace(changed, last_sign_in_at=NOW)
+    credentials = users.sign_in_credentials("second@example.test")
+    assert credentials is not None
+    assert credentials.user == users.get(SECOND.id) == kept
     assert users.get(UserId("missing")) is None
     assert users.count() == 2
     assert [user.id for user in users.list()] == [FIRST.id, SECOND.id]
@@ -207,14 +205,15 @@ def test_a_users_email_and_incident_emails_change_without_touching_role_or_state
     with sqlite3.connect(tmp_path / "test.db") as connection:
         connection.execute("UPDATE users SET role = 'user' WHERE id = ?", (SECOND.id.value,))
 
-    users.set_email(SECOND.id, "renamed@example.test")
+    changes = SqliteCredentialChanges(tmp_path / "test.db", MovableClock(NOW))
+    change_email(changes, SECOND.id, "renamed@example.test")
     users.set_notification_email(SECOND.id, False)
 
     assert users.get(SECOND.id) == replace(
         SECOND, email="renamed@example.test", notify_by_email=False
     )
     with pytest.raises(EmailTaken):
-        users.set_email(SECOND.id, "first@example.test")
+        change_email(changes, SECOND.id, "first@example.test")
 
 
 @pytest.fixture(params=["sqlite", "memory"])
@@ -347,8 +346,9 @@ def test_one_email_signs_in_one_user_whatever_its_case(tmp_path: Path) -> None:
     with pytest.raises(EmailTaken):
         users.add(replace(SECOND, email="FIRST@example.test"), "hash-2")
     users.add(SECOND, "hash-2")
+    changes = SqliteCredentialChanges(tmp_path / "test.db", MovableClock(NOW))
     with pytest.raises(EmailTaken):
-        users.set_email(SECOND.id, "first@example.test")
+        change_email(changes, SECOND.id, "first@example.test")
     assert users.get(SECOND.id) == SECOND
 
 

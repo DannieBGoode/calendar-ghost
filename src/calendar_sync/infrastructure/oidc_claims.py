@@ -1,7 +1,5 @@
 """Strict ID-token claims on top of joserfc's signature and registered-claim validation."""
 
-from typing import cast
-
 from joserfc.jwt import JWTClaimsRegistry
 
 from calendar_sync.application.identity.provider_sign_in_ports import ProviderSignInRefused
@@ -31,7 +29,8 @@ def validate_claims(claims: dict[str, object], client: str, nonce: str, now: int
         exp={"essential": True},
         iat={"essential": True},
     ).validate(claims)
-    if cast(int, claims["exp"]) < cast(int, claims["iat"]):
+    expires, issued = claims["exp"], claims["iat"]
+    if not isinstance(expires, int) or not isinstance(issued, int) or expires < issued:
         raise ProviderSignInRefused
     if "email" in claims and claims["email"] is not None:
         text_claim(claims, "email", 254)

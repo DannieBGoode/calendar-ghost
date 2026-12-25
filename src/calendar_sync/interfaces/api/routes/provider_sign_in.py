@@ -1,6 +1,8 @@
 """Public provider sign-in: browser-bound flows and fixed redirect targets only."""
 
-from fastapi import APIRouter, Request, Response
+from typing import Annotated, Protocol
+
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 
 from calendar_sync.application.identity.provider_sign_in_ports import (
@@ -10,7 +12,11 @@ from calendar_sync.application.identity.provider_sign_in_ports import (
     ProviderSignInRefused,
     ProviderSignInResult,
 )
-from calendar_sync.interfaces.api.dependencies import set_session_cookie
+from calendar_sync.interfaces.api.dependencies import (
+    app_services,
+    client_address,
+    set_session_cookie,
+)
 from calendar_sync.interfaces.api.oidc_schemas import (
     AvailableProvidersResponse,
     ConfirmProviderRequest,
@@ -20,9 +26,9 @@ from calendar_sync.interfaces.api.oidc_schemas import (
     ProviderStartResponse,
 )
 from calendar_sync.interfaces.api.provider_boundary import (
-    Services,
+    ProviderApiServices,
     browser_proof,
-    client,
+    log_unexpected,
     provider_errors,
     require_anonymous,
     require_origin,
@@ -30,6 +36,7 @@ from calendar_sync.interfaces.api.provider_boundary import (
     runtime,
     set_proof,
 )
+from calendar_sync.interfaces.api.routes.registration import Registrations
 from calendar_sync.interfaces.api.routes.session import signed_in
 from calendar_sync.interfaces.api.schemas.identity import SessionResponse
 from calendar_sync.interfaces.api.sign_in_cookies import (
@@ -38,6 +45,13 @@ from calendar_sync.interfaces.api.sign_in_cookies import (
     cookie_proof,
 )
 
+
+class SignInServices(ProviderApiServices, Protocol):
+    @property
+    def registrations(self) -> Registrations: ...
+
+
+Services = Annotated[SignInServices, Depends(app_services)]
 router = APIRouter()
 FAILED = "/sign-in?provider_result=unavailable"
 
@@ -71,7 +85,7 @@ def start(
         service = services.provider_sign_in
         require_origin(request, service)
         use = runtime(service)
-        use.limits.admit(client(request), "begin")
+        use.limits.admit(client_address(request), "begin")
         require_anonymous(request, service)
         proof = browser_proof(request, fresh=True)
         invitation = (
@@ -97,7 +111,7 @@ def _callback(request: Request, slug: str, services: Services) -> ProviderSignIn
         raise ProviderSignInRefused
     service = services.provider_sign_in
     use = runtime(service)
-    use.limits.admit(client(request), "callback")
+    use.limits.admit(client_address(request), "callback")
     callback = ProviderCallback(
         slug, state, code, browser_proof(request), resolve_owner(request, service)
     )
@@ -112,8 +126,9 @@ def callback(slug: str, request: Request, services: Services) -> RedirectRespons
     try:
         result = _callback(request, slug, services)
         response = _completed(result, services)
-    except Exception:
+    except Exception as error:
         # Do not reflect arbitrary provider errors, query parameters or exception text.
+        log_unexpected(error)
         return RedirectResponse(_failure_target(request, services), status_code=303)
     return response
 
@@ -168,14 +183,14 @@ def confirm(
         service = services.provider_sign_in
         require_origin(request, service)
         use = runtime(service)
-        use.limits.admit(client(request), "confirmation")
+        use.limits.admit(client_address(request), "confirmation")
         require_anonymous(request, service)
         session = use.confirm.execute(
             browser_proof(request),
             cookie_proof(request, PENDING_COOKIE) or "",
             payload.email,
             payload.password,
-            client(request),
+            client_address(request),
         )
         answers = services.registrations.answers
         user = answers.get(session.user_id)

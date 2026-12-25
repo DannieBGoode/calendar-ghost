@@ -24,8 +24,13 @@ from calendar_sync.application.identity.registration_ports import (
     RegistrationStorageUnavailable,
     RegistrationUnavailable,
 )
-from calendar_sync.domain.access import InvalidEmail, User, UserId
-from calendar_sync.interfaces.api.dependencies import Identity, app_services, set_session_cookie
+from calendar_sync.domain.access import User, UserId
+from calendar_sync.interfaces.api.dependencies import (
+    Identity,
+    app_services,
+    client_address,
+    set_session_cookie,
+)
 from calendar_sync.interfaces.api.problems import ApiProblem, problem_from
 from calendar_sync.interfaces.api.routes.session import SignedInAnswers, signed_in
 from calendar_sync.interfaces.api.schemas.identity import (
@@ -72,10 +77,6 @@ Services = Annotated[RegistrationApiServices, Depends(app_services)]
 router = APIRouter()
 
 
-def _client(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
 def unavailable() -> ApiProblem:
     return problem_from(
         status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -93,14 +94,12 @@ def request_registration(
 ) -> SignUpAcceptedResponse:
     try:
         services.registrations.request.execute(
-            payload.email, _client(request), payload.invitation_token
+            payload.email, client_address(request), payload.invitation_token
         )
     except (RegistrationNetworkThrottled, RegistrationGlobalThrottled) as error:
         raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
     except (RegistrationUnavailable, RegistrationStorageUnavailable) as error:
         raise unavailable() from error
-    except InvalidEmail as error:
-        raise problem_from(status.HTTP_422_UNPROCESSABLE_CONTENT, error) from error
     return SignUpAcceptedResponse()
 
 
@@ -109,7 +108,7 @@ def check_registration(
     payload: RegistrationCheckRequest, request: Request, services: Services
 ) -> RegistrationCheckResponse:
     try:
-        pending = services.registrations.check.execute(payload.token, _client(request))
+        pending = services.registrations.check.execute(payload.token, client_address(request))
     except (RegistrationNetworkThrottled, RegistrationGlobalThrottled) as error:
         raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
     except (RegistrationUnavailable, RegistrationStorageUnavailable) as error:
@@ -125,7 +124,7 @@ def complete_registration(
 ) -> SessionResponse:
     try:
         session = services.registrations.complete.execute(
-            payload.token, payload.password, _client(request), browser_context(request)
+            payload.token, payload.password, client_address(request), browser_context(request)
         )
         try:
             user = services.registrations.answers.get(session.user_id)

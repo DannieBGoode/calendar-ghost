@@ -70,7 +70,9 @@ def test_request_never_looks_up_user_or_sends_mail(tmp_path: Path) -> None:
         "unknown@example.test",
     ]
     with (
-        patch.object(adapters.users, "by_email", side_effect=AssertionError("lookup on request")),
+        patch.object(
+            adapters.users, "sign_in_credentials", side_effect=AssertionError("lookup on request")
+        ),
         patch.object(
             adapters.self_service_resets,
             "issue_for_email",

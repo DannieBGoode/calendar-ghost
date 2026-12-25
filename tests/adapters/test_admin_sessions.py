@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -9,19 +8,12 @@ from calendar_sync.application.identity.ports import Session
 from calendar_sync.domain.access import UserId
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.users import SESSION_LIFETIME, SqliteSessions
+from tests.helpers import MovableClock
 from tests.users import OTHER_USER, USER, add_user
 
 SIGNED_IN = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
 UNUSABLE = "scrypt$unusable"
 """The password hash `add_user` stores."""
-
-
-@dataclass
-class MovableClock:
-    moment: datetime
-
-    def now(self) -> datetime:
-        return self.moment
 
 
 def _start(sessions: SqliteSessions, user: UserId) -> Session:
@@ -62,16 +54,16 @@ def test_signing_in_again_removes_expired_sessions(tmp_path: Path) -> None:
     assert sessions.user_of(expired) is None
 
 
-def test_ending_a_users_sessions_keeps_the_one_asked_for_and_other_users(tmp_path: Path) -> None:
+def test_ending_a_users_sessions_keeps_those_of_other_users(tmp_path: Path) -> None:
     sessions, _, first, database = _signed_in(tmp_path)
-    kept = _start(sessions, USER)
+    second = _start(sessions, USER)
     add_user(database, OTHER_USER)
     theirs = _start(sessions, OTHER_USER)
 
-    sessions.end_all(USER, keep=kept.token)
+    sessions.end_all(USER)
 
     assert sessions.user_of(first) is None
-    assert sessions.user_of(kept.token) == USER
+    assert sessions.user_of(second.token) is None
     assert sessions.user_of(theirs.token) == OTHER_USER
 
 

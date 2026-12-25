@@ -11,12 +11,10 @@ import calendar
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any
 
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 """Graph's day names, at their `date.weekday()` positions."""
 ICAL_DAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
-INDEXES = ("first", "second", "third", "fourth", "last")
 POSITIONS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "last": -1}
 # A day of the month from 29 on is moved, by Outlook, to a shorter month's last day.
 LAST_FIXED_DAY = 28
@@ -83,10 +81,10 @@ _KINDS = frozenset(
 )
 
 
-# Graph ---------------------------------------------------------------------------------------
+# Graph
 
 
-def from_graph(recurrence: Mapping[str, Any]) -> SeriesRule:
+def from_graph(recurrence: Mapping[str, object]) -> SeriesRule:
     """A Graph `patternedRecurrence`, read as its pattern and range."""
     pattern, range_ = recurrence.get("pattern"), recurrence.get("range")
     if not isinstance(pattern, Mapping) or not isinstance(range_, Mapping):
@@ -116,10 +114,10 @@ def from_graph(recurrence: Mapping[str, Any]) -> SeriesRule:
     return SeriesRule(_normalized(read), RecurrenceRange(start, end, count))
 
 
-def to_graph(rule: SeriesRule, zone: str) -> dict[str, Any]:
+def to_graph(rule: SeriesRule, zone: str) -> dict[str, dict[str, object]]:
     """The `patternedRecurrence` to write, with only the fields its type uses, in a Windows zone."""
     pattern = rule.pattern
-    written: dict[str, Any] = {"type": pattern.kind, "interval": pattern.interval}
+    written: dict[str, object] = {"type": pattern.kind, "interval": pattern.interval}
     if pattern.kind in _USES_DAYS:
         written["daysOfWeek"] = [DAYS[day] for day in pattern.days]
     if pattern.kind == "weekly":
@@ -130,7 +128,7 @@ def to_graph(rule: SeriesRule, zone: str) -> dict[str, Any]:
         written["month"] = pattern.month
     if pattern.kind in {"relativeMonthly", "relativeYearly"}:
         written["index"] = pattern.index
-    range_: dict[str, Any] = {"type": "noEnd", "startDate": rule.range.start.isoformat()}
+    range_: dict[str, object] = {"type": "noEnd", "startDate": rule.range.start.isoformat()}
     if rule.range.count:
         range_ |= {"type": "numbered", "numberOfOccurrences": rule.range.count}
     elif rule.range.end is not None:
@@ -139,7 +137,7 @@ def to_graph(rule: SeriesRule, zone: str) -> dict[str, Any]:
     return {"pattern": written, "range": range_}
 
 
-# iCalendar -----------------------------------------------------------------------------------
+# iCalendar
 
 
 def to_ical(rule: SeriesRule, start: datetime | date) -> tuple[str, ...]:
@@ -378,7 +376,7 @@ def _number(value: object, default: int) -> int:
     return value if isinstance(value, int) else default
 
 
-# Expansion -----------------------------------------------------------------------------------
+# Expansion
 
 
 def occurrence_dates(rule: SeriesRule) -> Iterator[date]:

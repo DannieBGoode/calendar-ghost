@@ -49,8 +49,6 @@ from calendar_sync.application.operations.ports import CauseSighting, SchedulerP
 from calendar_sync.application.operations.status import GetInstallationStatus
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.account_ports import (
-    AccountAuthorization,
-    AccountCalendars,
     CalendarAccess,
     ConnectedAccountRepository,
     DiscoveredCalendar,
@@ -64,13 +62,10 @@ from calendar_sync.application.sync.provider_descriptors import (
     ProviderDescriptor,
     ProviderDirectory,
 )
-from calendar_sync.application.sync.provider_ports import (
-    CalendarProvider,
-    CalendarReader,
-    ProviderChangeSet,
-)
+from calendar_sync.application.sync.provider_ports import ProviderChangeSet
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
-from calendar_sync.bootstrap.container import Adapters, Container, build_adapters, compose
+from calendar_sync.bootstrap.container import Container, build_adapters, compose
 from calendar_sync.bootstrap.shared import UserServices
 from calendar_sync.domain.access import Role, User, UserId, UserState
 from calendar_sync.domain.accounts import ConnectedAccount, ConnectedAccountState, ProviderKind
@@ -86,6 +81,7 @@ from calendar_sync.domain.model import (
     EventId,
     EventRef,
     EventStatus,
+    EventTime,
     InvitationResponse,
     OccurrenceIdentity,
     Recurrence,
@@ -404,7 +400,7 @@ class PreviewCalendar:
         if synthetic is None:
             return None
         starts = self.today + timedelta(days=synthetic.day)
-        time: TimedInterval | AllDayRange
+        time: EventTime
         if synthetic.hour is None:
             time = AllDayRange(starts.date(), (starts + timedelta(days=1)).date())
         else:
@@ -634,13 +630,13 @@ def build_preview_container(
         return replace(
             services,
             inspect_activity_event=InspectActivityEvent(
-                adapters.activity(user), units, cast(CalendarProvider, PreviewCalendar(moment))
+                adapters.activity(user), units, PreviewCalendar(moment)
             ),
             list_connected_accounts=ListConnectedAccounts(units, accounts),
             # Your plan counts the same accounts, so Connect stops at a Plan's account limit.
             show_own_plan=replace(services.show_own_plan, accounts=accounts),
             discover_calendars=DiscoverCalendars(
-                cast(AccountCalendars, providers),
+                providers,
                 units,
                 accounts,
                 LapsedAuthorizations(
@@ -650,17 +646,12 @@ def build_preview_container(
             # Previews read the synthetic calendar and write nothing to it.
             preview_sync_rule=PreviewSyncRule(
                 units,
-                cast(CalendarReader, PreviewCalendar(moment)),
+                PreviewCalendar(moment),
                 EventProjector(),
                 preview_clock,
                 SyncDecisionService(EventProjector(), ProjectionFingerprinter()),
                 adapters.locks,
             ),
-            # The preview has no scheduler (no master key is ever configured here); a heartbeat
-            # that always reports a recent pass keeps each scenario's own health visible instead
-            # of "stalled", which is correct for a real installation with no scheduler at all.
-            # The clock is pinned to the preview's own fictional `moment`, so its seeded history
-            # never reads as overdue just because real time moved on since it was generated.
             get_installation_status=GetInstallationStatus(
                 services.list_sync_rules,
                 adapters.operations(user),
@@ -685,22 +676,18 @@ def build_preview_container(
                 ProviderDescriptor(
                     GOOGLE,
                     configured=True,
-                    connection=ProviderConnection(
-                        cast(AccountAuthorization, providers), settings.google_redirect_uri
-                    ),
-                    calendars=cast(AccountCalendars, providers),
+                    connection=ProviderConnection(providers, settings.google_redirect_uri),
+                    calendars=providers,
                 ),
                 ProviderDescriptor(
                     MICROSOFT,
                     configured=True,
-                    connection=ProviderConnection(
-                        cast(AccountAuthorization, providers), settings.microsoft_redirect_uri
-                    ),
-                    calendars=cast(AccountCalendars, providers),
+                    connection=ProviderConnection(providers, settings.microsoft_redirect_uri),
+                    calendars=providers,
                 ),
             )
         ),
-        account_calendars=cast(AccountCalendars, providers),
+        account_calendars=providers,
         user_services=preview_services,
         installation_health=GetInstallationHealth(
             adapters.users,
@@ -808,34 +795,12 @@ def _seed_robin(adapters: Adapters, path: Path, now: datetime, scenario: Scenari
         adapters.passwords.hash(PREVIEW_PASSWORD),
     )
     authorized = (now - ROBIN_AUTHORIZED_BEFORE).isoformat()
-    opened = (now - timedelta(minutes=50)).isoformat()
     with closing(sqlite3.connect(path)) as connection, connection:
         # People is shown once someone else may join.
         connection.execute(
             "UPDATE installation_settings SET registration_policy = 'invitation_only'"
         )
-        connection.executemany(
-            """
-            INSERT INTO connected_accounts (
-                id, user_id, provider, display_name, email, encrypted_credentials,
-                state, created_at, updated_at, authorization_lapsed_at
-            ) VALUES (?, ?, ?, ?, ?, x'00', ?, ?, ?, ?)
-            """,
-            [
-                (
-                    account.id.value,
-                    ROBIN.value,
-                    account.provider.value,
-                    account.display_name,
-                    account.email,
-                    account.state.value,
-                    authorized,
-                    authorized,
-                    _stored_time(account.authorization_lapsed_at),
-                )
-                for account in _robin_accounts(now, lapsed)
-            ],
-        )
+        _insert_accounts(connection, ROBIN, _robin_accounts(now, lapsed), authorized)
     with adapters.unit_of_work(ROBIN)() as uow:
         uow.rules.add(
             ROBIN_RULE if cause is None else ROBIN_RULE.degrade(awaiting_reauthorization=True)
@@ -849,27 +814,8 @@ def _seed_robin(adapters: Adapters, path: Path, now: datetime, scenario: Scenari
     if lapsed is None or cause is None:
         return
     with closing(sqlite3.connect(path)) as connection, connection:
-        connection.execute(
-            """
-            INSERT INTO incidents (
-                id, deduplication_key, rule_id, account_id, category, state, summary,
-                opened_at, updated_at, message_code, message_params, cause, user_id, provider
-            ) VALUES (?, ?, NULL, ?, ?, 'open', ?, ?, ?, 'authorization_lapsed', ?, ?, ?, ?)
-            """,
-            (
-                f"authorization:{lapsed.value}",
-                f"authorization:{lapsed.value}",
-                lapsed.value,
-                _LAPSE_KINDS[cause],
-                _lapse_summary(cause, provider),
-                opened,
-                (now - timedelta(minutes=3)).isoformat(),
-                json.dumps({"kind": _LAPSE_KINDS[cause], "provider": provider.value}),
-                cause.value,
-                ROBIN.value,
-                provider.value,
-            ),
-        )
+        opened, updated = now - timedelta(minutes=50), now - timedelta(minutes=3)
+        _insert_lapse(connection, ROBIN, lapsed, cause, provider, opened, updated)
 
 
 # How a provider refuses for each Cause a preview lapse has, as the service records it.
@@ -887,6 +833,68 @@ def _lapse_summary(cause: Cause, provider: ProviderKind) -> str:
     if _LAPSE_KINDS[cause] is ProviderFailureKind.AUTHENTICATION:
         return f"Authorization for {calendar} expired"
     return f"Access to {calendar} was denied"
+
+
+def _insert_accounts(
+    connection: sqlite3.Connection,
+    owner: UserId,
+    accounts: Sequence[ConnectedAccount],
+    authorized: str,
+) -> None:
+    connection.executemany(
+        """
+        INSERT INTO connected_accounts (
+            id, user_id, provider, display_name, email, encrypted_credentials,
+            state, created_at, updated_at, authorization_lapsed_at
+        ) VALUES (?, ?, ?, ?, ?, x'00', ?, ?, ?, ?)
+        """,
+        [
+            (
+                account.id.value,
+                owner.value,
+                account.provider.value,
+                account.display_name,
+                account.email,
+                account.state.value,
+                authorized,
+                authorized,
+                _stored_time(account.authorization_lapsed_at),
+            )
+            for account in accounts
+        ],
+    )
+
+
+def _insert_lapse(
+    connection: sqlite3.Connection,
+    owner: UserId,
+    account: ConnectedAccountId,
+    cause: Cause,
+    provider: ProviderKind,
+    opened: datetime,
+    updated: datetime,
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO incidents (
+            id, deduplication_key, rule_id, account_id, category, state, summary,
+            opened_at, updated_at, message_code, message_params, cause, user_id, provider
+        ) VALUES (?, ?, NULL, ?, ?, 'open', ?, ?, ?, 'authorization_lapsed', ?, ?, ?, ?)
+        """,
+        (
+            f"authorization:{account.value}",
+            f"authorization:{account.value}",
+            account.value,
+            _LAPSE_KINDS[cause],
+            _lapse_summary(cause, provider),
+            opened.isoformat(),
+            updated.isoformat(),
+            json.dumps({"kind": _LAPSE_KINDS[cause], "provider": provider.value}),
+            cause.value,
+            owner.value,
+            provider.value,
+        ),
+    )
 
 
 PREVIEW_RULES = (
@@ -1055,28 +1063,8 @@ def _seed(adapters: Adapters, path: Path, user: UserId, now: datetime, scenario:
     rules = _scenario_rules(scenario)
     with closing(sqlite3.connect(path)) as connection, connection:
         # Records only, so the preview's accounts can be used by new rules; no credentials.
-        connection.executemany(
-            """
-            INSERT INTO connected_accounts (
-                id, user_id, provider, display_name, email, encrypted_credentials,
-                state, created_at, updated_at, authorization_lapsed_at
-            ) VALUES (?, ?, ?, ?, ?, x'00', ?, ?, ?, ?)
-            """,
-            [
-                (
-                    account.id.value,
-                    user.value,
-                    account.provider.value,
-                    account.display_name,
-                    account.email,
-                    account.state.value,
-                    _authorized_at(scenario, now),
-                    _authorized_at(scenario, now),
-                    _stored_time(account.authorization_lapsed_at),
-                )
-                for account in _scenario_accounts(scenario, now)
-            ],
-        )
+        accounts = _scenario_accounts(scenario, now)
+        _insert_accounts(connection, user, accounts, _authorized_at(scenario, now))
     with adapters.unit_of_work(user)() as uow:
         for rule in rules:
             uow.rules.add(rule)
@@ -1127,29 +1115,8 @@ def _seed(adapters: Adapters, path: Path, user: UserId, now: datetime, scenario:
             lapsed, cause = _lapsed_account(scenario), _LAPSE_CAUSES[scenario]
             provider = _lapsed_provider(scenario)
             # One Incident for the account, however many of its rules stopped.
-            connection.execute(
-                """
-                INSERT INTO incidents (
-                    id, deduplication_key, rule_id, account_id, category, state, summary,
-                    opened_at, updated_at, message_code, message_params, cause, user_id,
-                    provider
-                ) VALUES (?, ?, NULL, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    f"authorization:{lapsed.value}",
-                    f"authorization:{lapsed.value}",
-                    lapsed.value,
-                    _LAPSE_KINDS[cause],
-                    _lapse_summary(cause, provider),
-                    (now - timedelta(minutes=60)).isoformat(),
-                    (now - timedelta(minutes=2)).isoformat(),
-                    "authorization_lapsed",
-                    json.dumps({"kind": _LAPSE_KINDS[cause], "provider": provider.value}),
-                    cause.value,
-                    user.value,
-                    provider.value,
-                ),
-            )
+            opened, updated = now - timedelta(minutes=60), now - timedelta(minutes=2)
+            _insert_lapse(connection, user, lapsed, cause, provider, opened, updated)
         # Provider Incidents, worded as the service words them.
         provider_incidents = []
         if scenario in _LIMITED:

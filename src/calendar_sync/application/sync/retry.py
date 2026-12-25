@@ -9,17 +9,13 @@ RETRY_ATTEMPTS = 3
 RETRY_JITTER_SECONDS = 0.25
 
 
-def with_retries[T](
-    operation: Callable[[], T],
-    sleep: Callable[[float], None],
-    attempts: int = RETRY_ATTEMPTS,
-) -> T:
+def with_retries[T](operation: Callable[[], T], sleep: Callable[[float], None]) -> T:
     """Run a provider operation, retrying only temporary and rate-limit failures with backoff.
 
     Authorization, ownership, and every other failure is raised at once, because retrying cannot
     resolve it. The last failure is raised once the attempts are used up.
     """
-    for attempt in range(attempts - 1):
+    for attempt in range(RETRY_ATTEMPTS - 1):
         try:
             return operation()
         except ProviderFailure as failure:

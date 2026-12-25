@@ -21,6 +21,7 @@ from calendar_sync.domain.access import UserId
 from calendar_sync.domain.provider_identity import ProviderClaims, ProviderIdentityKey
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
+from calendar_sync.infrastructure.persistence.provider_flow_records import cancel_browser
 from calendar_sync.infrastructure.persistence.provider_flows import SqliteProviderFlows
 from calendar_sync.infrastructure.security import CredentialCipher, token_hash
 from tests.fakes.oidc import NOW, FixedClock
@@ -96,7 +97,8 @@ def test_flow_binding_table(database: Path, change: str) -> None:
     if change == "expired":
         clock.value += timedelta(minutes=10)
     if change == "cancelled":
-        service.cancel(browser)
+        with transaction(database) as connection:
+            cancel_browser(connection, token_hash(browser.value))
     if change == "config":
         service.fingerprints["google"] = "changed"
     assert service.consume(callback) == (flow if change == "valid" else None)
@@ -227,7 +229,8 @@ def test_pending_refuses_stale_context(database: Path, change: str) -> None:
     if change == "expiry":
         clock.value += timedelta(minutes=10)
     if change == "cancellation":
-        service.cancel(browser)
+        with transaction(database) as connection:
+            cancel_browser(connection, token_hash(browser.value))
     if change == "config":
         service.fingerprints["google"] = "changed"
     if change == "key":

@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 from typing import Annotated, Protocol
 
-from fastapi import APIRouter, Cookie, Depends, Response, status
+from fastapi import APIRouter, Depends, Response, status
 
 from calendar_sync.application.identity.administration import (
     DeleteOwnAccount,
@@ -34,11 +34,13 @@ from calendar_sync.application.sync.errors import (
     RemovalRequiresAuthorization,
     RemovalRequiresProvider,
 )
-from calendar_sync.domain.access import InvalidEmail, LastAdministrator, User, UserId
+from calendar_sync.domain.access import LastAdministrator, User
 from calendar_sync.domain.model import ProjectionHandling
 from calendar_sync.interfaces.api.dependencies import (
     SESSION_COOKIE,
+    CurrentUser,
     Identity,
+    SessionCookie,
     app_services,
     current_user,
     signed_in_user,
@@ -86,7 +88,6 @@ class OwnAccountServices(SignedInAnswers, Protocol):
 
 Services = Annotated[OwnAccountServices, Depends(app_services)]
 SignedIn = Annotated[User, Depends(signed_in_user)]
-CurrentUser = Annotated[UserId, Depends(current_user)]
 router = APIRouter()
 
 
@@ -99,8 +100,6 @@ def set_email(
         changed = services.identity_email.email_changes.direct.execute(
             user.id, payload.email, payload.password
         )
-    except InvalidEmail as error:
-        raise problem_from(status.HTTP_422_UNPROCESSABLE_CONTENT, error) from error
     except IncorrectCredentials as error:
         raise problem_from(status.HTTP_401_UNAUTHORIZED, error) from error
     except IncorrectPassword as error:
@@ -121,7 +120,7 @@ def set_email(
 def set_notifications(
     payload: NotificationPreferenceRequest,
     services: Services,
-    user_id: Annotated[UserId, Depends(current_user)],
+    user_id: CurrentUser,
 ) -> SignedInUserResponse:
     """Whether the User's Incident Notifications also come by email; the Web UI keeps them all."""
     changed = services.identity.set_notification_email.execute(user_id, payload.notify_by_email)
@@ -132,7 +131,7 @@ def set_notifications(
 def set_instant_sync(
     payload: InstantSyncPreferenceRequest,
     services: Services,
-    user_id: Annotated[UserId, Depends(current_user)],
+    user_id: CurrentUser,
 ) -> SignedInUserResponse:
     """Whether the User wants Instant Sync; it is on while their Plan and the installation allow
     it, and the answer says why not otherwise."""
@@ -149,7 +148,7 @@ def change_password(
     payload: ChangePasswordRequest,
     user: SignedIn,
     services: Services,
-    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+    session: SessionCookie = None,
 ) -> None:
     """Replace the password; every other session of the User ends."""
     try:
@@ -165,9 +164,7 @@ def change_password(
 
 
 @router.get("/api/v1/account/deletion", response_model=OwnAccountDeletionResponse)
-def own_account_deletion(
-    services: Services, user_id: Annotated[UserId, Depends(current_user)]
-) -> OwnAccountDeletionResponse:
+def own_account_deletion(services: Services, user_id: CurrentUser) -> OwnAccountDeletionResponse:
     """Whether the User may delete themself now, and whether nobody would remain."""
     shown = services.administration.show_own_account_deletion.execute(user_id)
     return OwnAccountDeletionResponse(
@@ -180,7 +177,7 @@ async def delete_own_account(
     payload: DeleteOwnAccountRequest,
     services: Services,
     response: Response,
-    user_id: Annotated[UserId, Depends(current_user)],
+    user_id: CurrentUser,
 ) -> UserDeletionResponse:
     """Delete the signed-in User and every record they own, keeping or deleting projections."""
     delete = services.administration.delete_own_account

@@ -14,16 +14,28 @@ from pydantic import (
     field_validator,
 )
 
+from calendar_sync.application.identity.administration import (
+    InvitationAcceptance,
+)
+from calendar_sync.application.identity.registration_ports import (
+    ReadinessReason,
+)
 from calendar_sync.domain.access import (
     email_address,
 )
 from calendar_sync.interfaces.api.schemas.shared import (
     _STATUS_READ,
     ApiResponse,
+    EmailTestStateValue,
+    IdentityEmailReasonValue,
     InstantSyncAvailabilityValue,
+    LinkToken,
     ProjectionChoice,
+    RegistrationPolicyValue,
+    RoleValue,
     SyncIntervalValue,
     TokenScope,
+    UserStateValue,
 )
 
 
@@ -50,7 +62,7 @@ class SignedInUserResponse(ApiResponse):
     id: str
     email: str | None
     """None until the upgraded first User adds one, which they must do first."""
-    role: Literal["installation_administrator", "user"]
+    role: RoleValue
     notify_by_email: bool
     language: str | None
     instant_sync: bool
@@ -65,12 +77,6 @@ class SessionResponse(ApiResponse):
     user: SignedInUserResponse | None = None
     installation_sends_email: bool = False
     """Whether Incident Notifications can also reach a User by email."""
-
-
-class SetEmailRequest(BaseModel):
-    email: str = Field(max_length=320)
-    password: str | None = Field(default=None, max_length=1024)
-    """The current password, needed to change an email but not to add the first one."""
 
 
 class ChangePasswordRequest(BaseModel):
@@ -98,17 +104,15 @@ class IssueIntegrationTokenRequest(BaseModel):
 
 
 class RegistrationResponse(ApiResponse):
-    policy: Literal["only_me", "invitation_only", "open"]
+    policy: RegistrationPolicyValue
     only_me_available: bool
     """Whether Only Me may be chosen now: only while no other User exists."""
     open_available: bool = False
-    open_unavailable_reason: (
-        Literal["identity_email_not_configured", "identity_email_not_tested"] | None
-    ) = None
+    open_unavailable_reason: ReadinessReason | None = None
 
 
 class RegistrationRequest(BaseModel):
-    policy: Literal["only_me", "invitation_only", "open"]
+    policy: RegistrationPolicyValue
 
 
 class IssuedLinkResponse(ApiResponse):
@@ -125,7 +129,7 @@ class PendingInvitationResponse(ApiResponse):
 
 
 class LinkRequest(BaseModel):
-    token: str = Field(min_length=1, max_length=128, pattern=r"^[\x00-\x7f]+$", repr=False)
+    token: LinkToken = Field(repr=False)
 
 
 class LinkStatusResponse(ApiResponse):
@@ -133,7 +137,7 @@ class LinkStatusResponse(ApiResponse):
 
 
 class InvitationStatusResponse(LinkStatusResponse):
-    acceptance: Literal["direct", "verified"] | None
+    acceptance: InvitationAcceptance | None
 
 
 class AcceptInvitationRequest(LinkRequest):
@@ -155,7 +159,7 @@ class PasswordResetAcceptedResponse(ApiResponse):
 
 
 class PasswordResetLinkRequest(BaseModel):
-    token: str = Field(min_length=1, max_length=128, pattern=r"^[\x00-\x7f]+$", repr=False)
+    token: LinkToken = Field(repr=False)
 
 
 class ResetPasswordRequest(PasswordResetLinkRequest):
@@ -164,9 +168,7 @@ class ResetPasswordRequest(PasswordResetLinkRequest):
 
 class SignUpRequest(RequestPasswordResetRequest):
     model_config = ConfigDict(extra="forbid")
-    invitation_token: str | None = Field(
-        default=None, min_length=1, max_length=128, pattern=r"^[\x00-\x7f]+$", repr=False
-    )
+    invitation_token: LinkToken | None = Field(default=None, repr=False)
 
 
 class SignUpAcceptedResponse(ApiResponse):
@@ -188,8 +190,8 @@ class CompleteRegistrationRequest(RegistrationCheckRequest):
 class UserResponse(ApiResponse):
     id: str
     email: str | None
-    role: Literal["installation_administrator", "user"]
-    state: Literal["active", "disabled"]
+    role: RoleValue
+    state: UserStateValue
     created_at: str
     last_sign_in_at: str | None
 
@@ -306,11 +308,11 @@ class PlansSettingRequest(BaseModel):
 
 
 class RoleRequest(BaseModel):
-    role: Literal["installation_administrator", "user"]
+    role: RoleValue
 
 
 class UserStateRequest(BaseModel):
-    state: Literal["active", "disabled"]
+    state: UserStateValue
 
 
 class DeleteOwnAccountRequest(BaseModel):
@@ -343,16 +345,6 @@ class InstantSyncPreferenceRequest(BaseModel):
 
 class IdentityEmailResponse(ApiResponse):
     configured: bool
-    unavailable_reason: (
-        Literal[
-            "smtp_missing",
-            "smtp_security",
-            "origin_missing",
-            "origin_invalid",
-            "origin_insecure",
-            "master_key_missing",
-        ]
-        | None
-    )
+    unavailable_reason: IdentityEmailReasonValue | None
     tested_at: datetime | None
-    test_state: Literal["idle", "queued", "sending", "accepted", "failed"]
+    test_state: EmailTestStateValue

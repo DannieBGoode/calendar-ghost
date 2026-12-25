@@ -5,13 +5,17 @@ from unittest.mock import Mock
 import pytest
 
 from calendar_sync.application.identity.administration import DeleteOwnAccount
-from calendar_sync.application.identity.email_changes import confirmed_credential
 from calendar_sync.application.identity.errors import (
     IncorrectCredentials,
     IncorrectPassword,
     PasswordPolicyViolation,
 )
-from calendar_sync.application.identity.sign_in import ChangeOwnPassword, SetOwnEmail, SignIn
+from calendar_sync.application.identity.sign_in import (
+    ChangeOwnPassword,
+    SetOwnEmail,
+    SignIn,
+    confirmed_credential,
+)
 from calendar_sync.application.identity.sign_in_methods import SetOwnPassword
 from calendar_sync.domain.model import ProjectionHandling
 from calendar_sync.infrastructure.persistence.connections import transaction

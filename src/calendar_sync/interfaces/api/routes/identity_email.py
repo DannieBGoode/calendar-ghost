@@ -13,8 +13,7 @@ from calendar_sync.application.identity.identity_email import (
     RequestIdentityEmailTest,
     ShowIdentityEmail,
 )
-from calendar_sync.domain.access import UserId
-from calendar_sync.interfaces.api.dependencies import administrator, app_services
+from calendar_sync.interfaces.api.dependencies import Administrator, app_services
 from calendar_sync.interfaces.api.problems import ApiProblem, problem_from
 from calendar_sync.interfaces.api.schemas.identity import (
     IdentityEmailResponse,
@@ -34,7 +33,6 @@ class IdentityEmailApiServices(Protocol):
 
 
 Services = Annotated[IdentityEmailApiServices, Depends(app_services)]
-Administrator = Annotated[UserId, Depends(administrator)]
 router = APIRouter()
 NO_STORE = {"Cache-Control": "no-store"}
 _ERRORS = (

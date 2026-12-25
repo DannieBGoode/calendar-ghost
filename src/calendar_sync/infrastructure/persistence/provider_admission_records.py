@@ -1,4 +1,4 @@
-"""Provider admission decisions against transaction-current identity records."""
+"""Whom a provider sign-in would sign in, link, or add, checked inside its transaction."""
 
 import sqlite3
 from dataclasses import dataclass

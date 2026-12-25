@@ -181,7 +181,7 @@ class UpkeepWatches:
     clock: Clock
     call_stats: ProviderCallStats
     """Measures the provider calls upkeep makes, which spend the budget and count for the User."""
-    lapses: AccountLapses | None = None
+    lapses: AccountLapses
     fresh: FreshValues = field(default_factory=FreshValues)
 
     def execute(self, *, allowed: bool, address: str | None, budget: CallBudget) -> None:
@@ -253,7 +253,7 @@ def _retry_after(failure: WatchFailure) -> timedelta | None:
 
 
 def _lapse(
-    lapses: AccountLapses | None,
+    lapses: AccountLapses,
     account: ConnectedAccountId,
     failure: WatchFailure,
     attempted_at: datetime,
@@ -264,7 +264,7 @@ def _lapse(
     """
     if failure.kind is not WatchFailureKind.UNAUTHORIZED:
         return False
-    if lapses is None or failure.failure is None:
+    if failure.failure is None:
         return False
     lapses.lapsed(account, failure.failure, attempted_at=attempted_at)
     return True

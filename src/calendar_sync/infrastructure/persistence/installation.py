@@ -30,13 +30,13 @@ from calendar_sync.domain.plan_hold import PlanGrace, RulePlace, RuleStanding
 from calendar_sync.domain.plans import PlanUse
 from calendar_sync.domain.watches import CalendarWatch, WatchRegistration
 from calendar_sync.infrastructure.persistence.activity_queries import operations_of
-from calendar_sync.infrastructure.persistence.connections import USERS_PER_QUERY, open_connection
-from calendar_sync.infrastructure.persistence.sqlite.shared import optional_time
+from calendar_sync.infrastructure.persistence.connections import open_connection, user_batches
 from calendar_sync.infrastructure.persistence.sqlite.sync.records import outcome_from_row
 from calendar_sync.infrastructure.persistence.sqlite.sync.rules import (
     preview_from_row,
     rule_from_row,
 )
+from calendar_sync.infrastructure.persistence.stored_times import optional_time
 from calendar_sync.infrastructure.persistence.watches import (
     registration_from_row,
     request_from_row,
@@ -212,18 +212,15 @@ class SqliteInstallationUnitOfWork:
     def resource_use(self, users: Collection[UserId], since: date) -> dict[UserId, ResourceUse]:
         assert self._connection is not None
         use: dict[UserId, ResourceUse] = {}
-        ordered = sorted({user.value for user in users})
-        for start in range(0, len(ordered), USERS_PER_QUERY):
-            chunk = ordered[start : start + USERS_PER_QUERY]
-            use |= _resource_use(self._connection, chunk, since)
+        for batch in user_batches(users):
+            use |= _resource_use(self._connection, batch, since)
         return use
 
     def plan_use(self, users: Collection[UserId]) -> dict[UserId, PlanUse]:
         assert self._connection is not None
         use: dict[UserId, PlanUse] = {}
-        ordered = sorted({user.value for user in users})
-        for start in range(0, len(ordered), USERS_PER_QUERY):
-            use |= _plan_use(self._connection, ordered[start : start + USERS_PER_QUERY])
+        for batch in user_batches(users):
+            use |= _plan_use(self._connection, batch)
         return use
 
     def forget_provider_calls(self, before: date) -> None:
@@ -265,11 +262,9 @@ class SqliteInstallationUnitOfWork:
     def status_records(self, users: Collection[UserId]) -> dict[UserId, StatusRecords]:
         assert self._connection is not None
         records: dict[UserId, StatusRecords] = {}
-        ordered = sorted({user.value for user in users})
-        for start in range(0, len(ordered), USERS_PER_QUERY):
-            chunk = ordered[start : start + USERS_PER_QUERY]
-            rules = _recorded_rules(self._connection, chunk)
-            for user, operations in operations_of(self._connection, chunk).items():
+        for batch in user_batches(users):
+            rules = _recorded_rules(self._connection, batch)
+            for user, operations in operations_of(self._connection, batch).items():
                 records[UserId(user)] = StatusRecords(
                     rules=tuple(rules.get(user, ())),
                     overview=operations.overview,

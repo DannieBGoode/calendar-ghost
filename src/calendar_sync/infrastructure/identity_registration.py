@@ -1,6 +1,5 @@
-"""Bounded registration maintenance, including optional provider proof stores."""
+"""Deletes old registration and provider sign-in records, a small batch at a time."""
 
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -8,6 +7,7 @@ from calendar_sync.application.identity.provider_sign_in_ports import ProviderFl
 from calendar_sync.application.identity.registration import DeliverRegistration
 from calendar_sync.application.identity.registration_admission import RegistrationAdmission
 from calendar_sync.application.identity.registration_ports import RegistrationProofs
+from calendar_sync.application.shared.best_effort import best_effort
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +28,6 @@ class RegistrationMaintenance:
             *self.provider_stores,
         )
         for store in stores:
-            with suppress(Exception):
+            with best_effort("Registration cleanup"):
                 more = store.purge(before, half) == half or more
         return more

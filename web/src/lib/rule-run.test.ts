@@ -103,7 +103,7 @@ describe("run results", () => {
   })
 
   it("describes several differences of one kind in the plural", () => {
-    const drift = [
+    const drift: ReconcileResult["drift"] = [
       { kind: "incorrect_projection", detail: "" },
       { kind: "incorrect_projection", detail: "" },
       { kind: "unexpected", detail: "" },

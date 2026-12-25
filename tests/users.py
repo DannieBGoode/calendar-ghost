@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from calendar_sync.application.identity.credentials import CredentialChanges
 from calendar_sync.application.identity.ports import PasswordHasher, Sessions, UserDirectory
 from calendar_sync.application.identity.sign_in import SetUpInstallation
 from calendar_sync.application.shared.ports import Clock, IdGenerator
@@ -17,13 +18,13 @@ from calendar_sync.domain.accounts import ConnectedAccountState
 from calendar_sync.domain.model import ConnectedAccountId, SyncRule
 from calendar_sync.infrastructure.clock import SystemClock
 from calendar_sync.infrastructure.persistence.connections import transaction
-from calendar_sync.infrastructure.persistence.memory import (
-    InMemoryUnitOfWorkFactory,
-    InMemoryUserUnitOfWorkFactory,
-)
 from calendar_sync.infrastructure.persistence.sqlite.unit_of_work import SqliteUnitOfWorkFactory
 from calendar_sync.infrastructure.persistence.users import SqliteSessions, SqliteUserDirectory
 from calendar_sync.infrastructure.security import HistoryCipher, ScryptPasswords, token_hash
+from tests.fakes.memory import (
+    InMemoryUnitOfWorkFactory,
+    InMemoryUserUnitOfWorkFactory,
+)
 from tests.helpers import NOW
 
 USER = UserId("user-1")
@@ -51,6 +52,13 @@ def add_user(
             (user.value, email or f"{user.value}@example.test", role, state, NOW.isoformat()),
         )
     return user
+
+
+def change_email(changes: CredentialChanges, user: UserId, email: str) -> None:
+    """Change an active User's email, as Settings does without email verification."""
+    expected = changes.current(user)
+    assert expected is not None
+    assert changes.change_email(expected, email)
 
 
 def limited_user(

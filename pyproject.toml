@@ -35,7 +35,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-  "import-linter>=2.15,<3",
+  "import-linter>=2.18,<3",
   "mypy>=1.15,<2",
   "pytest>=8.3,<9",
   "pytest-cov>=6,<8",
@@ -94,7 +94,7 @@ layers = [
   "application",
   "domain",
 ]
-ignore_imports = [
+ignored_imports = [
   # The FastAPI factory is the process entry point and builds the container.
   "calendar_sync.interfaces.api.app -> calendar_sync.bootstrap.container",
 ]
@@ -107,6 +107,20 @@ type = "layers"
 containers = ["calendar_sync.application"]
 layers = ["operations", "identity", "sync", "shared"]
 exhaustive = true
+
+[[tool.importlinter.contracts]]
+# Imports inside functions and `TYPE_CHECKING` blocks count: they hide a cycle, not remove it.
+# `interfaces` itself is not listed: the FastAPI factory mounts `mcp`, which answers with `api`'s
+# status payload.
+name = "Sibling modules and packages never import each other in a circle"
+type = "acyclic_siblings"
+ancestors = [
+  "calendar_sync.application",
+  "calendar_sync.bootstrap",
+  "calendar_sync.domain",
+  "calendar_sync.infrastructure",
+  "calendar_sync.interfaces.*",
+]
 
 [[tool.importlinter.contracts]]
 name = "Domain and application stay free of frameworks, providers, and storage"

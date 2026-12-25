@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from calendar_sync.application.identity.provider_links import ConfirmProviderLink
 from calendar_sync.application.identity.provider_sign_in import (
@@ -22,6 +21,7 @@ from calendar_sync.application.identity.sign_in_methods import (
     SetOwnPassword,
     UnlinkProviderIdentity,
 )
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.infrastructure.google.descriptor import google_sign_in
 from calendar_sync.infrastructure.identity_email import identity_origin
@@ -40,9 +40,6 @@ from calendar_sync.infrastructure.persistence.provider_sign_in_settings import (
 )
 from calendar_sync.infrastructure.persistence.users import SqliteSessions, SqliteUserDirectory
 from calendar_sync.infrastructure.security import ProviderSignInSecrets, token_hash
-
-if TYPE_CHECKING:
-    from calendar_sync.bootstrap.container import Adapters
 
 
 @dataclass(frozen=True, slots=True)

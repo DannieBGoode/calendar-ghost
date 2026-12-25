@@ -48,8 +48,11 @@ from calendar_sync.domain.services import (
     SyncDecisionService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.fake_calendar import FakeCalendars, enabled_rule_factory, sync_use_case
+from tests.fakes.memory import (
+    InMemoryRuleRunOutcomeRepository,
+    InMemoryUserUnitOfWorkFactory,
+)
 from tests.helpers import NOW, endpoint, event, rule, series
 
 RUN = r"[0-9a-f]{32}"
@@ -271,6 +274,24 @@ def test_an_unexpected_error_is_logged_as_an_infrastructure_failure(
         "kind=infrastructure at=synchronization._execute_serialized>change_feeds.begin "
         in (lines(logs, "run failed")[0])
     )
+
+
+def test_a_failed_run_that_cannot_be_recorded_keeps_its_failure_and_says_so(
+    logs: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calendars = FailingCalendars(ProviderFailure(ProviderFailureKind.RATE_LIMIT, "private text"))
+    calendars.put(event())
+    factory = enabled_rule_factory()
+
+    def refuse(*args: object) -> None:
+        raise OSError("private path")
+
+    monkeypatch.setattr(InMemoryRuleRunOutcomeRepository, "record", refuse)
+    with pytest.raises(ProviderFailure):
+        sync_use_case(factory, calendars).execute(rule().id)
+
+    assert lines(logs, "Recording") == ["Recording the failed run of rule rule-1 failed (OSError)"]
+    assert "private" not in logs.text
 
 
 def test_a_run_stopped_by_a_rule_change_is_logged_as_information(

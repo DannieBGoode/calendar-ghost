@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from calendar_sync.application.identity.administration import (
     AcceptInvitation,
@@ -31,15 +30,12 @@ from calendar_sync.application.identity.sign_in import (
     ChangeOwnPassword,
     SetInstantSync,
     SetNotificationEmail,
-    SetOwnEmail,
     SetUpInstallation,
     SignIn,
 )
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.shared import UserServices
 from calendar_sync.domain.access import UserId
-
-if TYPE_CHECKING:
-    from calendar_sync.bootstrap.container import Adapters
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +46,6 @@ class IdentityServices:
     sessions: Sessions
     set_up: SetUpInstallation
     sign_in: SignIn
-    set_own_email: SetOwnEmail
     set_notification_email: SetNotificationEmail
     set_instant_sync: SetInstantSync
     change_own_password: ChangeOwnPassword
@@ -99,7 +94,6 @@ def _identity(adapters: Adapters) -> IdentityServices:
         sessions=sessions,
         set_up=SetUpInstallation(users, passwords, sessions, adapters.ids, adapters.clock),
         sign_in=SignIn(users, passwords, sessions, adapters.sign_in_throttle, adapters.clock),
-        set_own_email=SetOwnEmail(users, passwords, adapters.credential_changes),
         set_notification_email=SetNotificationEmail(users),
         set_instant_sync=SetInstantSync(users),
         change_own_password=ChangeOwnPassword(adapters.credential_changes, passwords),

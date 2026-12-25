@@ -1,4 +1,4 @@
-"""One short final transaction for provider admission, ownership and session mutation."""
+"""The last step of a provider sign-in: links or adds the User and starts their session."""
 
 import secrets
 import sqlite3

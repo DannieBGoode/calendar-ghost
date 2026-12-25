@@ -1,6 +1,8 @@
-"""Translate registration response read faults without changing ordinary identity recovery."""
+"""Reads for the answer to a completed registration, once the new User exists.
 
-import sqlite3
+A SQLite failure here raises SignInStorageUnavailable, so the person is told to sign in instead.
+"""
+
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
@@ -12,7 +14,10 @@ from calendar_sync.domain.access import User, UserId
 from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.model import ConnectedAccountId
 from calendar_sync.domain.watches import Availability
-from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    sqlite_failures_as,
+    transaction,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,16 +31,12 @@ class RegistrationSessionReads:
         return self
 
     def get(self, user: UserId) -> User | None:
-        try:
+        with sqlite_failures_as(SignInStorageUnavailable):
             return self.users.get(user)
-        except sqlite3.Error:
-            raise SignInStorageUnavailable from None
 
     def availability(self, user: UserId) -> Availability:
-        try:
+        with sqlite_failures_as(SignInStorageUnavailable):
             return self.status.availability(user)
-        except sqlite3.Error:
-            raise SignInStorageUnavailable from None
 
 
 @dataclass(frozen=True, slots=True)

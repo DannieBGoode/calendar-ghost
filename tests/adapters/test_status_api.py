@@ -12,8 +12,9 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
-from calendar_sync.bootstrap.container import Adapters, Container, build_adapters, compose
+from calendar_sync.bootstrap.container import Container, build_adapters, compose
 from calendar_sync.domain.access import Role
 from calendar_sync.domain.audit import AuditAction, AuditEntry, AuditOutcome, RecordedEvent
 from calendar_sync.domain.model import (
@@ -45,7 +46,6 @@ from tests.users import (
     sign_in,
 )
 
-PASSWORD = {"password": "correct horse battery staple"}
 SECRETS = {
     "account": "acct-secret-7f3a",
     "email": "secret.person@example.test",

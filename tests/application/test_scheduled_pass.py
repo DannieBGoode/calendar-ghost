@@ -39,11 +39,11 @@ from calendar_sync.domain.plan_hold import PlanNotice, RuleStanding
 from calendar_sync.domain.plans import Allowance
 from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.runs import RuleRunOutcome, RunKind
-from calendar_sync.infrastructure.persistence.memory_installation import (
+from tests.fake_calendar import FixedClock
+from tests.fakes.memory_installation import (
     InMemoryInstallationUnitOfWork,
     InMemoryInstallationUnitOfWorkFactory,
 )
-from tests.fake_calendar import FixedClock
 from tests.helpers import NOW, endpoint, rule
 from tests.scheduled_fakes import RecordingExecuteRule, RecordingHealth
 from tests.users import OTHER_USER, USER, memory_units, rule_accounts
@@ -165,7 +165,7 @@ def test_a_pass_lists_a_full_run_only_for_rules_whose_daily_pass_is_due() -> Non
     )
     installation = InMemoryInstallationUnitOfWorkFactory(units.database)
 
-    runs = ScheduledPass(installation, lambda _owner: services, clock).begin()
+    runs = ScheduledPass(installation, lambda _owner: services, clock).begin({})
 
     # rule-1 completed today's full pass; rule-2 never did, so only it lists everything.
     assert [(run.scheduled.rule.id.value, run.full) for run in runs] == [
@@ -260,7 +260,7 @@ def _checking(
 
 def _pass_with_checks(scheduled: ScheduledPass) -> tuple[ScheduledRun, ...]:
     """A pass as the scheduler runs it: its rules, and beside them the checks it chose."""
-    runs = scheduled.begin()
+    runs = scheduled.begin({})
     for owner in scheduled.checks_due():
         scheduled.check_administrator_fixes(owner)
     return runs
@@ -355,7 +355,7 @@ def _scheduling(
 def _begin(scheduled: ScheduledPass, clock: SteppingClock, begins: datetime) -> list[str]:
     """The rules the pass that begins at `begins` lists, in order."""
     clock.current = begins
-    return [run.scheduled.rule.id.value for run in scheduled.begin()]
+    return [run.scheduled.rule.id.value for run in scheduled.begin({})]
 
 
 def _every_five_minutes(hours: int, start: datetime = NOW) -> list[datetime]:
@@ -459,7 +459,7 @@ def test_a_restart_never_starves_the_daily_full_pass() -> None:
         hourly = _enabled(USER, "hourly", ran=begins - timedelta(minutes=1), full=MIDNIGHT - HOUR)
         clock = SteppingClock()
         clock.current = begins
-        runs = _scheduling(Installation(rules=[hourly]), clock, Plans()).begin()
+        runs = _scheduling(Installation(rules=[hourly]), clock, Plans()).begin({})
         listed.extend((begins, run.full) for run in runs)
 
     # Its phase falls in the first hour after midnight, so from then on every pass lists its
@@ -561,10 +561,11 @@ def test_plan_settlement_follows_lapses_and_precedes_listing() -> None:
         FixedClock(),
         plan_holds=step,
     )
-    scheduled.begin()
+    preparation = scheduled.prepare()
+    preparation.begin()
     assert order == ["lapses", "list"]
-    assert len(scheduled.plan_notices_due()) == 1
-    assert scheduled.plan_notices_due() == ()
+    assert len(preparation.notices_due()) == 1
+    assert scheduled.prepare().notices_due() == ()
 
 
 def test_plan_settlement_rotates_failures_and_unchanged_users_cost_no_slot(
@@ -641,7 +642,7 @@ def test_unreadable_plan_standings_never_stop_rule_listing(
     scheduled.plan_holds = ScheduledPlanHolds(
         _plans(), lambda owner: pytest.fail("no settle"), FixedClock()
     )
-    assert [item.scheduled.rule.id.value for item in scheduled.begin()] == ["running"]
+    assert [item.scheduled.rule.id.value for item in scheduled.begin({})] == ["running"]
     assert "ValueError" in caplog.text
     assert "private stored grace content" not in caplog.text
 
@@ -682,11 +683,12 @@ def test_released_hold_can_run_in_the_same_pass() -> None:
         FixedClock(),
         plan_holds=ScheduledPlanHolds(plans, lambda owner: holds, FixedClock()),
     )
-    (run,) = scheduled.begin()
+    notices: dict[UserId, PlanNotice] = {}
+    (run,) = scheduled.begin(notices)
     assert run.scheduled.rule.synchronizes
     assert scheduled.run(run)
     assert execute.calls == 1
-    assert scheduled.plan_notices_due() == ()
+    assert notices == {}
 
 
 def test_a_malformed_prefilter_skips_only_its_user(caplog: pytest.LogCaptureFixture) -> None:
@@ -722,8 +724,8 @@ def test_later_user_transaction_failure_rolls_back_only_that_user(
     from calendar_sync.application.sync.locking import RuleLocks
     from calendar_sync.application.sync.plan_holds import PlanHolds, SettleLocks
     from calendar_sync.domain.plan_hold import PlanGrace
-    from calendar_sync.infrastructure.persistence.memory import InMemoryUnitOfWorkFactory
     from tests.application.test_plan_limits import _plans
+    from tests.fakes.memory import InMemoryUnitOfWorkFactory
 
     database = InMemoryUnitOfWorkFactory()
     units = {owner: memory_units(database, user=owner) for owner in (USER, OTHER_USER)}
@@ -760,7 +762,7 @@ def test_later_user_transaction_failure_rolls_back_only_that_user(
         return PlanHolds(factory, owner, plans, locks, settle_locks, FixedClock())
 
     step = ScheduledPlanHolds(plans, holds_for, FixedClock())
-    with database.installation()() as installation:
+    with InMemoryInstallationUnitOfWorkFactory(database.database)() as installation:
         standings = installation.plan_standings()
     notices = step.settle(standings)
     assert [owner for owner, notice in notices] == [USER]
@@ -769,29 +771,6 @@ def test_later_user_transaction_failure_rolls_back_only_that_user(
     assert units[OTHER_USER].state.plan_grace == grace
     assert "RuntimeError" in caplog.text
     assert "private event content" not in caplog.text
-
-
-def test_plan_delivery_failure_does_not_escape_the_scheduled_pass(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    from calendar_sync.domain.plan_hold import PlanNotice, PlanNoticeKind
-
-    class BrokenDelivery:
-        def plan_changed(self, notice: PlanNotice) -> None:
-            raise RuntimeError("private SMTP password and owner@example.test")
-
-    services = ScheduledServices(
-        cast(SyncRuns, RecordingExecuteRule([])),
-        cast(RunHealth, RecordingHealth()),
-        plan_notices=BrokenDelivery(),
-    )
-    scheduled = ScheduledPass(
-        cast(InstallationUnitOfWorkFactory, None), lambda owner: services, FixedClock()
-    )
-    scheduled.send_plan_notice(USER, PlanNotice(PlanNoticeKind.RULES_HELD, 2, 1, 1, NOW))
-    assert "RuntimeError" in caplog.text
-    assert "private SMTP password" not in caplog.text
-    assert "owner@example.test" not in caplog.text
 
 
 def test_selected_user_reads_allowance_again_inside_settlement() -> None:

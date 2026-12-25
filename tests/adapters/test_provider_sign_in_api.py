@@ -16,7 +16,7 @@ from calendar_sync.domain.provider_identity import ProviderClaims, ProviderIdent
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.interfaces.api.app import create_app
 from calendar_sync.interfaces.api.sign_in_cookies import BROWSER_COOKIE, PENDING_COOKIE
-from tests.adapters.test_password_reset_api import configured, private
+from tests.identity_api import configured, private
 from tests.users import ADMIN_EMAIL, ADMIN_PASSWORD, sign_in
 
 ORIGIN = "https://calendar.example.test"
@@ -129,7 +129,9 @@ def test_forged_origin_refuses_before_flow_storage(tmp_path: Path, origin: str) 
         "state=" + "x" * 129 + "&code=x",
     ],
 )
-def test_invalid_callback_never_exchanges_or_reflects_inputs(tmp_path: Path, query: str) -> None:
+def test_invalid_callback_never_exchanges_or_reflects_inputs(
+    tmp_path: Path, query: str, caplog: pytest.LogCaptureFixture
+) -> None:
     client, _, provider = ready(tmp_path / "test.db")
     begin(client)
     answer = client.get(CALLBACK + "?" + query, follow_redirects=False)
@@ -138,6 +140,8 @@ def test_invalid_callback_never_exchanges_or_reflects_inputs(tmp_path: Path, que
     assert "set-cookie" not in answer.headers
     assert provider.calls == 0
     private(answer)
+    # A refusal is expected, so an anonymous visitor cannot fill the log with it.
+    assert "Provider sign-in failed" not in caplog.text
 
 
 def test_denial_consumes_state_and_ignores_return_address(tmp_path: Path) -> None:
@@ -346,7 +350,7 @@ def test_disabled_provider_cannot_start_or_exchange(tmp_path: Path) -> None:
 
 
 def test_settings_read_failure_refuses_before_exchange(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     client, container, provider = ready(tmp_path / "test.db")
     state = begin(client)
@@ -360,6 +364,10 @@ def test_settings_read_failure_refuses_before_exchange(
     assert "private-storage-error" not in start.text
     assert finish(client, state).headers["location"].endswith("unavailable")
     assert provider.calls == 0
+    # The answers hide a failure no use case raises, so the log names its class, and only that.
+    unexpected = "Provider sign-in failed unexpectedly (RuntimeError)"
+    logged = [each for each in caplog.records if each.name.startswith("calendar_sync.interfaces")]
+    assert [(each.getMessage(), each.exc_info) for each in logged] == [(unexpected, None)] * 2
 
 
 @pytest.mark.parametrize("entry", ["setup", "invitation", "registration"])

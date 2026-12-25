@@ -44,7 +44,7 @@ from calendar_sync.domain.access import (
     UserState,
 )
 from calendar_sync.infrastructure.identity_front_gate import MemoryIdentityFrontGate
-from tests.helpers import NOW
+from tests.helpers import NOW, MovableClock
 from tests.identity_fakes import (
     CountingThrottle,
     MemoryInvitations,
@@ -61,14 +61,6 @@ ADMIN = User(
     UserId("admin"), "admin@example.test", Role.INSTALLATION_ADMINISTRATOR, UserState.ACTIVE, NOW
 )
 MEMBER = User(UserId("member"), "member@example.test", Role.USER, UserState.ACTIVE, NOW)
-
-
-@dataclass
-class MovableClock:
-    moment: datetime = NOW
-
-    def now(self) -> datetime:
-        return self.moment
 
 
 class SequentialIds:

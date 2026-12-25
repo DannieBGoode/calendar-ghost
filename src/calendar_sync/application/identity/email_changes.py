@@ -1,19 +1,19 @@
 """Signed-in email changes through credential checks and an atomic proof store."""
 
-from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
 from calendar_sync.application.identity.credentials import CredentialChanges, CredentialSnapshot
 from calendar_sync.application.identity.email_change_admission import EmailChangeAdmission
-from calendar_sync.application.identity.errors import IncorrectCredentials, IncorrectPassword
+from calendar_sync.application.identity.errors import IncorrectCredentials
 from calendar_sync.application.identity.identity_email import (
     IdentityEmailReason,
     IdentityEmailSetup,
 )
 from calendar_sync.application.identity.ports import PasswordHasher, UserDirectory, UserQuery
-from calendar_sync.application.identity.sign_in import SetOwnEmail
+from calendar_sync.application.identity.sign_in import SetOwnEmail, confirmed_credential
+from calendar_sync.application.shared.best_effort import best_effort
 from calendar_sync.application.shared.errors import ApplicationError
 from calendar_sync.domain.access import User, UserId, UserState, email_address
 from calendar_sync.domain.email_changes import EmailChangeMode, email_change_mode
@@ -157,22 +157,6 @@ class DirectEmailChange:
         return self.change.execute(user_id, email, password)
 
 
-def confirmed_credential(
-    credentials: CredentialChanges, passwords: PasswordHasher, user_id: UserId, password: str | None
-) -> CredentialSnapshot:
-    expected = credentials.current(user_id)
-    if expected is None:
-        raise IncorrectCredentials("the signed-in User is no longer active")
-    if (
-        password is None
-        or len(password) > 1024
-        or expected.password_hash is None
-        or not passwords.verify(password, expected.password_hash)
-    ):
-        raise IncorrectPassword("that is not your current password")
-    return expected
-
-
 @dataclass(frozen=True, slots=True)
 class RequestEmailChange:
     show: ShowEmailChange
@@ -196,7 +180,7 @@ class RequestEmailChange:
         expected = confirmed_credential(self.credentials, self.passwords, user_id, password)
         pending = self.show.proofs.request(expected, normalized, session)
         # Mail is volatile; failure cannot undo a committed request or expose delivery.
-        with suppress(Exception):
+        with best_effort("Queueing an email change message"):
             self.queue.submit_change(EmailChangeMailRequest(pending.id, fingerprint))
 
 
@@ -236,7 +220,7 @@ class ConfirmEmailChange:
         if result is None:
             raise EmailChangeProofUnusable
         # Notice failure must never turn a successful credential commit into an error.
-        with suppress(Exception):
+        with best_effort("Queueing an email change notice"):
             self.queue.submit_notice(EmailChangedNotice(result.previous_email))
 
 

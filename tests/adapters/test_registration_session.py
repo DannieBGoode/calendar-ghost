@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from calendar_sync.application.identity.ports import Session
+from calendar_sync.application.identity.ports import Session, SignInBrowser
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.model import ConnectedAccountId
 from calendar_sync.infrastructure.persistence import connections
@@ -53,9 +53,13 @@ def test_response_reads_use_bounded_connections_and_plans_still_fail_open(
     start = container.registrations.complete.sessions.start
 
     def started(
-        user: UserId, password_hash: str, email: str | None, revision: int
+        user: UserId,
+        password_hash: str,
+        email: str | None,
+        revision: int,
+        browser: SignInBrowser | None,
     ) -> Session | None:
-        session = start(user, password_hash, email, revision)
+        session = start(user, password_hash, email, revision, browser)
         monkeypatch.setattr(connections, "open_connection", tracked)
         monkeypatch.setattr(unit_of_work, "open_connection", tracked)
         return session
@@ -76,7 +80,7 @@ def test_response_reads_use_bounded_connections_and_plans_still_fail_open(
     assert timeouts["delivery_evidence"] == {0.1}
     assert timeouts["connected_accounts"] == {0.1}
     timeouts.clear()
-    ordinary = SqliteUserDirectory(path).by_email(EMAIL)
+    ordinary = SqliteUserDirectory(path).get(UserId(response.json()["user"]["id"]))
     assert ordinary
     assert timeouts["users"] == {5.0}
     timeouts.clear()

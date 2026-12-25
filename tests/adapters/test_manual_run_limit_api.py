@@ -8,8 +8,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
-from calendar_sync.bootstrap.container import Adapters, build_adapters, compose
+from calendar_sync.bootstrap.container import build_adapters, compose
 from calendar_sync.domain.access import UserId
 from calendar_sync.infrastructure.security import CredentialCipher
 from calendar_sync.interfaces.api.app import create_app

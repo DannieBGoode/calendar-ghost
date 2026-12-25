@@ -9,13 +9,11 @@ refresh token on every use, so each refresh keeps the new one (ADR 0034).
 
 from __future__ import annotations
 
-import base64
 import json
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
 from urllib.parse import urlencode
 
 import httpx
@@ -32,8 +30,6 @@ from calendar_sync.application.sync.errors import (
     AuthorizationFailed,
     AuthorizationNotConfigured,
     CalendarPermissionRequired,
-    ConnectedAccountDisconnected,
-    ConnectedAccountNotFound,
 )
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.accounts import ProviderKind
@@ -56,6 +52,7 @@ from calendar_sync.infrastructure.oauth import (
     OAuthStates,
     RefreshLocks,
     connect_account,
+    id_token_claims,
     pkce_challenge,
     pkce_verifier,
 )
@@ -158,7 +155,7 @@ class MicrosoftOAuthService:
             raise CalendarPermissionRequired(
                 "Outlook calendar permission is required to connect this account"
             )
-        access = str(tokens.get("access_token") or "")
+        access = str(tokens["access_token"])
         try:
             me = self._graph.request("me.get", "GET", "/me", access)
             self._calendar_items(access)
@@ -215,8 +212,6 @@ class MicrosoftOAuthService:
                     params={"$top": "1", "$select": "id"},
                 )
             )
-        except (AccountAccessCheckFailed, ConnectedAccountDisconnected, ConnectedAccountNotFound):
-            raise
         except TokenRefusal as error:
             raise _refused_check(_token_failure_kind(error), cause_of(error)) from error
         except GraphRefusal as error:
@@ -232,8 +227,8 @@ class MicrosoftOAuthService:
         with self._refresh_locks.of(account_id):
             stored = self._accounts.credential_json(account_id)
             credentials = json.loads(stored)
-            expires_at = _instant(credentials.get("expires_at"))
-            if expires_at is not None and expires_at - self._clock.now() > REFRESH_MARGIN:
+            expires_at = datetime.fromisoformat(credentials["expires_at"])
+            if expires_at - self._clock.now() > REFRESH_MARGIN:
                 return str(credentials["access_token"])
             tokens = self._token_request(
                 {
@@ -280,7 +275,7 @@ class MicrosoftOAuthService:
             raise TokenRefusal(response.status_code)
         return body
 
-    def _credentials(self, tokens: Mapping[str, Any]) -> Json:
+    def _credentials(self, tokens: Mapping[str, object]) -> Json:
         lifetime = tokens.get("expires_in")
         seconds = lifetime if isinstance(lifetime, int) else 0
         return {
@@ -303,7 +298,7 @@ class MicrosoftOAuthService:
         return items
 
 
-def discovered_calendar(item: Mapping[str, Any]) -> DiscoveredCalendar:
+def discovered_calendar(item: Mapping[str, object]) -> DiscoveredCalendar:
     """One Outlook calendar, as rules may use it. A calendar the account may not edit is a
     source only, as Graph's `canEdit` says."""
     name = _text(item.get("name"))
@@ -324,10 +319,10 @@ def _grants_calendars(scope: object) -> bool:
     return any(granted.rsplit("/", 1)[-1] == CALENDAR_SCOPE for granted in scope.split())
 
 
-def _account_address(me: Mapping[str, Any], id_token: object) -> str | None:
+def _account_address(me: Mapping[str, object], id_token: object) -> str | None:
     """The account's address: Graph's `mail`, else its sign-in name, else the ID token's.
     Microsoft documents these as display values that may change (ADR 0034)."""
-    claims = _claims(id_token)
+    claims = id_token_claims(id_token)
     for candidate in (
         me.get("mail"),
         me.get("userPrincipalName"),
@@ -337,19 +332,6 @@ def _account_address(me: Mapping[str, Any], id_token: object) -> str | None:
         if (text := _text(candidate)) and "@" in text:
             return text.lower()
     return None
-
-
-def _claims(id_token: object) -> Mapping[str, Any]:
-    # The ID token arrives straight from the token endpoint over TLS, which OpenID Connect accepts
-    # in place of signature validation; its claims only name the account, never authorize it.
-    if not isinstance(id_token, str):
-        return {}
-    try:
-        payload = id_token.split(".")[1]
-        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except (IndexError, ValueError):
-        return {}
-    return claims if isinstance(claims, dict) else {}
 
 
 def _token_failure_kind(error: TokenRefusal) -> ProviderFailureKind:
@@ -381,15 +363,6 @@ _CHECK_DETAILS = {
 
 def _refused_check(kind: ProviderFailureKind, cause: Cause) -> AccountAccessCheckFailed:
     return AccountAccessCheckFailed(_CHECK_DETAILS[kind], kind, cause)
-
-
-def _instant(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        return datetime.fromisoformat(value)
-    except ValueError:
-        return None
 
 
 def _text(value: object) -> str | None:

@@ -20,7 +20,6 @@ from calendar_sync.infrastructure.google.translation import (
     OPERATION_PROPERTY,
     ORIGINAL_START_PROPERTY,
     RULE_PROPERTY,
-    private_properties,
     projection_payload,
     to_domain_event,
 )
@@ -64,7 +63,7 @@ def test_projection_payload_contains_private_identity_but_no_invitation_fields()
     )
 
     payload = projection_payload(projection, SyncRuleId("rule-1"), source, "operation-1")
-    private = private_properties(payload)
+    private = payload["extendedProperties"]["private"]
 
     assert private[RULE_PROPERTY] == "rule-1"
     assert private[OPERATION_PROPERTY] == "operation-1"
@@ -79,9 +78,10 @@ def test_managed_origin_round_trips_through_google_private_properties() -> None:
     assert source_time is not None
     projection = EventProjection(source_time, "Busy")
     payload = projection_payload(projection, SyncRuleId("rule-1"), source, "operation-1")
-    payload.update({"id": "destination", "etag": "revision"})
 
-    translated = to_domain_event(payload, endpoint("work", "destination"))
+    translated = to_domain_event(
+        {**payload, "id": "destination", "etag": "revision"}, endpoint("work", "destination")
+    )
 
     assert translated.managed_origin is not None
     assert translated.managed_origin.source == source
@@ -198,7 +198,8 @@ def test_occurrence_payload_records_the_original_start() -> None:
         original_start=datetime(2026, 9, 8, 8, 0, tzinfo=UTC),
     )
 
-    assert private_properties(body)[ORIGINAL_START_PROPERTY] == "2026-09-08T08:00:00Z"
+    private = body["extendedProperties"]["private"]
+    assert private[ORIGINAL_START_PROPERTY] == "2026-09-08T08:00:00Z"
     assert "attendees" not in body
 
 

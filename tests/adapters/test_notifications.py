@@ -435,23 +435,6 @@ def test_plan_email_uses_existing_owner_gates(
     assert RecordingSmtp.sent == []
 
 
-def test_plan_email_failure_logs_only_error_class(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    from calendar_sync.domain.plan_hold import PlanNotice, PlanNoticeKind
-
-    def refuse(*args: object, **kwargs: object) -> None:
-        raise OSError("SMTP private password recipient@example.test")
-
-    monkeypatch.setattr("calendar_sync.infrastructure.notifications.smtplib.SMTP", refuse)
-    OwnerNotifier(_owner(), UserId("owner"), _server()).plan_changed(
-        PlanNotice(PlanNoticeKind.RULES_HELD, 3, 1, 2, NOW)
-    )
-    assert "OSError" in caplog.text
-    assert "SMTP private password" not in caplog.text
-    assert "recipient@example.test" not in caplog.text
-
-
 def test_plan_held_notice_has_exact_body_and_no_link_without_public_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

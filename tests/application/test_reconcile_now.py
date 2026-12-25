@@ -28,9 +28,14 @@ from calendar_sync.domain.services import (
     SyncDecisionService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.application.test_run_logging import SteppedClock
-from tests.fake_calendar import FakeCalendars, FixedClock, enabled_rule_factory, sync_use_case
+from tests.fake_calendar import (
+    FakeCalendars,
+    enabled_rule_factory,
+    reconcile_use_case,
+    sync_use_case,
+)
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import NOW, event, rule
 
 
@@ -56,15 +61,7 @@ def _reconcile_now(
 ) -> tuple[ReconcileNow, FakeCalendars]:
     calendars = FakeCalendars()
     calendars.put(event())
-    reconcile = ReconcileSyncRule(
-        unit_of_work,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    )
+    reconcile = reconcile_use_case(unit_of_work, calendars)
     return ReconcileNow(sync_use_case(unit_of_work, calendars), reconcile, full_passes), calendars
 
 
@@ -244,7 +241,7 @@ def _watched_reconcile_now(
         calendars.locks,
     )
 
-    return ReconcileNow(synchronize, reconcile, full_passes)
+    return ReconcileNow(synchronize, reconcile, full_passes or RecordingFullPasses())
 
 
 def test_reconcile_now_reports_one_reconciliation_from_its_start_naming_each_stage() -> None:

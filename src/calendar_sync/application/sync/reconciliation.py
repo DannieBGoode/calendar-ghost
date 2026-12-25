@@ -8,12 +8,13 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from calendar_sync.application.shared.ports import Clock
-from calendar_sync.application.sync.errors import ProviderFailure, RuleNotExecutable, RuleNotFound
+from calendar_sync.application.sync.errors import ProviderFailure, RuleNotExecutable
 from calendar_sync.application.sync.health_ports import FullPassRecords, RecoveryIncidents
 from calendar_sync.application.sync.locking import RuleLocks, RuleWork, RuleWorkKind
 from calendar_sync.application.sync.ports import UnitOfWorkFactory
 from calendar_sync.application.sync.provider_ports import CalendarReader
 from calendar_sync.application.sync.resource_use import record_provider_calls
+from calendar_sync.application.sync.rule_lookup import existing_rule
 from calendar_sync.application.sync.run_log import UntalliedProviderCalls, call_summary, duration
 from calendar_sync.application.sync.run_ports import (
     ProviderCallStats,
@@ -131,9 +132,7 @@ class ReconcileSyncRule:
         self, rule_id: SyncRuleId, run_id: str, already_blocked: AbstractSet[EventRef]
     ) -> ReconciliationReport:
         with self.unit_of_work() as uow:
-            rule = uow.rules.get(rule_id)
-            if rule is None:
-                raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+            rule = existing_rule(uow, rule_id)
             mappings = uow.mappings.for_rule(rule.id)
             recorded = {mapping.id: uow.occurrences.for_series(mapping.id) for mapping in mappings}
 
@@ -371,7 +370,7 @@ class ReconcileNow:
 
     synchronize: ExecuteSyncRule
     reconcile: ReconcileSyncRule
-    full_passes: FullPassRecords | None = None
+    full_passes: FullPassRecords
     incidents: RecoveryIncidents | None = None
 
     def execute(self, rule_id: SyncRuleId) -> ReconcileNowResult:
@@ -402,8 +401,6 @@ class ReconcileNow:
         return ReconcileNowResult(result, report)
 
     def _audit_floor(self) -> int | None:
-        if self.full_passes is None:
-            return None
         try:
             return self.full_passes.audit_floor()
         except Exception:
@@ -411,7 +408,6 @@ class ReconcileNow:
             return None
 
     def _record_full_pass(self, rule_id: SyncRuleId, floor: int, run_id: str | None) -> None:
-        assert self.full_passes is not None
         try:
             self.full_passes.record_full_pass(rule_id, floor, run_id)
         except Exception:

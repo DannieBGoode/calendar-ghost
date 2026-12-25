@@ -43,9 +43,9 @@ INSTALLATION_UNIT_RECEIVERS = {
     "application/operations/operator_overview.py",
     "application/operations/ports.py",
     "application/operations/scheduled_pass.py",
+    "bootstrap/adapters.py",
     "bootstrap/container.py",
     "infrastructure/persistence/installation.py",
-    "infrastructure/persistence/memory_installation.py",
 }
 
 

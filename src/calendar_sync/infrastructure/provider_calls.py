@@ -10,11 +10,14 @@ the duration only, never a request's parameters, so no calendar, event, or accou
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import AbstractContextManager
 from contextvars import ContextVar, Token
+from datetime import datetime
 
 from calendar_sync.application.sync.run_ports import ProviderCallCounts, ProviderCallTally
 from calendar_sync.domain.accounts import ProviderKind
+from calendar_sync.domain.model import ConnectedAccountId
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +49,20 @@ class _Measuring(AbstractContextManager[ProviderCallTally]):
     def __exit__(self, *_: object) -> None:
         assert self._token is not None
         _current.reset(self._token)
+
+
+class CredentialReads(threading.local):
+    """When this thread last read each account's credentials, for the failures they meet: it tells
+    whether a Reauthorization has replaced them since (ADR 0027)."""
+
+    def __init__(self) -> None:
+        self._at: dict[ConnectedAccountId, datetime] = {}
+
+    def record(self, account: ConnectedAccountId, moment: datetime) -> None:
+        self._at[account] = moment
+
+    def last(self, account: ConnectedAccountId, *, default: datetime) -> datetime:
+        return self._at.get(account, default)
 
 
 def record_call(

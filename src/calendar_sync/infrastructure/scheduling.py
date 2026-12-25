@@ -52,6 +52,15 @@ class _Threads:
         )
 
 
+def _deliver(notice: PlanNoticeDelivery) -> None:
+    """Send one notice, and log a failure in its own thread: a stopping scheduler no longer waits
+    for the send, but its loss must still leave a trace."""
+    try:
+        notice.deliver()
+    except Exception as error:
+        logger.error("Plan notice delivery failed (%s)", type(error).__name__)
+
+
 class _PlanMail:
     """One sending batch and the latest pending notice per User, outside pass capacity.
 
@@ -81,10 +90,7 @@ class _PlanMail:
                 for owner, _ in batch:
                     del self._pending[owner]
                 for _, notice in batch:
-                    try:
-                        await self._threads.run(notice.deliver)
-                    except Exception as error:
-                        logger.error("Plan notice delivery failed (%s)", type(error).__name__)
+                    await self._threads.run(partial(_deliver, notice))
         finally:
             self._task = None
 

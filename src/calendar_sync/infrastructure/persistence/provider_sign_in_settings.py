@@ -3,7 +3,6 @@
 import sqlite3
 from pathlib import Path
 
-from calendar_sync.application.identity.administration import AdministratorRequired
 from calendar_sync.application.identity.provider_sign_in_ports import (
     LastSignInMethod,
     ProviderAvailability,
@@ -13,6 +12,7 @@ from calendar_sync.domain.access import UserId
 from calendar_sync.domain.errors import DomainValidationError
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.provider_methods import enabled_providers
+from calendar_sync.infrastructure.persistence.users import require_active_administrator
 
 
 def _require_remaining(
@@ -58,15 +58,7 @@ class SqliteProviderSignInSettings:
     def set_enabled(self, actor: UserId, provider: str, enabled: bool) -> None:
         with transaction(self._database_path, timeout=0.1) as connection:
             connection.execute("BEGIN IMMEDIATE")
-            if (
-                connection.execute(
-                    "SELECT 1 FROM users WHERE id = ? AND state = 'active' "
-                    "AND role = 'installation_administrator'",
-                    (actor.value,),
-                ).fetchone()
-                is None
-            ):
-                raise AdministratorRequired("an active Installation Administrator is required")
+            require_active_administrator(connection, actor)
             item = self._availability.get(provider)
             if item is None or (enabled and not item.available):
                 raise DomainValidationError("provider sign-in is unavailable")

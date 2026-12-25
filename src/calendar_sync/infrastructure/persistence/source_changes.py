@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import NotRequired, TypedDict
 
 from calendar_sync.application.sync.errors import MissingReference
 from calendar_sync.domain.access import UserId
@@ -21,6 +21,25 @@ from calendar_sync.domain.model import (
 )
 from calendar_sync.infrastructure.persistence.refusals import refusals
 from calendar_sync.infrastructure.security import HistoryCipher
+
+
+class _TimeJson(TypedDict):
+    all_day: bool
+    starts: str
+    ends: str
+    time_zone: NotRequired[str | None]
+
+
+class _DetailsJson(TypedDict):
+    """The sealed part of a Source Observation."""
+
+    time: _TimeJson
+    description: str
+    location: str
+    recurrence: list[str]
+    guests: list[str] | None
+    conferencing: list[str] | None
+    response: NotRequired[str | None]
 
 
 class SqliteSourceObservationRepository:
@@ -50,7 +69,7 @@ class SqliteSourceObservationRepository:
         # Details sealed under another master key are unknown; the next revision starts afresh.
         if opened is None:
             return None
-        details = json.loads(opened)
+        details: _DetailsJson = json.loads(opened)
         return SourceObservation(
             revision=str(row["revision"]),
             title=str(row["title"]),
@@ -61,7 +80,9 @@ class SqliteSourceObservationRepository:
             guests=_optional_tuple(details["guests"]),
             conferencing=_optional_tuple(details["conferencing"]),
             # Observations sealed before responses were tracked hold none.
-            response=(InvitationResponse(details["response"]) if details.get("response") else None),
+            response=InvitationResponse(response)
+            if (response := details.get("response"))
+            else None,
         )
 
     def save(
@@ -73,7 +94,7 @@ class SqliteSourceObservationRepository:
     ) -> None:
         if self._history is None:
             return
-        details = {
+        details: _DetailsJson = {
             "time": _time_json(observation.time),
             "description": observation.description,
             "location": observation.location,
@@ -162,7 +183,9 @@ def change_columns(
     return fields, title_before, sealed
 
 
-def open_change_values(history: HistoryCipher | None, row: sqlite3.Row) -> dict[str, Any] | None:
+def open_change_values(
+    history: HistoryCipher | None, row: sqlite3.Row
+) -> dict[str, dict[str, object]] | None:
     """The sealed values of an entry's change, or None once forgotten or when they cannot open."""
     sealed = row["change_sealed"]
     if history is None or sealed is None:
@@ -172,11 +195,11 @@ def open_change_values(history: HistoryCipher | None, row: sqlite3.Row) -> dict[
     )
     if opened is None:
         return None
-    values: dict[str, Any] = json.loads(opened)
+    values: dict[str, dict[str, object]] = json.loads(opened)
     return values
 
 
-def _field_values(field: SourceField, change: SourceChange) -> dict[str, Any]:
+def _field_values(field: SourceField, change: SourceChange) -> dict[str, object]:
     before, after = change.before, change.after
     if field is SourceField.TIME:
         return {"before": _time_json(before.time), "after": _time_json(after.time)}
@@ -208,7 +231,7 @@ def _change_context(rule_id: str, source_event_id: str | None) -> str:
     return f"change|{rule_id}|{source_event_id or ''}"
 
 
-def _time_json(time: EventTime) -> dict[str, Any]:
+def _time_json(time: EventTime) -> _TimeJson:
     if isinstance(time, TimedInterval):
         return {
             "all_day": False,
@@ -223,7 +246,7 @@ def _time_json(time: EventTime) -> dict[str, Any]:
     }
 
 
-def _time(value: dict[str, Any]) -> EventTime:
+def _time(value: _TimeJson) -> EventTime:
     if value["all_day"]:
         return AllDayRange(date.fromisoformat(value["starts"]), date.fromisoformat(value["ends"]))
     return TimedInterval(

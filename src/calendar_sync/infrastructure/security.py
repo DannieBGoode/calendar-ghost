@@ -19,11 +19,23 @@ class InvalidMasterKey(ValueError):
 def _master_key_bytes(encoded_key: str) -> bytes:
     try:
         key = base64.urlsafe_b64decode(encoded_key.encode())
-    except Exception as error:
+    except ValueError as error:
         raise InvalidMasterKey("master key must be URL-safe base64") from error
     if len(key) != 32:
         raise InvalidMasterKey("master key must decode to exactly 32 bytes")
     return key
+
+
+def _derived_key(master_key: str, purpose: bytes) -> bytes:
+    """A key for one purpose only, so a value made for one purpose is worthless in another."""
+    derivation = HKDF(algorithm=SHA256(), length=32, salt=None, info=purpose)
+    return derivation.derive(_master_key_bytes(master_key))
+
+
+def _authenticated(key: bytes, value: object) -> str:
+    """The HMAC of `value` in one exact JSON form; stored digests depend on that form."""
+    framed = json.dumps(value, ensure_ascii=True, separators=(",", ":")).encode()
+    return hmac.new(key, framed, hashlib.sha256).hexdigest()
 
 
 class CredentialCipher:
@@ -55,10 +67,7 @@ class HistoryCipher:
     _VERSION = b"\x01"
 
     def __init__(self, encoded_master_key: str) -> None:
-        key = HKDF(
-            algorithm=SHA256(), length=32, salt=None, info=b"calendar-sync source history v1"
-        ).derive(_master_key_bytes(encoded_master_key))
-        self._cipher = AESGCM(key)
+        self._cipher = AESGCM(_derived_key(encoded_master_key, b"calendar-sync source history v1"))
 
     def seal(self, plaintext: str, context: str) -> bytes:
         nonce = secrets.token_bytes(12)
@@ -126,92 +135,51 @@ def identity_email_fingerprint(
     master_key: str, values: tuple[str, int, str, str, str, bool, str]
 ) -> str:
     """Authenticate effective identity mail configuration with a purpose-separated key."""
-    key = HKDF(
-        algorithm=SHA256(),
-        length=32,
-        salt=None,
-        info=b"calendar-sync identity email readiness v1",
-    ).derive(_master_key_bytes(master_key))
-    framed = json.dumps([1, values], ensure_ascii=True, separators=(",", ":")).encode()
-    return hmac.new(key, framed, hashlib.sha256).hexdigest()
+    key = _derived_key(master_key, b"calendar-sync identity email readiness v1")
+    return _authenticated(key, [1, values])
 
 
 class ResetAdmissionDigests:
     """Stable reset-only HMAC keys, independent of SMTP settings and other identity purposes."""
 
     def __init__(self, master_key: str) -> None:
-        self._key = HKDF(
-            algorithm=SHA256(),
-            length=32,
-            salt=None,
-            info=b"calendar-sync password reset admission v1",
-        ).derive(_master_key_bytes(master_key))
+        self._key = _derived_key(master_key, b"calendar-sync password reset admission v1")
 
     def digest(self, category: str, *values: str) -> str:
-        framed = json.dumps(
-            [1, category, values], ensure_ascii=True, separators=(",", ":")
-        ).encode()
-        return hmac.new(self._key, framed, hashlib.sha256).hexdigest()
+        return _authenticated(self._key, [1, category, values])
 
 
 class EmailChangeAdmissionDigests:
     """Stable email-change HMAC keys, independent of SMTP and other identity purposes."""
 
     def __init__(self, master_key: str) -> None:
-        self._key = HKDF(
-            algorithm=SHA256(),
-            length=32,
-            salt=None,
-            info=b"calendar-sync email change admission v1",
-        ).derive(_master_key_bytes(master_key))
+        self._key = _derived_key(master_key, b"calendar-sync email change admission v1")
 
     def digest(self, category: str, *values: str) -> str:
-        framed = json.dumps(
-            [1, category, values], ensure_ascii=True, separators=(",", ":")
-        ).encode()
-        return hmac.new(self._key, framed, hashlib.sha256).hexdigest()
+        return _authenticated(self._key, [1, category, values])
 
 
 class RegistrationAdmissionDigests:
     """Stable sign-up-only HMAC keys, independent of recovery and SMTP settings."""
 
     def __init__(self, master_key: str) -> None:
-        self._key = HKDF(
-            algorithm=SHA256(),
-            length=32,
-            salt=None,
-            info=b"calendar-sync registration admission v1",
-        ).derive(_master_key_bytes(master_key))
+        self._key = _derived_key(master_key, b"calendar-sync registration admission v1")
 
     def digest(self, category: str, *values: str) -> str:
-        framed = json.dumps(
-            [1, category, values], ensure_ascii=True, separators=(",", ":")
-        ).encode()
-        return hmac.new(self._key, framed, hashlib.sha256).hexdigest()
+        return _authenticated(self._key, [1, category, values])
 
 
 class ProviderSignInSecrets:
     """Purpose-separated OIDC derivation and authenticated sealed flow context."""
 
     def __init__(self, master_key: str) -> None:
-        self._key = HKDF(
-            algorithm=SHA256(),
-            length=32,
-            salt=None,
-            info=b"calendar-sync provider sign-in v1",
-        ).derive(_master_key_bytes(master_key))
+        self._key = _derived_key(master_key, b"calendar-sync provider sign-in v1")
         self._cipher = AESGCM(
-            HKDF(
-                algorithm=SHA256(),
-                length=32,
-                salt=None,
-                info=b"calendar-sync provider sign-in sealed context v1",
-            ).derive(_master_key_bytes(master_key))
+            _derived_key(master_key, b"calendar-sync provider sign-in sealed context v1")
         )
 
     def digest(self, category: str, *values: str) -> str:
-        framed = json.dumps([category, values], separators=(",", ":")).encode()
-        return hmac.new(self._key, framed, hashlib.sha256).hexdigest()
+        return _authenticated(self._key, [category, values])
 
     def nonce(self, state: str, provider: str) -> str:
         return self.digest("nonce", provider, state)

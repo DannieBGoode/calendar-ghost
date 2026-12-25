@@ -2,8 +2,7 @@
 
 import sqlite3
 from collections.abc import Iterator
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -14,9 +13,9 @@ from calendar_sync.infrastructure.persistence.migrations import initialize_datab
 from calendar_sync.infrastructure.persistence.registration import SqlitePasswordResetLinks
 from calendar_sync.infrastructure.persistence.users import SqliteSessions, SqliteUserDirectory
 from tests.adapters.test_user_migration import LATEST_VERSION
-from tests.adapters.test_users_store import FIRST, SECOND, MovableClock, SequentialIds
+from tests.adapters.test_users_store import FIRST, SECOND, SequentialIds
 from tests.contracts.persistence import CredentialPersistenceContract, CredentialPersistenceHarness
-from tests.helpers import NOW
+from tests.helpers import NOW, MovableClock
 from tests.identity_fakes import (
     MemoryCredentialChanges,
     MemoryResetLinks,
@@ -25,17 +24,9 @@ from tests.identity_fakes import (
 )
 
 
-@dataclass
-class ResetClock:
-    moment: datetime = NOW
-
-    def now(self) -> datetime:
-        return self.moment
-
-
 @pytest.fixture(params=["memory", "sqlite"])
 def credentials(request: pytest.FixtureRequest, tmp_path: Path) -> CredentialPersistenceHarness:
-    clock = ResetClock()
+    clock = MovableClock()
     if request.param == "sqlite":
         path = tmp_path / "reset.db"
         initialize_database(path)
@@ -61,10 +52,10 @@ class TestCredentialStores(CredentialPersistenceContract):
     pass
 
 
-def _sqlite_identity(tmp_path: Path) -> tuple[Path, ResetClock, CredentialPersistenceHarness]:
+def _sqlite_identity(tmp_path: Path) -> tuple[Path, MovableClock, CredentialPersistenceHarness]:
     path = tmp_path / "identity.db"
     initialize_database(path)
-    clock = ResetClock()
+    clock = MovableClock()
     users = SqliteUserDirectory(path)
     users.add(FIRST, "old-hash")
     users.add(SECOND, "other-hash")
@@ -192,10 +183,10 @@ def test_invitation_tokens_never_reset_credentials(tmp_path: Path) -> None:
     )
 
     path, clock, h = _sqlite_identity(tmp_path)
-    SqliteRegistrationSettings(path, MovableClock(NOW)).set_policy(
+    SqliteRegistrationSettings(path, MovableClock()).set_policy(
         RegistrationPolicy.INVITATION_ONLY, actor=FIRST.id, fingerprint=None
     )
-    invitation = SqliteInvitations(path, SequentialIds(), MovableClock(NOW)).issue(FIRST.id, NOW)
+    invitation = SqliteInvitations(path, SequentialIds(), MovableClock()).issue(FIRST.id, NOW)
     assert invitation is not None
     before = h.changes.current(FIRST.id)
     assert h.links.owner(invitation.token, clock.now()) is None
@@ -263,7 +254,7 @@ def test_reset_migration_fresh_upgrade_restart_and_legacy_revocation(
     if version:
         assert SqliteUserDirectory(path).password_hash(FIRST.id) == "preserved-hash"
         assert session is not None
-        assert SqliteSessions(path, ResetClock()).user_of(session.token) == FIRST.id
+        assert SqliteSessions(path, MovableClock()).user_of(session.token) == FIRST.id
 
 
 def test_reset_migration_rolls_back_on_fault(

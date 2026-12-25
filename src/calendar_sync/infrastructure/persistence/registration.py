@@ -9,7 +9,6 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from calendar_sync.application.identity.administration import AdministratorRequired
 from calendar_sync.application.identity.errors import ResetStorageUnavailable, UserDisabled
 from calendar_sync.application.identity.password_reset import PreparedPasswordReset
 from calendar_sync.application.identity.ports import IssuedLink, PendingInvitation
@@ -30,11 +29,19 @@ from calendar_sync.domain.access import (
     require_registration_change,
 )
 from calendar_sync.domain.registration import may_accept_invitation_directly, may_issue_invitation
-from calendar_sync.infrastructure.persistence.connections import BUSY_TIMEOUT_SECONDS, transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    BUSY_TIMEOUT_SECONDS,
+    sqlite_failures_as,
+    transaction,
+)
 from calendar_sync.infrastructure.persistence.credentials import revoke_resets
 from calendar_sync.infrastructure.persistence.email_change_records import revoke_email_changes
 from calendar_sync.infrastructure.persistence.registration_readiness import readiness_status
-from calendar_sync.infrastructure.persistence.users import insert_user
+from calendar_sync.infrastructure.persistence.users import (
+    active_administrator,
+    insert_user,
+    require_active_administrator,
+)
 from calendar_sync.infrastructure.security import token_hash
 
 _INVITATION_USABLE = "accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?"
@@ -44,11 +51,11 @@ _INVITATION_USABLE = "accepted_at IS NULL AND revoked_at IS NULL AND expires_at 
 def _registration_transaction(
     database: Path, *, timeout: float = BUSY_TIMEOUT_SECONDS
 ) -> Iterator[sqlite3.Connection]:
-    try:
-        with transaction(database, timeout=timeout) as connection:
-            yield connection
-    except sqlite3.Error:
-        raise RegistrationStorageUnavailable from None
+    with (
+        sqlite_failures_as(RegistrationStorageUnavailable),
+        transaction(database, timeout=timeout) as connection,
+    ):
+        yield connection
 
 
 class SqliteRegistrationSettings:
@@ -63,29 +70,20 @@ class SqliteRegistrationSettings:
     def set_policy(
         self, policy: RegistrationPolicy, *, actor: UserId, fingerprint: str | None
     ) -> None:
-        try:
-            with transaction(self._database_path, timeout=0.1) as connection:
-                connection.execute("BEGIN IMMEDIATE")
-                administrator = connection.execute(
-                    "SELECT 1 FROM users WHERE id = ? AND role = 'installation_administrator' "
-                    "AND state = 'active'",
-                    (actor.value,),
-                ).fetchone()
-                if administrator is None:
-                    raise AdministratorRequired("an active Installation Administrator is required")
-                users = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-                require_registration_change(policy, int(users))
-                if policy is RegistrationPolicy.OPEN:
-                    status = readiness_status(connection, fingerprint)
-                    if status.reason is not None:
-                        raise OpenRegistrationUnavailable(status.reason)
-                connection.execute(
-                    "UPDATE installation_settings SET registration_policy = ? WHERE singleton = 1",
-                    (policy.value,),
-                )
-                _revoke_registration(connection, policy, self._clock.now())
-        except sqlite3.Error:
-            raise RegistrationStorageUnavailable from None
+        with _registration_transaction(self._database_path, timeout=0.1) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            require_active_administrator(connection, actor)
+            users = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            require_registration_change(policy, int(users))
+            if policy is RegistrationPolicy.OPEN:
+                status = readiness_status(connection, fingerprint)
+                if status.reason is not None:
+                    raise OpenRegistrationUnavailable(status.reason)
+            connection.execute(
+                "UPDATE installation_settings SET registration_policy = ? WHERE singleton = 1",
+                (policy.value,),
+            )
+            _revoke_registration(connection, policy, self._clock.now())
 
     def return_to_setup(self, at: datetime) -> None:
         with transaction(self._database_path) as connection:
@@ -147,14 +145,9 @@ class SqliteInvitations:
             # Held from the checks to the insert, so an invitation issued while the last User
             # leaves is either revoked with the others or never issued.
             connection.execute("BEGIN IMMEDIATE")
-            administrator = connection.execute(
-                """
-                SELECT 1 FROM users
-                WHERE id = ? AND role = 'installation_administrator' AND state = 'active'
-                """,
-                (created_by.value,),
-            ).fetchone()
-            if administrator is None or not may_issue_invitation(_policy(connection)):
+            if not active_administrator(connection, created_by) or not may_issue_invitation(
+                _policy(connection)
+            ):
                 return None
             connection.execute(
                 """
@@ -241,11 +234,11 @@ class SqliteInvitations:
 
 @contextmanager
 def _reset_transaction(database: Path) -> Iterator[sqlite3.Connection]:
-    try:
-        with transaction(database, timeout=0.1) as connection:
-            yield connection
-    except sqlite3.Error:
-        raise ResetStorageUnavailable from None
+    with (
+        sqlite_failures_as(ResetStorageUnavailable),
+        transaction(database, timeout=0.1) as connection,
+    ):
+        yield connection
 
 
 class SqlitePasswordResetLinks:
@@ -257,13 +250,7 @@ class SqlitePasswordResetLinks:
     def issue(self, user_id: UserId, created_by: UserId, at: datetime) -> IssuedLink:
         with _reset_transaction(self._database_path) as connection:
             connection.execute("BEGIN IMMEDIATE")
-            administrator = connection.execute(
-                "SELECT 1 FROM users WHERE id = ? AND state = 'active' "
-                "AND role = 'installation_administrator'",
-                (created_by.value,),
-            ).fetchone()
-            if administrator is None:
-                raise AdministratorRequired("an active Installation Administrator is required")
+            require_active_administrator(connection, created_by)
             row = connection.execute(
                 "SELECT credential_revision FROM users WHERE id = ? AND state = 'active'",
                 (user_id.value,),
