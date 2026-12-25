@@ -124,11 +124,14 @@ class ShowIdentityEmail:
     def execute(self, actor: UserId) -> IdentityEmailStatus:
         require_administrator(self.users, actor)
         fingerprint = self.setup.fingerprint
+        # The time is stored before a test reads as accepted, so the state is read first: a test
+        # that ends in between is never answered as accepted without its time.
+        test_state = self.queue.state(actor)
         return IdentityEmailStatus(
             fingerprint is not None,
             self.setup.reason,
             self.tests.tested_at(fingerprint) if fingerprint is not None else None,
-            self.queue.state(actor),
+            test_state,
         )
 
 

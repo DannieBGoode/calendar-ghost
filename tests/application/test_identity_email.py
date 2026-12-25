@@ -1,6 +1,7 @@
 """Identity email admission and delivery never confuse queuing with readiness."""
 
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -101,6 +102,32 @@ def test_unconfigured_email_never_admits(tmp_path: Path) -> None:
     status = ShowIdentityEmail(users, tests, setup, queue).execute(FIRST.id)
     assert not status.configured
     assert status.tested_at is None
+
+
+def test_a_test_that_ends_while_its_status_is_read_is_never_accepted_without_a_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Web UI stops asking once a test is accepted, so it would never show the time."""
+    users, tests, queue, _ = services(tmp_path)
+    ended: list[bool] = []
+
+    def tested_at(_fingerprint: str) -> datetime | None:
+        answer = NOW if ended else None
+        ended.append(True)
+        return answer
+
+    def state(_actor: object) -> EmailTestState:
+        answer = EmailTestState.ACCEPTED if ended else EmailTestState.SENDING
+        ended.append(True)
+        return answer
+
+    monkeypatch.setattr(tests, "tested_at", tested_at)
+    monkeypatch.setattr(queue, "state", state)
+    show = ShowIdentityEmail(users, tests, IdentityEmailSetup("current", None), queue)
+
+    status = show.execute(FIRST.id)
+
+    assert (status.test_state, status.tested_at) != (EmailTestState.ACCEPTED, None)
 
 
 def test_admission_counts_before_queue_submission(tmp_path: Path) -> None:
