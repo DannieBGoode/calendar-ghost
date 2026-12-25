@@ -289,12 +289,17 @@ export function isKnownAppPath(pathname: string): boolean {
   )
 }
 
-export function isPlainLeftClick(event: {
-  button: number
-  metaKey: boolean
-  ctrlKey: boolean
-  shiftKey: boolean
-  altKey: boolean
-}): boolean {
+type LinkClick = { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }
+
+export function isPlainLeftClick(event: LinkClick): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+}
+
+/** A link's click handler: a plain click opens the page here; any other, such as a new tab, is the browser's. */
+export function openInApp(open: () => void) {
+  return (event: LinkClick & { preventDefault: () => void }) => {
+    if (!isPlainLeftClick(event)) return
+    event.preventDefault()
+    open()
+  }
 }

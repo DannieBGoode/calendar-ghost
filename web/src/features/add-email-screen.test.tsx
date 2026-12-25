@@ -10,12 +10,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { StaticI18nProvider } from "@/i18n/provider"
 import { pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
+import { jsonResponse, typeInto } from "@/lib/page-testing"
 
 let container: HTMLDivElement
 let root: Root | null = null
@@ -53,10 +48,7 @@ async function renderScreen(i18n: I18n) {
 
 async function addEmail(value: string) {
   const input = container.querySelector<HTMLInputElement>("input[type=email]")!
-  act(() => {
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
+  typeInto(input, value)
   await act(async () => {
     container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     await new Promise((resolve) => setTimeout(resolve, 0))

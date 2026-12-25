@@ -1,17 +1,10 @@
+import { browserStorage } from "@/lib/browser-storage"
+
 export const LOCALE_STORAGE_KEY = "calendar-sync-locale"
 /** Dev-only query value (`?locale=pseudo`) that shows every message accented and lengthened. */
 export const PSEUDO_LOCALE = "pseudo"
 
 type LocaleStorage = Pick<Storage, "getItem">
-
-function browserStorage(): LocaleStorage | null {
-  if (typeof window === "undefined") return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
 
 const base = (tag: string) => (tag.split("-")[0] ?? tag).toLowerCase()
 

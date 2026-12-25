@@ -5,7 +5,7 @@ import { PlanUsage } from "@/components/plan-usage"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/provider"
 import { api, type OwnPlan } from "@/lib/api"
-import { connectionsPath, isPlainLeftClick } from "@/lib/navigation"
+import { connectionsPath, openInApp } from "@/lib/navigation"
 import { ownPlanCard } from "@/lib/plan-usage"
 import { ownPlanShown } from "@/lib/plans"
 import { useNow } from "@/lib/use-now"
@@ -113,11 +113,7 @@ function OwnPlanCard({ plan, onOpenConnections }: { plan: OwnPlan; onOpenConnect
         noteLink={(text) => (
           <a
             href={connectionsPath()}
-            onClick={(event) => {
-              if (!isPlainLeftClick(event)) return
-              event.preventDefault()
-              onOpenConnections()
-            }}
+            onClick={openInApp(onOpenConnections)}
           >
             {text}
           </a>

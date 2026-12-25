@@ -14,7 +14,7 @@ import { UserOverviewDetails, type OwnPage } from "@/features/user-overview"
 import { useI18n } from "@/i18n/provider"
 import { api, ApiError, type Person, type RuleSummary, type UserOverview } from "@/lib/api"
 import { documentTitle } from "@/lib/brand"
-import { appPathForView, isPlainLeftClick } from "@/lib/navigation"
+import { appPathForView, openInApp } from "@/lib/navigation"
 import { AS_ADMINISTRATOR } from "@/lib/operator-overview"
 import { personName } from "@/lib/people"
 import { useNow } from "@/lib/use-now"
@@ -165,11 +165,7 @@ function BackToPeople({ href, onBack }: { href: string; onBack: () => void }) {
     <a
       className="person-back text-link"
       href={href}
-      onClick={(event) => {
-        if (!isPlainLeftClick(event)) return
-        event.preventDefault()
-        onBack()
-      }}
+      onClick={openInApp(onBack)}
     >
       <ArrowLeft aria-hidden="true" />
       {t("people.person.back")}

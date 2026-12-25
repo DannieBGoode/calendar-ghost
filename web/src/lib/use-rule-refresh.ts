@@ -1,15 +1,20 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { RULE_CHANGE_QUERIES, rulePreviewKey } from "@/lib/use-rule-commands"
 
-/** Refreshes a rule that changed in place, and every view a rule change affects. */
+/** Reads a changed rule again, and every view a rule change affects. */
+export async function refreshRule(queryClient: QueryClient, ruleId: string) {
+  await Promise.all(
+    [...RULE_CHANGE_QUERIES, ["rule", ruleId]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+  )
+}
+
+/** Refreshes a rule that changed in place, and forgets its preview. */
 export function useRuleInvalidation(ruleId: string) {
   const queryClient = useQueryClient()
   return async () => {
     queryClient.removeQueries({ queryKey: rulePreviewKey(ruleId) })
-    await Promise.all(
-      [...RULE_CHANGE_QUERIES, ["rule", ruleId]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-    )
+    await refreshRule(queryClient, ruleId)
   }
 }
 

@@ -19,7 +19,7 @@ import { api, type CalendarProvider, type Dashboard } from "@/lib/api"
 import {
   appPathForView,
   connectionsPath,
-  isPlainLeftClick,
+  openInApp,
   type OpenRule,
   type ViewChange,
 } from "@/lib/navigation"
@@ -110,11 +110,7 @@ function OnboardingSteps({
     <Button asChild>
       <a
         href={appPathForView("rules")}
-        onClick={(event) => {
-          if (!isPlainLeftClick(event)) return
-          event.preventDefault()
-          onViewChange("rules", { createRule })
-        }}
+        onClick={openInApp(() => onViewChange("rules", { createRule }))}
       >
         {label} <ArrowRight aria-hidden="true" />
       </a>
@@ -128,11 +124,7 @@ function OnboardingSteps({
         <Button asChild>
           <a
             href={connectionsPath()}
-            onClick={(event) => {
-              if (!isPlainLeftClick(event)) return
-              event.preventDefault()
-              onViewChange("settings", { settingsTab: "connections" })
-            }}
+            onClick={openInApp(() => onViewChange("settings", { settingsTab: "connections" }))}
           >
             {t("overview.health.action.reauthorizeInSettings")} <ArrowRight aria-hidden="true" />
           </a>

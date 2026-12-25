@@ -12,8 +12,7 @@ import type { I18n } from "@/i18n/translator"
 import type { ConnectedAccount, OwnPlan, RuleDetail, RulePreview } from "@/lib/api"
 import type { OpenRule } from "@/lib/navigation"
 import { RULE_CHANGE_QUERIES } from "@/lib/use-rule-commands"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { jsonResponse, settle } from "@/lib/page-testing"
 
 const account: ConnectedAccount = {
   id: "personal",
@@ -128,40 +127,26 @@ const zone = new Intl.DateTimeFormat("en-US", { timeZoneName: "shortGeneric" }).
 // An address may break after its "@", so each half is server text too.
 const FIXTURE_TEXT = ["Family", "Work", "Dentist", "Mum", "Busy (tentative)", "Busy", account.email, ...account.email.replace("@", "@ ").split(" "), "DA", zone, ...dateWords()]
 
-type Answer = { status: number; body: unknown }
-
-function jsonResponse({ status, body }: Answer): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
 let container: HTMLDivElement
 let root: Root | null = null
 let calls: string[] = []
 
-function mockFetch(previewAnswer: Answer, rule: RuleDetail = previewedRule, ownPlan: Answer = { status: 200, body: {} }) {
+function mockFetch(previewAnswer: Response, rule: RuleDetail = previewedRule, ownPlan: Response = jsonResponse({})) {
   calls = []
   vi.stubGlobal(
     "fetch",
     vi.fn((input: string | URL, init?: RequestInit) => {
       const path = String(input).split("?")[0] ?? ""
       calls.push(`${init?.method ?? "GET"} ${path}`)
-      if (path === "/api/v1/account/plan") return Promise.resolve(jsonResponse(ownPlan))
-      if (path === "/api/v1/accounts") return Promise.resolve(jsonResponse({ status: 200, body: [account] }))
-      if (path.endsWith("/calendars")) return Promise.resolve(jsonResponse({ status: 200, body: [] }))
-      if (path === "/api/v1/rules/rule-1/preview") return Promise.resolve(jsonResponse(previewAnswer))
-      if (path === "/api/v1/rules/rule-1/enable") return Promise.resolve(jsonResponse({ status: 200, body: { ...rule, state: "enabled" } }))
-      if (path === "/api/v1/rules/rule-1") return Promise.resolve(jsonResponse({ status: 200, body: rule }))
-      return Promise.resolve(jsonResponse({ status: 200, body: [] }))
+      if (path === "/api/v1/account/plan") return Promise.resolve(ownPlan)
+      if (path === "/api/v1/accounts") return Promise.resolve(jsonResponse([account]))
+      if (path.endsWith("/calendars")) return Promise.resolve(jsonResponse([]))
+      if (path === "/api/v1/rules/rule-1/preview") return Promise.resolve(previewAnswer)
+      if (path === "/api/v1/rules/rule-1/enable") return Promise.resolve(jsonResponse({ ...rule, state: "enabled" }))
+      if (path === "/api/v1/rules/rule-1") return Promise.resolve(jsonResponse(rule))
+      return Promise.resolve(jsonResponse([]))
     }),
   )
-}
-
-async function settle(times = 8) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
 }
 
 async function renderPreview(
@@ -204,7 +189,7 @@ afterEach(() => {
 
 describe("RulePreviewView", () => {
   it.each(["plans_off", "administrator", "unlimited"] as const)("shows pending release without a Plan link in held previews with %s", async (basis) => {
-    mockFetch({ status: 200, body: preview }, { ...previewedRule, state: "degraded", stop_cause: "plan_hold" }, { status: 200, body: { basis: basis === "unlimited" ? "plan" : basis, limits: basis === "unlimited" ? { rules: null } : null } })
+    mockFetch(jsonResponse(preview), { ...previewedRule, state: "degraded", stop_cause: "plan_hold" }, jsonResponse({ basis: basis === "unlimited" ? "plan" : basis, limits: basis === "unlimited" ? { rules: null } : null }))
     await renderPreview(testI18n())
     expect(container.querySelector("footer")?.textContent).toContain("Resumes at the next scheduled check.")
     expect(container.querySelector('footer a[href="/settings/account#your-plan"]')).toBeNull()
@@ -214,34 +199,34 @@ describe("RulePreviewView", () => {
   it("offers the chooser for a finite Plan and Your plan Retry after a failed read", async () => {
     const held: RuleDetail = { ...previewedRule, state: "degraded", stop_cause: "plan_hold" }
     const plan: Partial<OwnPlan> = { basis: "plan", limits: { rules: 1, connected_accounts: 2, integration_tokens: 0, sync_interval: "5_minutes" }, held_rules: 1 }
-    mockFetch({ status: 200, body: preview }, held, { status: 200, body: plan })
+    mockFetch(jsonResponse(preview), held, jsonResponse(plan))
     await renderPreview(testI18n())
     expect(container.querySelector('footer a[href="/settings/account#your-plan"]')?.textContent).toBe("Choose which rules sync")
     act(() => root?.unmount())
-    mockFetch({ status: 200, body: preview }, held, { status: 500, body: { detail: "Plan unavailable" } })
+    mockFetch(jsonResponse(preview), held, jsonResponse({ detail: "Plan unavailable" }, 500))
     await renderPreview(testI18n())
     expect(container.querySelector('footer a[href="/settings/account#your-plan"]')?.textContent).toBe("See your plan")
   })
 
   it("lets an ordinary rule Start in a free place while other rules are held", async () => {
-    mockFetch({ status: 200, body: preview }, { ...previewedRule, can_start: true, rule_limit: 1, held_rules: 2 })
+    mockFetch(jsonResponse(preview), { ...previewedRule, can_start: true, rule_limit: 1, held_rules: 2 })
     await renderPreview(testI18n())
     expect(button("Start syncing to Work").getAttribute("aria-disabled")).toBeNull()
     expect(container.querySelector("#rule-preview-start-note")).toBeNull()
   })
 
   it.each(["rule_not_executable", "plan_limit_reached"])("gives a newly read hold precedence over a stale Start refusal (%s)", async (code) => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     const answer = vi.mocked(fetch).getMockImplementation()
     let held = false
     vi.mocked(fetch).mockImplementation((input, init) => {
       const url = input instanceof Request ? input.url : input.toString()
       if (url.endsWith("/enable")) {
         held = true
-        return Promise.resolve(jsonResponse({ status: 409, body: { detail: "Cannot start", code, params: { reason: "rules_with_held", limit: 1, count: 1 } } }))
+        return Promise.resolve(jsonResponse({ detail: "Cannot start", code, params: { reason: "rules_with_held", limit: 1, count: 1 } }, 409))
       }
       if (held && url === "/api/v1/rules/rule-1") {
-        return Promise.resolve(jsonResponse({ status: 200, body: { ...previewedRule, state: "degraded", stop_cause: "plan_hold", can_start: false, held_rules: 2, rule_limit: 1 } }))
+        return Promise.resolve(jsonResponse({ ...previewedRule, state: "degraded", stop_cause: "plan_hold", can_start: false, held_rules: 2, rule_limit: 1 }))
       }
       return answer?.(input, init) ?? Promise.reject(new Error("no answer"))
     })
@@ -255,7 +240,7 @@ describe("RulePreviewView", () => {
   })
 
   it("retains held preview results and replaces Start and its capacity refusal with the hold", async () => {
-    mockFetch({ status: 200, body: preview }, { ...previewedRule, state: "degraded", stop_cause: "plan_hold", can_start: false, held_rules: 2, rule_limit: 1 })
+    mockFetch(jsonResponse(preview), { ...previewedRule, state: "degraded", stop_cause: "plan_hold", can_start: false, held_rules: 2, rule_limit: 1 })
     await renderPreview(testI18n())
     expect(container.textContent).toContain("Dentist")
     const footer = container.querySelector("footer")!
@@ -267,7 +252,7 @@ describe("RulePreviewView", () => {
   })
 
   it("shows each source event beside what the destination will hold", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     await renderPreview(testI18n())
 
     const text = container.textContent
@@ -306,7 +291,7 @@ describe("RulePreviewView", () => {
     const [dentist] = preview.items
     if (!dentist) throw new Error("no fixture")
     const items = [{ ...dentist, starts_at: later.toISOString(), ends_at: new Date(later.getTime() + 3_600_000).toISOString() }]
-    mockFetch({ status: 200, body: { ...preview, items } })
+    mockFetch(jsonResponse({ ...preview, items }))
     await renderPreview(testI18n())
 
     const headings = [...container.querySelectorAll(".rule-preview-day th")].map((each) => each.textContent)
@@ -315,7 +300,7 @@ describe("RulePreviewView", () => {
   })
 
   it("combines Show with kinds in one row that keeps its shape", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     await renderPreview(testI18n())
     const options = () => [...container.querySelectorAll(".rule-preview-filters button")].length
     const before = options()
@@ -337,7 +322,7 @@ describe("RulePreviewView", () => {
   })
 
   it("moves the Show choice with the arrow keys, as one tab stop", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     await renderPreview(testI18n())
 
     const all = button("All 2")
@@ -351,11 +336,11 @@ describe("RulePreviewView", () => {
   })
 
   it("puts Refresh in Start's place when the rule changed since the preview", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     const answer = vi.mocked(fetch).getMockImplementation()
     vi.mocked(fetch).mockImplementation((input, init) =>
       (input instanceof Request ? input.url : input.toString()).endsWith("/enable")
-        ? Promise.resolve(jsonResponse({ status: 409, body: { detail: "changed", code: "rule_not_executable", params: {} } }))
+        ? Promise.resolve(jsonResponse({ detail: "changed", code: "rule_not_executable", params: {} }, 409))
         : (answer?.(input, init) ?? Promise.reject(new Error("no answer"))),
     )
     await renderPreview(testI18n())
@@ -369,7 +354,7 @@ describe("RulePreviewView", () => {
   })
 
   it("names the decision's effect when the rule copies details", async () => {
-    mockFetch({ status: 200, body: preview }, { ...previewedRule, privacy_policy: "copy_details" })
+    mockFetch(jsonResponse(preview), { ...previewedRule, privacy_policy: "copy_details" })
     await renderPreview(testI18n())
 
     expect(button("Start syncing and share details with Work")).toBeTruthy()
@@ -377,7 +362,7 @@ describe("RulePreviewView", () => {
   })
 
   it("discloses where guest names and email addresses will be visible", async () => {
-    mockFetch({ status: 200, body: preview }, { ...previewedRule, privacy_policy: "copy_details", include_guest_list: true })
+    mockFetch(jsonResponse(preview), { ...previewedRule, privacy_policy: "copy_details", include_guest_list: true })
     await renderPreview(testI18n())
     expect(container.querySelector(".rule-preview-privacy")?.textContent).toContain(
       "Anyone who can read event details in Work can see titles, descriptions, locations, and any guest names and email addresses",
@@ -385,7 +370,7 @@ describe("RulePreviewView", () => {
   })
 
   it("keeps the filters through a refresh, and drops the old numbers when one fails", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     await renderPreview(testI18n())
     act(() => button("Not synced 1").click())
 
@@ -393,7 +378,7 @@ describe("RulePreviewView", () => {
     await settle()
     expect(button("Not synced 1").getAttribute("aria-checked")).toBe("true")
 
-    mockFetch({ status: 503, body: { detail: "down", code: "provider_failed", params: { kind: "unavailable", provider: "google" } } })
+    mockFetch(jsonResponse({ detail: "down", code: "provider_failed", params: { kind: "unavailable", provider: "google" } }, 503))
     act(() => button("Refresh").click())
     await settle()
     const footer = container.querySelector(".rule-preview-footer")?.textContent ?? ""
@@ -405,7 +390,7 @@ describe("RulePreviewView", () => {
   })
 
   it("starts syncing and returns to the rule", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     const onOpenRule = vi.fn()
     await renderPreview(testI18n(), onOpenRule)
 
@@ -417,7 +402,7 @@ describe("RulePreviewView", () => {
   })
 
   it("keeps Start unavailable, with the plan's refusal and a link to Your plan, when the rule may not start", async () => {
-    mockFetch({ status: 200, body: preview }, { ...previewedRule, can_start: false, rule_limit: 3 })
+    mockFetch(jsonResponse(preview), { ...previewedRule, can_start: false, rule_limit: 3 })
     await renderPreview(testI18n())
 
     const start = button("Start syncing to Work")
@@ -433,7 +418,7 @@ describe("RulePreviewView", () => {
   })
 
   it("explains real capacity steps without suggesting this ordinary previewed rule can be chosen", async () => {
-    mockFetch({ status: 200, body: preview }, { ...previewedRule, can_start: false, rule_limit: 1, held_rules: 2 })
+    mockFetch(jsonResponse(preview), { ...previewedRule, can_start: false, rule_limit: 1, held_rules: 2 })
     await renderPreview(testI18n())
 
     const start = button("Start syncing to Work")
@@ -448,7 +433,7 @@ describe("RulePreviewView", () => {
   })
 
   it("offers Start with nothing about the plan when the rule may start", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     await renderPreview(testI18n())
 
     expect(button("Start syncing to Work").getAttribute("aria-disabled")).toBeNull()
@@ -459,7 +444,7 @@ describe("RulePreviewView", () => {
   it("reads the rule again on return, so a rule paused elsewhere meanwhile frees Start", async () => {
     // The app keeps answers fresh for 30 seconds; the rule's details were read as the preview ended.
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
-    mockFetch({ status: 200, body: preview }, { ...previewedRule, can_start: false, rule_limit: 1 })
+    mockFetch(jsonResponse(preview), { ...previewedRule, can_start: false, rule_limit: 1 })
     await renderPreview(testI18n(), undefined, queryClient)
     expect(button("Start syncing to Work").getAttribute("aria-disabled")).toBe("true")
 
@@ -469,7 +454,7 @@ describe("RulePreviewView", () => {
     await act(() =>
       Promise.all([...RULE_CHANGE_QUERIES, ["rule", "other"]].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
     )
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     await renderPreview(testI18n(), undefined, queryClient)
 
     expect(calls).toContain("GET /api/v1/rules/rule-1")
@@ -479,7 +464,7 @@ describe("RulePreviewView", () => {
   })
 
   it("says what the plan allows, not to try again, when Start meets the rule limit", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     const answer = vi.mocked(fetch).getMockImplementation()
     const refusal = {
       detail: "the plan's limit of 2 rules is reached",
@@ -492,10 +477,10 @@ describe("RulePreviewView", () => {
       const url = input instanceof Request ? input.url : input.toString()
       if (url.endsWith("/enable")) {
         refused = true
-        return Promise.resolve(jsonResponse({ status: 409, body: refusal }))
+        return Promise.resolve(jsonResponse(refusal, 409))
       }
       if (refused && url === "/api/v1/rules/rule-1") {
-        return Promise.resolve(jsonResponse({ status: 200, body: { ...previewedRule, can_start: false, rule_limit: 2 } }))
+        return Promise.resolve(jsonResponse({ ...previewedRule, can_start: false, rule_limit: 2 }))
       }
       return answer?.(input, init) ?? Promise.reject(new Error("no answer"))
     })
@@ -514,7 +499,7 @@ describe("RulePreviewView", () => {
   })
 
   it("leaves no text untranslated when the plan refuses Start", async () => {
-    mockFetch({ status: 200, body: preview }, { ...previewedRule, can_start: false, rule_limit: 3 })
+    mockFetch(jsonResponse(preview), { ...previewedRule, can_start: false, rule_limit: 3 })
     await renderPreview(pseudoI18n())
 
     expect(container.querySelector("#rule-preview-start-note")).not.toBeNull()
@@ -522,7 +507,7 @@ describe("RulePreviewView", () => {
   })
 
   it("points at the account to reauthorize when the preview could not read it", async () => {
-    mockFetch({ status: 424, body: { detail: "denied", code: "provider_failed", params: { kind: "authentication", provider: "google" } } })
+    mockFetch(jsonResponse({ detail: "denied", code: "provider_failed", params: { kind: "authentication", provider: "google" } }, 424))
     await renderPreview(testI18n())
 
     expect(container.querySelector("[role=alert]")?.textContent).toContain("Reauthorize account")
@@ -537,7 +522,7 @@ describe("RulePreviewView", () => {
     // Found by /qa on 2026-10-13
     const lastWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6, 19)
     const past = { ...preview.items[0], source_event_id: "book-club", title: "Book club", starts_at: lastWeek.toISOString(), ends_at: lastWeek.toISOString() }
-    mockFetch({ status: 200, body: { ...preview, items: [past, ...preview.items] } })
+    mockFetch(jsonResponse({ ...preview, items: [past, ...preview.items] }))
     await renderPreview(testI18n())
 
     const toggle = container.querySelector(".rule-preview-earlier-toggle")
@@ -546,7 +531,7 @@ describe("RulePreviewView", () => {
 
   it("shows that it is reading, in the results, with a line that moves on as seconds pass", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     const answer = vi.mocked(fetch).getMockImplementation()
     let finish: (response: Response) => void = () => undefined
     vi.mocked(fetch).mockImplementation((input, init) =>
@@ -573,7 +558,7 @@ describe("RulePreviewView", () => {
     })
     expect(status()?.textContent).toBe("Reading Family…15 seconds so far. Large calendars can take up to a minute.")
 
-    finish(jsonResponse({ status: 200, body: preview }))
+    finish(jsonResponse(preview))
     await settle()
     expect(status()).toBeNull()
     vi.useRealTimers()
@@ -583,7 +568,7 @@ describe("RulePreviewView", () => {
   // press of the panel's waiting Refresh left focus on a button that then went away.
   // Found by /qa on 2026-10-15
   it("keeps a failed first read's panel while Refresh retries it", async () => {
-    mockFetch({ status: 503, body: { detail: "down", code: "provider_failed", params: { kind: "unavailable", provider: "google" } } })
+    mockFetch(jsonResponse({ detail: "down", code: "provider_failed", params: { kind: "unavailable", provider: "google" } }, 503))
     await renderPreview(testI18n())
     const answer = vi.mocked(fetch).getMockImplementation()
     vi.mocked(fetch).mockImplementation((input, init) =>
@@ -604,7 +589,7 @@ describe("RulePreviewView", () => {
   })
 
   it("says it is reading above the last results while Refresh reads", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     await renderPreview(testI18n())
     const answer = vi.mocked(fetch).getMockImplementation()
     vi.mocked(fetch).mockImplementation((input, init) =>
@@ -625,7 +610,7 @@ describe("RulePreviewView", () => {
   it("counts every date of a series a new rule adds as added or not synced", async () => {
     // Regression: a new rule's preview said it would update, remove, and leave up to date events
     // it had never written, because a run fixes a new series' changed dates after writing it.
-    mockFetch({ status: 200, body: { ...preview, items: [...preview.items, ...seriesItems("create")] } })
+    mockFetch(jsonResponse({ ...preview, items: [...preview.items, ...seriesItems("create")] }))
     await renderPreview(testI18n())
 
     const footer = container.querySelector(".rule-preview-counts")?.textContent ?? ""
@@ -638,7 +623,7 @@ describe("RulePreviewView", () => {
   })
 
   it("keeps updates, removals, and current dates for a series the destination already has", async () => {
-    mockFetch({ status: 200, body: { ...preview, items: [...preview.items, ...seriesItems("ignore")] } })
+    mockFetch(jsonResponse({ ...preview, items: [...preview.items, ...seriesItems("ignore")] }))
     await renderPreview(testI18n())
 
     const footer = container.querySelector(".rule-preview-counts")?.textContent ?? ""
@@ -646,7 +631,7 @@ describe("RulePreviewView", () => {
   })
 
   it("leaves no text untranslated", async () => {
-    mockFetch({ status: 200, body: preview })
+    mockFetch(jsonResponse(preview))
     await renderPreview(pseudoI18n())
 
     expect(untranslatedText(container, FIXTURE_TEXT)).toEqual([])

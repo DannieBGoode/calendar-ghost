@@ -11,8 +11,7 @@ import { StaticI18nProvider } from "@/i18n/provider"
 import { dateWords, pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
 import type { CalendarProvider, ConnectedAccount, Dashboard, OwnPlan, RecentChange, RuleSummary, ServerProblem } from "@/lib/api"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { jsonResponse, settle } from "@/lib/page-testing"
 
 // Every relative time below is a few seconds before "now", so `format.relative` always resolves to
 // the catalog's "just now" message instead of a raw Intl.RelativeTimeFormat string such as
@@ -193,11 +192,7 @@ type Scenario = {
   ownPlan?: OwnPlan | "unreadable"
 }
 
-function jsonResponse(body: unknown): Response {
-  return { ok: true, status: 200, json: () => Promise.resolve(body) } as Response
-}
-
-const planUnreadable = { ok: false, status: 500, json: () => Promise.resolve({ detail: "database is locked" }) } as Response
+const planUnreadable = jsonResponse({ detail: "database is locked" }, 500)
 
 function mockFetch(scenario: Scenario) {
   const responses: Record<string, unknown> = {
@@ -234,14 +229,6 @@ afterEach(() => {
   container.remove()
   vi.restoreAllMocks()
 })
-
-async function settle(times = 6) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
 
 async function renderOverview(i18n: I18n, scenario: Scenario) {
   mockFetch(scenario)

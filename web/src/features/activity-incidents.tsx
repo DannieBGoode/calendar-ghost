@@ -1,6 +1,6 @@
 import { ArrowRight, CircleCheck, TriangleAlert } from "lucide-react"
 import { skipToken, useQuery } from "@tanstack/react-query"
-import { useRef, type MouseEvent } from "react"
+import { useRef } from "react"
 
 import { GhostMark } from "@/components/ghost-mark"
 import { Badge } from "@/components/ui/badge"
@@ -11,7 +11,7 @@ import { formatRunTime } from "@/lib/activity"
 import { ruleNames, type RuleContext } from "@/lib/activity-rule-context"
 import { api, type Incident } from "@/lib/api"
 import type { IncidentStep } from "@/lib/incidents"
-import { appPathForIncident, isPlainLeftClick } from "@/lib/navigation"
+import { appPathForIncident, openInApp } from "@/lib/navigation"
 
 type IncidentProps = { incident: Incident; context: RuleContext }
 
@@ -191,11 +191,6 @@ function IncidentRow({
   const { i18n } = context
   const { t } = i18n
   const StateIcon = incident.state === "open" ? TriangleAlert : CircleCheck
-  const follow = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!isPlainLeftClick(event)) return
-    event.preventDefault()
-    onSelect(incident)
-  }
   return (
     <tr
       role="row"
@@ -215,7 +210,7 @@ function IncidentRow({
           className="incident-link"
           data-incident-link={incident.id}
           aria-current={selected ? "true" : undefined}
-          onClick={follow}
+          onClick={openInApp(() => onSelect(incident))}
         >
           <StateIcon className="incident-state-icon" aria-hidden="true" />
           <span>{incidentText(i18n, incident)}</span>

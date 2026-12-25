@@ -12,8 +12,7 @@ import { pseudoI18n, testI18n } from "@/i18n/testing"
 import { untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
 import type { Dashboard, UserOverview } from "@/lib/api"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { jsonResponse, openAt, settle, typeInto } from "@/lib/page-testing"
 
 const dashboard: Dashboard = {
   status: "setup",
@@ -68,10 +67,6 @@ const RESPONSES: Record<string, unknown> = {
   "/api/v1/integration-tokens": [],
 }
 
-function jsonResponse(body: unknown): Response {
-  return { ok: true, status: 200, json: () => Promise.resolve(body) } as Response
-}
-
 let container: HTMLDivElement
 let root: Root | null = null
 
@@ -96,14 +91,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function settle(times = 6) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
-
 async function renderApp(i18n: I18n) {
   root = createRoot(container)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -124,9 +111,8 @@ async function renderApp(i18n: I18n) {
 
 describe("App", () => {
   it.each([["/sign-up", "Create account"], ["/verify-email#proof", "Finish creating your account"]])("opens %s before the session gate", async (path, heading) => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL(`http://localhost:8000${path}`)
+    openAt(`http://localhost:8000${path}`)
     try {
       RESPONSES["/api/v1/setup"] = { administrator_configured: true, public_registration_available: true }
       RESPONSES["/api/v1/registrations/check"] = { usable: true, email: "robin@example.test" }
@@ -136,7 +122,7 @@ describe("App", () => {
     } finally {
       RESPONSES["/api/v1/setup"] = { administrator_configured: true }
       delete RESPONSES["/api/v1/registrations/check"]
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
@@ -157,9 +143,8 @@ describe("App", () => {
   })
 
   it("opens an invitation before any session, and the signed-in app once it is accepted", async () => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL("http://localhost:8000/invitation#inv_synthetic")
+    openAt("http://localhost:8000/invitation#inv_synthetic")
     try {
       RESPONSES["/api/v1/invitations/check"] = { usable: true }
       const { container } = await renderApp(testI18n())
@@ -167,14 +152,13 @@ describe("App", () => {
       expect(container.querySelector("header")).toBeNull()
     } finally {
       delete RESPONSES["/api/v1/invitations/check"]
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
   it("opens email recovery before any session, even when already signed in", async () => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL("http://localhost:8000/forgot-password")
+    openAt("http://localhost:8000/forgot-password")
     try {
       RESPONSES["/api/v1/setup"] = { administrator_configured: true, password_reset_available: true }
       await renderApp(testI18n())
@@ -183,21 +167,20 @@ describe("App", () => {
       expect(container.querySelector("input[type=email]")).not.toBeNull()
     } finally {
       RESPONSES["/api/v1/setup"] = { administrator_configured: true }
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
   it("opens a password reset link before any session", async () => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL("http://localhost:8000/password-reset#reset_synthetic")
+    openAt("http://localhost:8000/password-reset#reset_synthetic")
     try {
       RESPONSES["/api/v1/password-resets/check"] = { usable: true }
       const { container } = await renderApp(testI18n())
       expect(container.querySelector("h1")?.textContent).toBe("Choose a new password")
     } finally {
       delete RESPONSES["/api/v1/password-resets/check"]
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
@@ -206,9 +189,8 @@ describe("App", () => {
     // Google's return from before Settings had tabs still opens Connections.
     ["/settings?oauth=connected&provider=google&account=acct-a", "/settings"],
   ])("lands on Connections with the connection outcome when Google returns to %s", async (arrival, settled) => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL(`http://localhost:8000${arrival}`)
+    openAt(`http://localhost:8000${arrival}`)
     try {
       const { container } = await renderApp(testI18n())
       expect(container.querySelector(".oauth-feedback h2")?.textContent).toBe("Google account connected")
@@ -220,14 +202,13 @@ describe("App", () => {
       // Dropping the outcome does not move Settings to another tab.
       expect(container.querySelector("nav.page-tabs [aria-current='page']")?.textContent).toBe("Connections")
     } finally {
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
   it("opens Settings at Your account, and a tab at its own address without reloading, following back and forward", async () => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL("http://localhost:8000/settings")
+    openAt("http://localhost:8000/settings")
     try {
       const { container } = await renderApp(testI18n())
       expect([...container.querySelectorAll("nav.page-tabs a")].map((tab) => tab.textContent)).toEqual([
@@ -261,14 +242,13 @@ describe("App", () => {
       await settle()
       expect(container.querySelector("nav.page-tabs [aria-current='page']")?.textContent).toBe("Your account")
     } finally {
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
   it("returns to the sign-in screen after you delete your own account", async () => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL("http://localhost:8000/settings/account")
+    openAt("http://localhost:8000/settings/account")
     let signedIn = true
     const user = { id: "user-robin", email: "robin@example.test", role: "user", notify_by_email: true, instant_sync: true, instant_sync_availability: "on", instant_sync_help: null, language: null }
     vi.stubGlobal(
@@ -292,10 +272,7 @@ describe("App", () => {
       const { container } = await renderApp(testI18n())
       act(() => container.querySelector<HTMLButtonElement>("#own-delete-toggle")!.click())
       const password = container.querySelector<HTMLInputElement>("#own-delete-password")!
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(password, "a very long password")
-        password.dispatchEvent(new Event("input", { bubbles: true }))
-      })
+      typeInto(password, "a very long password")
       const confirm = container.querySelector<HTMLButtonElement>("#own-delete-confirmation .confirmation-actions button:last-child")!
       act(() => confirm.click())
       await settle(12)
@@ -303,14 +280,13 @@ describe("App", () => {
       expect(container.querySelector("header")).toBeNull()
       expect(container.querySelector(".auth-shell")).not.toBeNull()
     } finally {
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
   it("returns to setup after the last person here deletes their own account", async () => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL("http://localhost:8000/settings/account")
+    openAt("http://localhost:8000/settings/account")
     let remaining = true
     const user = { id: "user-dana", email: "dana@example.test", role: "installation_administrator", notify_by_email: true, instant_sync: true, instant_sync_availability: "on", instant_sync_help: null, language: null }
     vi.stubGlobal(
@@ -338,10 +314,7 @@ describe("App", () => {
       act(() => container.querySelector<HTMLButtonElement>("#own-delete-toggle")!.click())
       expect(container.querySelector("#own-delete-confirmation p")?.textContent).toContain("You are the last person here.")
       const password = container.querySelector<HTMLInputElement>("#own-delete-password")!
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(password, "a very long password")
-        password.dispatchEvent(new Event("input", { bubbles: true }))
-      })
+      typeInto(password, "a very long password")
       const confirm = container.querySelector<HTMLButtonElement>("#own-delete-confirmation .confirmation-actions button:last-child")!
       act(() => confirm.click())
       await settle(12)
@@ -349,19 +322,18 @@ describe("App", () => {
       expect(container.querySelector("header")).toBeNull()
       expect(container.querySelector(".auth-shell h1")?.textContent).toBe("Your calendars, under your control.")
     } finally {
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
   it("returns to the sign-in screen after you sign out", async () => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL("http://localhost:8000/settings")
+    openAt("http://localhost:8000/settings")
     const user = { id: "user-robin", email: "robin@example.test", role: "user", notify_by_email: true, instant_sync: true, instant_sync_availability: "on", instant_sync_help: null, language: null }
     const signedIn = { authenticated: true, user, installation_sends_email: false }
     const signedOut = { authenticated: false, user: null, installation_sends_email: false }
     let session: object = signedIn
-    const refused = { ok: false, status: 401, json: () => Promise.resolve({}) } as Response
+    const refused = jsonResponse({}, 401)
     vi.stubGlobal(
       "fetch",
       vi.fn((input: string | URL, init?: RequestInit) => {
@@ -382,14 +354,13 @@ describe("App", () => {
       expect(container.querySelector("header")).toBeNull()
       expect(container.querySelector(".auth-shell input[type=email]")).not.toBeNull()
     } finally {
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
   it("drops the previous User's records and revealed token when another User signs in", async () => {
-    const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
     const address = window.location.href
-    page.happyDOM.setURL("http://localhost:8000/settings/connections")
+    openAt("http://localhost:8000/settings/connections")
     const people = {
       a: { id: "user-a", email: "alex@example.test", role: "user", notify_by_email: true, instant_sync: true, instant_sync_availability: "on", instant_sync_help: null, language: null },
       b: { id: "user-b", email: "blake@example.test", role: "user", notify_by_email: true, instant_sync: true, instant_sync_availability: "on", instant_sync_help: null, language: null },
@@ -432,10 +403,7 @@ describe("App", () => {
       const { container, queryClient } = await renderApp(testI18n())
       act(() => container.querySelector<HTMLButtonElement>("[aria-labelledby='integrations-title'] .group-summary")!.click())
       const name = container.querySelector<HTMLInputElement>("#integration-name")!
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, "Alex agent")
-        name.dispatchEvent(new Event("input", { bubbles: true }))
-      })
+      typeInto(name, "Alex agent")
       act(() => {
         name.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
       })
@@ -464,7 +432,7 @@ describe("App", () => {
       expect(container.textContent).toContain("blake.calendar@example.test")
       expect(container.innerHTML).not.toContain("cgs_alex-secret-shown-once")
     } finally {
-      page.happyDOM.setURL(address)
+      openAt(address)
     }
   })
 
@@ -485,7 +453,6 @@ describe("People", () => {
     instant_sync_help: null,
     language: null,
   }
-  const page = window as typeof window & { happyDOM: { setURL: (url: string) => void } }
   let address: string
   let requested: string[]
 
@@ -494,7 +461,7 @@ describe("People", () => {
   })
 
   afterEach(() => {
-    page.happyDOM.setURL(address)
+    openAt(address)
   })
 
   function serveAs(role: string, policy: "only_me" | "invitation_only", hints: unknown[] = []) {
@@ -556,7 +523,7 @@ describe("People", () => {
   }
 
   it("is offered to an administrator while people can join, and opens at its own address", async () => {
-    page.happyDOM.setURL("http://localhost:8000/overview")
+    openAt("http://localhost:8000/overview")
     serveAs("installation_administrator", "invitation_only")
     const { container } = await renderApp(testI18n())
     expect(navLabels()).toEqual(["Overview", "Rules", "Activity", "People", "Settings"])
@@ -575,7 +542,7 @@ describe("People", () => {
   })
 
   it("flags People when something only the administrator can fix needs them", async () => {
-    page.happyDOM.setURL("http://localhost:8000/overview")
+    openAt("http://localhost:8000/overview")
     serveAs("installation_administrator", "invitation_only", [
       { kind: "shared_cause", cause: "api_disabled", users: 1, anchor: "the-google-calendar-api-is-turned-off" },
     ])
@@ -589,7 +556,7 @@ describe("People", () => {
   })
 
   it("does not flag People for what people fix themselves", async () => {
-    page.happyDOM.setURL("http://localhost:8000/overview")
+    openAt("http://localhost:8000/overview")
     serveAs("installation_administrator", "invitation_only")
     const { container } = await renderApp(testI18n())
 
@@ -597,7 +564,7 @@ describe("People", () => {
   })
 
   it("opens a person's page at its own address, and returns to People", async () => {
-    page.happyDOM.setURL(`http://localhost:8000/people/${administrator.id}`)
+    openAt(`http://localhost:8000/people/${administrator.id}`)
     serveAs("installation_administrator", "invitation_only")
     const { container } = await renderApp(testI18n())
     expect(container.querySelector("main h1")?.textContent).toBe(`${administrator.email}You`)
@@ -615,7 +582,7 @@ describe("People", () => {
   })
 
   it("returns from a person to the same filtered list and their row (review on PR 68)", async () => {
-    page.happyDOM.setURL("http://localhost:8000/people?state=active&sort=email")
+    openAt("http://localhost:8000/people?state=active&sort=email")
     serveAs("installation_administrator", "invitation_only")
     const { container } = await renderApp(testI18n())
     const click = (element: Element) =>
@@ -634,7 +601,7 @@ describe("People", () => {
   })
 
   it("opens Plans at its own address, as a tab of People", async () => {
-    page.happyDOM.setURL("http://localhost:8000/people/plans")
+    openAt("http://localhost:8000/people/plans")
     serveAs("installation_administrator", "invitation_only")
     const { container } = await renderApp(testI18n())
     expect(window.location.pathname).toBe("/people/plans")
@@ -648,7 +615,7 @@ describe("People", () => {
   })
 
   it("opens New plan's panel at its own address, and Back closes it", async () => {
-    page.happyDOM.setURL("http://localhost:8000/people/plans/new")
+    openAt("http://localhost:8000/people/plans/new")
     serveAs("installation_administrator", "invitation_only")
     const { container } = await renderApp(testI18n())
     expect(window.location.pathname).toBe("/people/plans/new")
@@ -665,7 +632,7 @@ describe("People", () => {
   })
 
   it("opens a new plan's People tab from its toast after People's other tab replaced Plans, with focus on the panel's title", async () => {
-    page.happyDOM.setURL("http://localhost:8000/people/plans/new")
+    openAt("http://localhost:8000/people/plans/new")
     serveAs("installation_administrator", "invitation_only")
     const team = {
       key: "team",
@@ -696,10 +663,7 @@ describe("People", () => {
     })
     const { container } = await renderApp(testI18n())
     const name = container.querySelector<HTMLInputElement>("#plan-new-name")!
-    act(() => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(name, "Team")
-      name.dispatchEvent(new Event("input", { bubbles: true }))
-    })
+    typeInto(name, "Team")
     await act(async () => {
       name.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
       await new Promise((resolve) => setTimeout(resolve, 0))
@@ -728,14 +692,11 @@ describe("People", () => {
   })
 
   it("asks before Back or another page drops a new plan's changes, and goes there once they are discarded", async () => {
-    page.happyDOM.setURL("http://localhost:8000/people/plans/new")
+    openAt("http://localhost:8000/people/plans/new")
     serveAs("installation_administrator", "invitation_only")
     const { container } = await renderApp(testI18n())
     const name = container.querySelector<HTMLInputElement>("#plan-new-name")!
-    act(() => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(name, "Team")
-      name.dispatchEvent(new Event("input", { bubbles: true }))
-    })
+    typeInto(name, "Team")
     await settle()
     const question = () => container.querySelector(".plan-panel-question")
     const choice = (label: string) =>
@@ -781,7 +742,7 @@ describe("People", () => {
   })
 
   it("keeps People reachable after an Invitation admits a new User under Only Me", async () => {
-    page.happyDOM.setURL("http://localhost:8000/people")
+    openAt("http://localhost:8000/people")
     serveAs("installation_administrator", "only_me")
     const served = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation((input, init) => input === "/api/v1/registration" ? Promise.resolve(jsonResponse({ policy: "only_me", only_me_available: false })) : served(input, init))
@@ -791,7 +752,7 @@ describe("People", () => {
   })
 
   it.each([false, true])("keeps Only Me Invitation controls reachable only with live Invitations: %s", async live => {
-    page.happyDOM.setURL("http://localhost:8000/people/invitations")
+    openAt("http://localhost:8000/people/invitations")
     serveAs("installation_administrator", "only_me")
     const served = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation((input, init) => input === "/api/v1/invitations" ? Promise.resolve(jsonResponse(live ? [{ id: "live-invitation", created_at: "2026-10-01T00:00:00Z", expires_at: "2099-01-01T00:00:00Z" }] : [])) : served(input, init))
@@ -810,7 +771,7 @@ describe("People", () => {
     ["someone who is not an administrator", "/people/plans", "user", "invitation_only"],
     ["an administrator under Only me", "/people/plans", "installation_administrator", "only_me"],
   ] as const)("is hidden from %s, and %s falls back to Overview", async (_who, path, role, policy) => {
-    page.happyDOM.setURL(`http://localhost:8000${path}`)
+    openAt(`http://localhost:8000${path}`)
     serveAs(role, policy)
     const { container } = await renderApp(testI18n())
     expect(navLabels()).toEqual(["Overview", "Rules", "Activity", "Settings"])

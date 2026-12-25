@@ -22,10 +22,9 @@ import type {
   PlansOverview,
   SessionStatus,
 } from "@/lib/api"
+import { type Answer, type Call, click, jsonResponse, NO_CONTENT, openAt, serveApi, settle, typeInto } from "@/lib/page-testing"
 
 import { PeopleView } from "./people-page"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const ORIGIN = "http://localhost:8000"
 // A few seconds ago, so relative times read "just now" from the catalog rather than from Intl.
@@ -50,10 +49,6 @@ const session: SessionStatus = {
   authenticated: true,
   installation_sends_email: true,
   user: { id: me.id, email: me.email, role: "installation_administrator", notify_by_email: true, instant_sync: true, instant_sync_availability: "on", instant_sync_help: null, language: null },
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
 }
 
 /** What the Operator Overview says of someone with nothing set up yet. */
@@ -154,7 +149,6 @@ const health: InstallationHealthReport = {
   hints: [],
 }
 
-type Call = { method: string; path: string; query: URLSearchParams; body: unknown }
 type Scenario = {
   /** The page's path, `/people` unless given. */
   path?: string
@@ -169,13 +163,14 @@ type Scenario = {
 let calls: Call[] = []
 
 function serve({ people = () => jsonResponse(onePage([me, robin, sam])), answers = {} }: Scenario) {
-  const defaults: Record<string, Response> = {
+  const defaults: Record<string, Answer> = {
     "GET /api/v1/session": jsonResponse(session),
+    "GET /api/v1/users": (call) => people(call.query),
     "GET /api/v1/registration": jsonResponse({ policy: "invitation_only", only_me_available: false }),
     "GET /api/v1/invitations": jsonResponse([invitation]),
     "GET /api/v1/installation/health": jsonResponse(health),
     "POST /api/v1/invitations": jsonResponse({ id: "inv-2", token: "inv_synthetic", expires_at: nextWeek }, 201),
-    "DELETE /api/v1/invitations/inv-1": { ok: true, status: 204, json: () => Promise.resolve(null) } as Response,
+    "DELETE /api/v1/invitations/inv-1": NO_CONTENT,
     "POST /api/v1/users/user-robin/password-reset-links": jsonResponse(
       { id: "reset-1", token: "reset_synthetic", expires_at: nextWeek },
       201,
@@ -183,30 +178,13 @@ function serve({ people = () => jsonResponse(onePage([me, robin, sam])), answers
     "DELETE /api/v1/users/user-robin": jsonResponse({ rules: 2, deleted: 5, detached: 0, left: 0 }),
     "GET /api/v1/plans": jsonResponse({ enabled: false, default_plan: null, sync_intervals: ["instant", "5_minutes"], plans: [] }),
   }
-  const routes = { ...defaults, ...answers }
-  calls = []
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: string | URL, init?: RequestInit) => {
-      const method = init?.method ?? "GET"
-      const [path = "", search = ""] = String(input).split("?")
-      const query = new URLSearchParams(search)
-      const body: unknown = init?.body ? JSON.parse(init.body as string) : undefined
-      calls.push({ method, path, query, body })
-      if (method === "GET" && path === "/api/v1/users") return Promise.resolve(people(query))
-      return Promise.resolve(routes[`${method} ${path}`] ?? jsonResponse({}))
-    }),
-  )
+  calls = serveApi({ ...defaults, ...answers })
 }
 
 let container: HTMLDivElement
 let root: Root | null = null
 let address: string
 let openPerson: ReturnType<typeof vi.fn<(personId: string) => void>>
-
-function page() {
-  return window as typeof window & { happyDOM: { setURL: (url: string) => void } }
-}
 
 beforeEach(() => {
   container = document.createElement("div")
@@ -220,17 +198,9 @@ afterEach(() => {
     root = null
   }
   container.remove()
-  page().happyDOM.setURL(address)
+  openAt(address)
   vi.restoreAllMocks()
 })
-
-async function settle(times = 8) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
 
 async function wait(milliseconds: number) {
   await act(async () => {
@@ -257,7 +227,7 @@ function showPeople(i18n: I18n, queryClient: QueryClient, visit = 0) {
 }
 
 async function renderPeople(i18n: I18n, scenario: Scenario = {}) {
-  page().happyDOM.setURL(`${ORIGIN}${scenario.path ?? "/people"}${scenario.search ?? ""}`)
+  openAt(`${ORIGIN}${scenario.path ?? "/people"}${scenario.search ?? ""}`)
   serve(scenario)
   openPerson = vi.fn<(personId: string) => void>()
   root = createRoot(container)
@@ -293,18 +263,6 @@ function header(label: string): HTMLTableCellElement {
   )
   if (!found) throw new Error(`No column ${label}`)
   return found
-}
-
-async function click(target: HTMLElement) {
-  act(() => target.click())
-  await settle()
-}
-
-function type(input: HTMLInputElement, value: string) {
-  act(() => {
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
 }
 
 async function select(id: string, value: string) {
@@ -585,7 +543,7 @@ describe("People page", () => {
     await renderPeople(testI18n(), { search: "?page=2", people: () => jsonResponse(onePage([robin], { total: 60 })) })
     const before = peopleRequests()
     const length = window.history.length
-    type(container.querySelector<HTMLInputElement>("#people-search")!, "rob")
+    typeInto(container.querySelector<HTMLInputElement>("#people-search")!, "rob")
     await settle()
     expect(peopleRequests()).toBe(before)
 

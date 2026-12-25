@@ -5,10 +5,9 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { untranslatedText } from "@/i18n/testing"
+import { typeInto } from "@/lib/page-testing"
 
 import { LimitField, type LimitValue } from "./limit-field"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let root: Root | null = null
 
@@ -84,13 +83,6 @@ function button(container: HTMLElement, name: string): HTMLButtonElement {
 function press(target: HTMLElement, key: string) {
   act(() => {
     target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
-  })
-}
-
-function type(input: HTMLInputElement, value: string) {
-  act(() => {
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
   })
 }
 
@@ -194,7 +186,7 @@ describe("LimitField", () => {
   it("keeps only digits as the number is typed", () => {
     const onChange = vi.fn()
     const container = render(<Harness initial={{ choice: "upTo", amount: "3" }} onChange={onChange} />)
-    type(amount(container), "1,2a5")
+    typeInto(amount(container), "1,2a5")
     expect(onChange).toHaveBeenLastCalledWith({ choice: "upTo", amount: "125" })
     expect(amount(container).maxLength).toBe(5)
   })
@@ -255,7 +247,7 @@ describe("LimitField", () => {
     const number = amount(container)
     act(() => number.focus())
     press(number, "ArrowUp")
-    type(number, "7")
+    typeInto(number, "7")
     act(() => button(container, "More").click())
     act(() => option(container, "No limit").click())
     expect(onChange).not.toHaveBeenCalled()

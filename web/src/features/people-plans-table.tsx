@@ -8,7 +8,7 @@ import { PeopleLink, type ShowPeople } from "@/features/people-plans-status"
 import type { ChangeSetting } from "@/features/use-setting-change"
 import { useI18n } from "@/i18n/provider"
 import type { PlanSummary, PlansOverview, SyncInterval } from "@/lib/api"
-import { appPathForPlanPanel, isPlainLeftClick } from "@/lib/navigation"
+import { appPathForPlanPanel, openInApp } from "@/lib/navigation"
 import { catalogOrder, countCell, removable, speedLabel } from "@/lib/plans-catalog"
 import type { PlanWorkControls } from "@/lib/use-plan-work"
 import type { PlanCommands } from "@/lib/use-plans"
@@ -176,11 +176,7 @@ function NameCell({ plan, selected, work }: { plan: PlanSummary; selected: boole
           className="plan-name"
           aria-current={selected ? "page" : undefined}
           aria-disabled={work.busy || undefined}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            openPanel(panel)
-          }}
+          onClick={openInApp(() => openPanel(panel))}
         >
           {plan.name}
         </a>

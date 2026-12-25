@@ -20,8 +20,6 @@ function withI18n(node: ReturnType<typeof createElement>) {
   return createElement(StaticI18nProvider, { i18n: testI18n(), children: node })
 }
 
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 const accounts: ConnectedAccount[] = [
   {
     id: "personal",
@@ -224,8 +222,8 @@ describe("account select", () => {
     expect(rulesSource).toContain('setDestinationCalendar("")')
     expect(rulesSource).toContain('const resolvedSourceAccount = sourceAccount || accounts[0]?.id || ""')
     expect(rulesSource).toContain('const resolvedDestinationAccount = destinationAccount || accounts[1]?.id || accounts[0]?.id || ""')
-    expect(rulesSource).toContain('queryKey: ["calendars", resolvedSourceAccount]')
-    expect(rulesSource).toContain('queryKey: ["calendars", resolvedDestinationAccount]')
+    expect(rulesSource).toContain("...calendarsQuery(resolvedSourceAccount)")
+    expect(rulesSource).toContain("...calendarsQuery(resolvedDestinationAccount)")
     expect(rulesSource).toContain('enabled: Boolean(resolvedSourceAccount)')
     expect(rulesSource).toContain('enabled: Boolean(resolvedDestinationAccount)')
     expect(rulesSource).not.toContain('<NativeSelect id="source-account"')

@@ -7,7 +7,7 @@ import { apiErrorMessage } from "@/i18n/api-errors"
 import { useI18n } from "@/i18n/provider"
 import { rich } from "@/i18n/rich"
 import type { PlansOverview } from "@/lib/api"
-import { isPlainLeftClick } from "@/lib/navigation"
+import { openInApp } from "@/lib/navigation"
 import { peoplePath, type PeopleFilter } from "@/lib/people-query"
 import { statusFacts, statusSentence, switchedBy, type PlansFact } from "@/lib/plans-catalog"
 import type { PlanCommands } from "@/lib/use-plans"
@@ -147,11 +147,7 @@ export function PeopleLink({
       data-tone={attention ? "attention" : undefined}
       href={peoplePath(filter)}
       aria-label={label}
-      onClick={(event) => {
-        if (!isPlainLeftClick(event)) return
-        event.preventDefault()
-        onShowPeople(filter)
-      }}
+      onClick={openInApp(() => onShowPeople(filter))}
     >
       {children}
     </a>

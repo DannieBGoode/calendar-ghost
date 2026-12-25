@@ -27,8 +27,9 @@ import {
   type ConnectedAccount,
   type RuleDetail,
 } from "@/lib/api"
-import { appPathForView, isPlainLeftClick, type OpenRule, type OpenRulePreview, type ViewChange } from "@/lib/navigation"
+import { appPathForView, openInApp, type OpenRule, type OpenRulePreview, type ViewChange } from "@/lib/navigation"
 import { needsReauthorization } from "@/lib/account-summary"
+import { PREVIEWABLE_STATES } from "@/lib/rule-change"
 import { ruleEndpointLabel } from "@/lib/rule-endpoint"
 import { REMOVAL_REFRESH_MS, reportedRemoval, useActiveRemoval, type ActiveRemoval } from "@/lib/rule-removal"
 import { recoveryExplanation } from "@/lib/rule-run"
@@ -37,8 +38,6 @@ import { useNow } from "@/lib/use-now"
 import { usePreviewedStartRefusal } from "@/lib/use-own-plan"
 import { useRuleCalendars, type CalendarsByAccount } from "@/lib/use-rule-calendars"
 import { useRuleCommands, type RuleFeedback } from "@/lib/use-rule-commands"
-
-const PREVIEWABLE_STATES = ["draft", "paused", "degraded"]
 
 type RuleCommands = ReturnType<typeof useRuleCommands>
 
@@ -114,11 +113,7 @@ function BackToRules({ onViewChange }: { onViewChange: ViewChange }) {
     <a
       className="back-link"
       href={appPathForView("rules")}
-      onClick={(event) => {
-        if (!isPlainLeftClick(event)) return
-        event.preventDefault()
-        onViewChange("rules")
-      }}
+      onClick={openInApp(() => onViewChange("rules"))}
     >
       <ArrowLeft aria-hidden="true" /> {t("ruleDetails.page.back")}
     </a>

@@ -1,8 +1,17 @@
-import { useQueries } from "@tanstack/react-query"
+import { queryOptions, useQueries } from "@tanstack/react-query"
 
 import { api, type ConnectedAccount, type DiscoveredCalendar, type RuleDetail } from "@/lib/api"
 
 export type CalendarsByAccount = Map<string, DiscoveredCalendar[] | undefined>
+
+/** One account's calendars, cached for every page that names or offers them. */
+export function calendarsQuery(accountId: string) {
+  return queryOptions({
+    queryKey: ["calendars", accountId],
+    queryFn: () => api.calendars(accountId),
+    staleTime: 5 * 60 * 1000,
+  })
+}
 
 /** Calendar names for the rule's connected accounts, and whether the heading can name both yet. */
 export function useRuleCalendars(detail: RuleDetail | undefined, accounts: ConnectedAccount[] | undefined) {
@@ -13,11 +22,7 @@ export function useRuleCalendars(detail: RuleDetail | undefined, accounts: Conne
     (id) => accounts?.find((account) => account.id === id)?.state === "connected",
   )
   const calendarQueries = useQueries({
-    queries: connectedIds.map((accountId) => ({
-      queryKey: ["calendars", accountId],
-      queryFn: () => api.calendars(accountId),
-      staleTime: 5 * 60 * 1000,
-    })),
+    queries: connectedIds.map((accountId) => calendarsQuery(accountId)),
   })
   const calendarsByAccount: CalendarsByAccount = new Map(
     connectedIds.map((accountId, index) => [accountId, calendarQueries[index]?.data]),

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ThemeProvider } from "@/components/theme-provider"
 import { StaticI18nProvider } from "@/i18n/provider"
 import { testI18n } from "@/i18n/testing"
+import { click, jsonResponse, settle, typeInto } from "@/lib/page-testing"
 import { ProviderSignInOptions } from "./provider-sign-in-options"
 import { ProviderLinkPage } from "./provider-link-page"
 import { SignInMethods } from "./settings-sign-in-methods"
@@ -15,13 +16,11 @@ import { EmailChangeSignIn } from "./email-change-sign-in"
 import { PasswordResetPage } from "./password-reset-page"
 import { InvitationPage } from "./invitation-page"
 
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 let container: HTMLDivElement
 let root: Root
 let client: QueryClient
 let routes: Record<string, unknown>
 let calls: { path: string; method: string; body: unknown }[]
-const response = (data: unknown, status = 200) => ({ ok: status < 400, status, json: () => Promise.resolve(data) }) as Response
 beforeEach(() => {
   window.history.replaceState(null, "", "/")
   container = document.createElement("div")
@@ -40,18 +39,15 @@ beforeEach(() => {
     const method = init?.method ?? "GET"
     calls.push({ path, method, body: init?.body ? JSON.parse(init.body as string) : undefined })
     const answer = routes[`${method} ${path}`] ?? {}
-    return Promise.resolve(answer instanceof Response ? answer : response(answer))
+    return Promise.resolve(answer instanceof Response ? answer : jsonResponse(answer))
   }))
 })
 afterEach(() => { act(() => root.unmount()); client.clear(); container.remove(); vi.restoreAllMocks() })
-async function settle() { for (let i = 0; i < 5; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) }) }
 async function render(node: ReactNode) {
   act(() => root.render(<StaticI18nProvider i18n={testI18n()}><ThemeProvider><QueryClientProvider client={client}>{node}</QueryClientProvider></ThemeProvider></StaticI18nProvider>))
   await settle()
 }
 function button(text: string) { const found = [...container.querySelectorAll("button")].find(item => item.textContent.trim() === text); expect(found, text).toBeDefined(); return found! }
-async function click(element: HTMLElement) { act(() => element.click()); await settle() }
-function type(input: HTMLInputElement, value: string) { act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })) }) }
 async function submit() { act(() => { container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })) }); await settle() }
 
 describe("Provider sign-in", () => {
@@ -80,7 +76,7 @@ describe("Provider sign-in", () => {
     expect(start.dataset.state).toBe("unavailable")
     await click(start)
     expect(calls.some(call => call.path.endsWith("/google/start"))).toBe(false)
-    type(container.querySelector<HTMLInputElement>("input[type=email]")!, "Robin@example.test")
+    typeInto(container.querySelector<HTMLInputElement>("input[type=email]")!, "Robin@example.test")
     expect(start.dataset.state).toBe("ready")
     await click(start)
     expect(calls.find(call => call.path === "/api/v1/sign-in/google/start")?.body).toEqual({ invitation_token: "synthetic-invitation", email: "Robin@example.test" })
@@ -96,8 +92,8 @@ describe("Provider sign-in", () => {
     await click(button("Set password"))
     expect(container.querySelector("#own-current-password")).toBeNull()
     const fields = container.querySelectorAll<HTMLInputElement>('input[type="password"]')
-    type(fields[0]!, "synthetic-new-password")
-    type(fields[1]!, "synthetic-new-password")
+    typeInto(fields[0]!, "synthetic-new-password")
+    typeInto(fields[1]!, "synthetic-new-password")
     await submit()
     expect(calls.find(call => call.method === "POST" && call.path === "/api/v1/account/password")?.body).toEqual({ password: "synthetic-new-password" })
     expect(JSON.stringify(client.getMutationCache().getAll().map(m => m.state))).not.toContain("synthetic-new-password")
@@ -140,8 +136,8 @@ describe("Provider recovery and ownership", () => {
   it("returns focus and clears passwords after a generic link refusal", async () => {
     routes["POST /api/v1/sign-in/confirm"] = new Response(JSON.stringify({ code: "provider_sign_in_refused" }), { status: 401 })
     await render(<ProviderLinkPage />)
-    type(container.querySelector<HTMLInputElement>('#provider-link-email')!, "robin@example.test")
-    type(container.querySelector<HTMLInputElement>('#provider-link-password')!, "synthetic-password")
+    typeInto(container.querySelector<HTMLInputElement>('#provider-link-email')!, "robin@example.test")
+    typeInto(container.querySelector<HTMLInputElement>('#provider-link-password')!, "synthetic-password")
     await submit()
     expect(document.activeElement?.id).toBe("provider-link-email")
     expect(container.querySelector<HTMLInputElement>('#provider-link-password')!.value).toBe("")
@@ -159,7 +155,7 @@ describe("Provider recovery and ownership", () => {
     expect(google.disabled).toBe(false)
     expect(google.getAttribute("aria-busy")).toBe("true")
     expect(document.activeElement).toBe(google)
-    act(() => finish(response({}, 503)))
+    act(() => finish(jsonResponse({}, 503)))
     await settle()
     expect(container.textContent).toContain("Provider sign-in could not finish")
   })
@@ -172,7 +168,7 @@ describe("Provider recovery and ownership", () => {
     await render(<ProviderSignInOptions />)
     await click(button("Sign in with Google"))
     act(() => { client.setQueryData(["session"], { user: { id: "ash" } }) })
-    act(() => finish(response({ authorization_url: "https://provider.example.test/?state=synthetic-private-proof" })))
+    act(() => finish(jsonResponse({ authorization_url: "https://provider.example.test/?state=synthetic-private-proof" })))
     await settle()
     expect(redirect).not.toHaveBeenCalled()
     expect(store.mock.calls.some(call => call.some(value => value.includes("synthetic-private-proof")))).toBe(false)
@@ -185,8 +181,8 @@ describe("Provider recovery and ownership", () => {
     await click(button("Change password"))
     expect(document.activeElement?.id).toBe("own-current-password")
     const fields = container.querySelectorAll<HTMLInputElement>('input[type="password"]')
-    type(fields[1]!, "synthetic-new-password")
-    type(fields[2]!, "synthetic-new-password")
+    typeInto(fields[1]!, "synthetic-new-password")
+    typeInto(fields[2]!, "synthetic-new-password")
     await submit()
     expect(calls.some(call => call.method === "PUT")).toBe(false)
     await click(button("Cancel"))
@@ -223,13 +219,12 @@ describe("Provider recovery and ownership", () => {
     routes["POST /api/v1/invitations/check"] = { usable: true, acceptance }
     await render(<InvitationPage onSignedIn={vi.fn()} />)
     expect(container.querySelectorAll('input[type="email"]')).toHaveLength(1)
-    type(container.querySelector<HTMLInputElement>('input[type="email"]')!, "robin@example.test")
+    typeInto(container.querySelector<HTMLInputElement>('input[type="email"]')!, "robin@example.test")
     expect(container.textContent).not.toContain("Sign in with Microsoft")
     await click(button("Sign in with Google"))
     expect(calls.find(call => call.path === "/api/v1/sign-in/google/start")?.body).toEqual({ invitation_token: "synthetic-invitation", email: "robin@example.test" })
   })
 })
-
 
 describe("Provider review regressions", () => {
   it.each([false, true])("keeps email-change provider guidance conditional: %s", async enabled => {
@@ -267,7 +262,7 @@ describe("Provider review regressions", () => {
     done.mockClear()
     if (switched) act(() => { client.setQueryData(["session"], { user: { id: "ash" } }) })
     button("Change password").focus()
-    act(() => finish(response({})))
+    act(() => finish(jsonResponse({})))
     await settle()
     expect(done).toHaveBeenCalledTimes(switched ? 0 : 1)
     expect(document.activeElement).toBe(button("Change password"))
@@ -287,7 +282,6 @@ describe("Provider review regressions", () => {
     expect(google.getAttribute("aria-disabled")).toBe("true")
   })
 })
-
 
 describe("Final provider review", () => {
   it("keeps refused Invitation recovery and eligible provider admission available together", async () => {
@@ -316,11 +310,11 @@ describe("Final provider review", () => {
     const redirect = vi.spyOn(window.location, "assign").mockImplementation(() => undefined)
     const store = vi.spyOn(Storage.prototype, "setItem")
     await render(<InvitationPage onSignedIn={vi.fn()} />)
-    type(container.querySelector<HTMLInputElement>('input[type="email"]')!, "robin@example.test")
+    typeInto(container.querySelector<HTMLInputElement>('input[type="email"]')!, "robin@example.test")
     await click(button("Sign in with Google"))
     if (replaced) window.history.replaceState(null, "", "/invitation#replacement-invitation")
     const authorization = "https://provider.example.test/?state=synthetic-private-proof"
-    act(() => finish(response({ authorization_url: authorization })))
+    act(() => finish(jsonResponse({ authorization_url: authorization })))
     await settle()
     expect(redirect).toHaveBeenCalledTimes(replaced ? 0 : 1)
     if (!replaced) expect(redirect).toHaveBeenCalledWith(authorization)
@@ -329,7 +323,6 @@ describe("Final provider review", () => {
     expect(JSON.stringify(client.getQueryCache().getAll().map(q => q.state.data))).not.toContain("synthetic-private-proof")
   })
 })
-
 
 it("explains password recovery removes sign-in providers while preserving calendars", async () => {
   window.history.replaceState(null, "", "/reset-password#synthetic-reset")

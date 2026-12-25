@@ -8,12 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { VerdictBadge, VerdictIcon } from "@/components/verdict-badge"
 import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
-import { api, type InstallationHealthReport, type InstallationHint, type PeopleQuery } from "@/lib/api"
+import type { InstallationHealthReport, InstallationHint, PeopleQuery } from "@/lib/api"
 import { hintText, troubleshootingUrl } from "@/lib/causes"
 import { VERDICTS } from "@/lib/operator-overview"
 import { providerDisplayName } from "@/lib/providers"
-
-const REFRESH_INTERVAL = 60_000
+import { INSTALLATION_HEALTH_QUERY } from "@/lib/use-administrator-flag"
 
 /** The list's filters a count can set: a sync status among people who may sign in, or disabled. */
 export type HealthFilter = Pick<PeopleQuery, "verdict" | "state">
@@ -34,11 +33,7 @@ export function InstallationHealthSummary({
   onFilter: (next: HealthFilter) => void
 }) {
   const { t } = useI18n()
-  const health = useQuery({
-    queryKey: ["installation-health"],
-    queryFn: api.installationHealth,
-    refetchInterval: REFRESH_INTERVAL,
-  })
+  const health = useQuery(INSTALLATION_HEALTH_QUERY)
   return (
     <section className="workflow page-card installation-health" aria-labelledby="installation-health-title">
       <h2 id="installation-health-title">{t("people.health.title")}</h2>

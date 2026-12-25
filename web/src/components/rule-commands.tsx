@@ -8,15 +8,13 @@ import { YourPlanLink } from "@/components/your-plan-link"
 import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
 import type { PreviewSummary, RuleSummary } from "@/lib/api"
-import { accountSearch, appPathForRulePreview, connectionsPath, isPlainLeftClick, type ViewChange } from "@/lib/navigation"
-import { ruleStateLabel } from "@/lib/rule-change"
+import { accountSearch, appPathForRulePreview, connectionsPath, openInApp, type ViewChange } from "@/lib/navigation"
+import { PREVIEWABLE_STATES, ruleStateLabel } from "@/lib/rule-change"
 import { previewReadyLabel } from "@/lib/rule-run"
 import { workDescription, workLabel, workMeta, type RuleWork, type RuleWorkKind } from "@/lib/rule-work"
 import { useNow } from "@/lib/use-now"
 import { usePlanWarning } from "@/lib/use-own-plan"
 import type { RuleCommand, RuleFeedback, RunnableCommand } from "@/lib/use-rule-commands"
-
-const PREVIEWABLE_STATES = ["draft", "paused", "degraded"]
 
 /**
  * `removing` is a display state for a running Rule Removal, not a stored one. `working` names
@@ -107,11 +105,7 @@ export function RuleNextAction({
         <a
           href={connectionsPath(search)}
           aria-describedby={describedBy}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onViewChange("settings", { search, settingsTab: "connections" })
-          }}
+          onClick={openInApp(() => onViewChange("settings", { search, settingsTab: "connections" }))}
         >
           {t("ruleDetails.commands.reauthorize")}
         </a>
@@ -125,11 +119,7 @@ export function RuleNextAction({
         <a
           href={appPathForRulePreview(ruleId)}
           aria-describedby={describedBy}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onPreview()
-          }}
+          onClick={openInApp(onPreview)}
         >
           {t("ruleDetails.commands.reviewAndStart")}
         </a>
@@ -142,11 +132,7 @@ export function RuleNextAction({
       <a
         href={appPathForRulePreview(ruleId)}
         aria-describedby={describedBy}
-        onClick={(event) => {
-          if (!isPlainLeftClick(event)) return
-          event.preventDefault()
-          onPreview()
-        }}
+        onClick={openInApp(onPreview)}
       >
         {state === "degraded" ? t("ruleDetails.commands.previewToRestart") : t("ruleDetails.commands.preview")}
       </a>

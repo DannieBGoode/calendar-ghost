@@ -18,6 +18,7 @@ import {
 import { removalConsequence, removalResultSentences, replacementConfirmLabel } from "@/lib/rule-change"
 import { endpointDraft, replacementReadiness, type EndpointDraft } from "@/lib/rule-replacement"
 import { useDisclosureFocus } from "@/lib/use-disclosure-focus"
+import { calendarsQuery } from "@/lib/use-rule-calendars"
 import { useRuleExit, useRuleInvalidation } from "@/lib/use-rule-refresh"
 import { writableCalendars } from "@/lib/writable-calendars"
 
@@ -50,15 +51,11 @@ export function CalendarReplacement({
   const [handling, setHandling] = useState<ProjectionHandling>("delete")
   const effective: ProjectionHandling = destinationConnected ? handling : "detach"
   const sourceCalendars = useQuery({
-    queryKey: ["calendars", draft.sourceAccount],
-    queryFn: () => api.calendars(draft.sourceAccount),
-    staleTime: 5 * 60 * 1000,
+    ...calendarsQuery(draft.sourceAccount),
     enabled: open && connected.some((account) => account.id === draft.sourceAccount),
   })
   const destinationCalendars = useQuery({
-    queryKey: ["calendars", draft.destinationAccount],
-    queryFn: () => api.calendars(draft.destinationAccount),
-    staleTime: 5 * 60 * 1000,
+    ...calendarsQuery(draft.destinationAccount),
     enabled: open && connected.some((account) => account.id === draft.destinationAccount),
   })
   const replace = useMutation({

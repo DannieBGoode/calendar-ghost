@@ -12,7 +12,7 @@ import type { PlanChanges } from "@/features/use-plan-changes"
 import { useI18n } from "@/i18n/provider"
 import type { MessageKey } from "@/i18n/types"
 import type { PeopleQuery, PeopleSort, PersonRow, SortOrder } from "@/lib/api"
-import { appPathForPerson, isPlainLeftClick, type OpenPerson } from "@/lib/navigation"
+import { appPathForPerson, openInApp, type OpenPerson } from "@/lib/navigation"
 import { isAdministrator, lastSignIn, personName } from "@/lib/people"
 import { heldPlanChips } from "@/lib/plans"
 import { rememberOpenedPerson, takeOpenedPerson, type PeopleCommands } from "@/lib/use-people"
@@ -230,12 +230,10 @@ function PersonRows({
             className="person-email"
             data-missing={person.email === null}
             href={appPathForPerson(person.id)}
-            onClick={(event) => {
-              if (!isPlainLeftClick(event)) return
-              event.preventDefault()
+            onClick={openInApp(() => {
               rememberOpenedPerson(person.id, window.location.search)
               onOpen(person.id)
-            }}
+            })}
           >
             {name}
           </a>

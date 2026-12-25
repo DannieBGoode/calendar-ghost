@@ -8,8 +8,6 @@ import english from "./locales/en"
 import { I18nProvider, useI18n } from "./provider"
 import type { Catalog } from "./types"
 
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 const german = { common: { time: { justNow: "gerade eben" } } } as unknown as Catalog
 const locales: [LocaleEntry, ...LocaleEntry[]] = [
   { tag: "en", load: () => Promise.resolve(english) },

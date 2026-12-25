@@ -10,8 +10,7 @@ import { testI18n } from "@/i18n/testing"
 import type { PlanSummary, PlansOverview } from "@/lib/api"
 import { OWN_PLAN_QUERY } from "@/lib/use-own-plan"
 import { PLANS_QUERY, type PlanCommands, usePlans } from "@/lib/use-plans"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { type Call, jsonResponse, NO_CONTENT, serveApi, settle } from "@/lib/page-testing"
 
 const family: PlanSummary = {
   key: "family",
@@ -41,13 +40,6 @@ const overview: PlansOverview = {
   plans: [family, free],
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
-const NO_CONTENT = { ok: true, status: 204, json: () => Promise.resolve(null) } as Response
-
-type Call = { method: string; path: string; body: unknown }
 let calls: Call[] = []
 let root: Root | null = null
 let queryClient: QueryClient
@@ -55,17 +47,7 @@ let commands: PlanCommands | undefined
 
 function serve(answers: Record<string, Response>) {
   const routes: Record<string, Response> = { "GET /api/v1/plans": jsonResponse(overview), ...answers }
-  calls = []
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: string | URL, init?: RequestInit) => {
-      const method = init?.method ?? "GET"
-      const path = String(input)
-      const body: unknown = init?.body ? JSON.parse(init.body as string) : undefined
-      calls.push({ method, path, body })
-      return Promise.resolve(routes[`${method} ${path}`] ?? jsonResponse({}))
-    }),
-  )
+  calls = serveApi(routes)
 }
 
 function Probe({ onCommands }: { onCommands: (next: PlanCommands) => void }) {
@@ -74,14 +56,6 @@ function Probe({ onCommands }: { onCommands: (next: PlanCommands) => void }) {
     onCommands(plans)
   })
   return null
-}
-
-async function settle() {
-  for (let i = 0; i < 6; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
 }
 
 async function render(answers: Record<string, Response> = {}) {
@@ -144,6 +118,7 @@ describe("usePlans", () => {
     expect(calls.find((call) => call.method === "PUT")).toEqual({
       method: "PUT",
       path: "/api/v1/plan-settings",
+      query: new URLSearchParams(),
       body: { enabled: true, default_plan: "free" },
     })
     expect(queryClient.getQueryData(PLANS_QUERY)).toEqual(on)

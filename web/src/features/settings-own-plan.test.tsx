@@ -9,10 +9,9 @@ import { StaticI18nProvider } from "@/i18n/provider"
 import { pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
 import type { OwnPlan, Registration } from "@/lib/api"
+import { type Call, click, jsonResponse, serveApi, settle } from "@/lib/page-testing"
 
 import { OwnPlanSection } from "./settings-own-plan"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 /** Someone on their own Family plan, with room left everywhere. */
 const family: OwnPlan = {
@@ -74,28 +73,14 @@ const administering: OwnPlan = { ...plansOff, basis: "administrator" }
 const onlyMe: Registration = { policy: "only_me", only_me_available: true, open_available: false, open_unavailable_reason: "identity_email_not_configured" }
 const invitationOnly: Registration = { policy: "invitation_only", only_me_available: false, open_available: false, open_unavailable_reason: "identity_email_not_configured" }
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
 const UNREADABLE = { detail: "database is locked", code: null, params: {} }
 
-type Call = { method: string; path: string }
 let calls: Call[] = []
 let openConnections: ReturnType<typeof vi.fn<() => void>>
 
 /** Answers by "METHOD /path", reading `answers` at each call so a test can change one. */
 function serve(answers: Record<string, Response>) {
-  calls = []
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: string | URL, init?: RequestInit) => {
-      const method = init?.method ?? "GET"
-      const path = String(input).split("?")[0] ?? ""
-      calls.push({ method, path })
-      return Promise.resolve(answers[`${method} ${path}`] ?? jsonResponse({}))
-    }),
-  )
+  calls = serveApi(answers)
 }
 
 let container: HTMLDivElement
@@ -115,14 +100,6 @@ afterEach(() => {
   window.history.replaceState(null, "", "/")
   vi.restoreAllMocks()
 })
-
-async function settle(times = 6) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
 
 /**
  * What the section reads: the own plan, the Registration Policy (or the answer that reads it, as for
@@ -160,11 +137,6 @@ function button(label: string): HTMLButtonElement {
   const found = [...container.querySelectorAll("button")].find((item) => item.textContent.trim() === label)
   if (!found) throw new Error(`No button labelled ${label}`)
   return found
-}
-
-async function click(target: HTMLElement) {
-  act(() => target.click())
-  await settle()
 }
 
 /**

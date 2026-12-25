@@ -6,8 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { OverflowMenu, type OverflowMenuItem } from "./overflow-menu"
 
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 let root: Root | null = null
 
 afterEach(() => {

@@ -35,6 +35,7 @@ import {
   type OpenRule,
   type ViewChange,
 } from "@/lib/navigation"
+import { calendarsQuery } from "@/lib/use-rule-calendars"
 
 /** Opens a tab of Activity; History can open with its filters changed, such as to one rule's blocks. */
 type OpenActivityTab = (tab: ActivityTab, filters?: Partial<ActivityLocationState>) => void
@@ -106,11 +107,7 @@ function useRuleContext(): RuleContext {
     .filter((account) => account.state === "connected")
     .map((account) => account.id)
   const calendarQueries = useQueries({
-    queries: connectedAccountIds.map((accountId) => ({
-      queryKey: ["calendars", accountId],
-      queryFn: () => api.calendars(accountId),
-      staleTime: 5 * 60 * 1000,
-    })),
+    queries: connectedAccountIds.map((accountId) => calendarsQuery(accountId)),
   })
   return {
     rulesById: new Map((rules.data ?? []).map((rule) => [rule.id, rule])),

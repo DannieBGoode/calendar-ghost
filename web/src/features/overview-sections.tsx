@@ -19,7 +19,7 @@ import { api, type RecentChange, type RuleSummary } from "@/lib/api"
 import {
   appPathForRule,
   appPathForView,
-  isPlainLeftClick,
+  openInApp,
   type OpenRule,
   type ViewChange,
 } from "@/lib/navigation"
@@ -49,11 +49,7 @@ function SectionLink({ href, onClick, children }: { href: string; onClick: () =>
     <a
       className="text-link"
       href={href}
-      onClick={(event) => {
-        if (!isPlainLeftClick(event)) return
-        event.preventDefault()
-        onClick()
-      }}
+      onClick={openInApp(onClick)}
     >
       {children} <ArrowRight aria-hidden="true" />
     </a>
@@ -169,11 +165,7 @@ function RecentChangeItem({
         <a
           className="recent-change-event"
           href={`${appPathForView("activity")}${search}`}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onViewChange("activity", { search })
-          }}
+          onClick={openInApp(() => onViewChange("activity", { search }))}
         >
           {cell.state === "event" ? cell.title : cell.label}
         </a>
@@ -187,11 +179,7 @@ function RecentChangeItem({
           <a
             className="recent-change-rule"
             href={appPathForRule(rule.id)}
-            onClick={(event) => {
-              if (!isPlainLeftClick(event)) return
-              event.preventDefault()
-              onOpenRule(rule.id)
-            }}
+            onClick={openInApp(() => onOpenRule(rule.id))}
           >
             {/* The arrow line is visual; screen readers hear one sentence instead of glued fragments. */}
             <span aria-hidden="true">{endpoints.source.name}</span>
@@ -256,11 +244,7 @@ export function OverviewRules({ rules, endpoints, now, onViewChange, onOpenRule 
             <li key={rule.id}>
               <a
                 href={appPathForRule(rule.id)}
-                onClick={(event) => {
-                  if (!isPlainLeftClick(event)) return
-                  event.preventDefault()
-                  onOpenRule(rule.id)
-                }}
+                onClick={openInApp(() => onOpenRule(rule.id))}
               >
                 <span className="overview-rule-link">{content}</span>
               </a>

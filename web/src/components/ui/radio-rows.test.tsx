@@ -8,8 +8,6 @@ import { untranslatedText } from "@/i18n/testing"
 
 import { RadioRows, type RadioRowOption } from "./radio-rows"
 
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 type Plan = "free" | "pro" | "family"
 
 let root: Root | null = null

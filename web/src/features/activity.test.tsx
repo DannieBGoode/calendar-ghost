@@ -21,8 +21,7 @@ import type {
   RuleSummary,
   SourceChange,
 } from "@/lib/api"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { jsonResponse, settle } from "@/lib/page-testing"
 
 const today = new Date()
 const at = (daysAgo: number, hour: number, minute = 0) =>
@@ -262,10 +261,6 @@ function incidentPage(incidents: Incident[], url: string): Response {
   return jsonResponse(incidents.slice(start, start + INCIDENTS_PAGE_SIZE))
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
 /** Responses for paths that carry an identifier, such as an account's calendars. */
 function patternResponse(path: string): Response {
   const accountCalendars = /^\/api\/v1\/accounts\/(.+)\/calendars$/.exec(path)
@@ -320,14 +315,6 @@ afterEach(() => {
   window.history.replaceState(null, "", "/")
   vi.restoreAllMocks()
 })
-
-async function settle(times = 8) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
 
 let viewChange = vi.fn<ViewChange>()
 

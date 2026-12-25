@@ -7,9 +7,8 @@ import { StaticI18nProvider } from "@/i18n/provider"
 import { pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
 import { api, ApiError, type OwnPlan, type RuleSummary } from "@/lib/api"
+import { settle } from "@/lib/page-testing"
 import { KeptRulesForm } from "./settings-kept-rules"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const plan: OwnPlan = {
   basis: "plan", plan: { key: "small", name: "Small", on_default: true },
@@ -26,9 +25,6 @@ function summary(id: string): RuleSummary {
 let root: Root | undefined
 let container: HTMLDivElement
 let client: QueryClient
-async function settle() {
-  for (let i = 0; i < 6; i += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-}
 async function render(i18n: I18n = testI18n()) {
   vi.spyOn(api, "accounts").mockResolvedValue([])
   vi.spyOn(api, "rules").mockResolvedValue([summary("a"), summary("b"), summary("c")])

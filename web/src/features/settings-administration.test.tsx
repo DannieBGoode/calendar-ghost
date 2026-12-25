@@ -11,10 +11,9 @@ import { dateWords, pseudoI18n, testI18n, untranslatedText } from "@/i18n/testin
 import type { I18n } from "@/i18n/translator"
 import type { Person, Registration, SessionStatus } from "@/lib/api"
 import type { SettingsTab } from "@/lib/navigation"
+import { type Call, click, jsonResponse, openAt, serveApi, settle } from "@/lib/page-testing"
 
 import { SettingsPage } from "./settings"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const ORIGIN = "http://localhost:8000"
 // A few seconds ago, so relative times read "just now" from the catalog rather than from Intl.
@@ -38,11 +37,6 @@ function session(role: "installation_administrator" | "user"): SessionStatus {
 }
 
 /** What the Operator Overview shows about someone with nothing set up yet. */
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
-type Call = { method: string; path: string; body: unknown }
 type Scenario = {
   tab?: SettingsTab
   role?: "installation_administrator" | "user"
@@ -70,33 +64,18 @@ function serve({ role = "installation_administrator", registration, answers = {}
     }),
     "GET /api/v1/registration": jsonResponse(registration ?? { policy: "invitation_only", only_me_available: false, open_available: false, open_unavailable_reason: "identity_email_not_configured" }),
   }
-  const routes = { ...defaults, ...answers }
-  calls = []
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: string | URL, init?: RequestInit) => {
-      const method = init?.method ?? "GET"
-      const path = String(input).split("?")[0] ?? ""
-      const body: unknown = init?.body ? JSON.parse(init.body as string) : undefined
-      calls.push({ method, path, body })
-      return Promise.resolve(routes[`${method} ${path}`] ?? jsonResponse({}))
-    }),
-  )
+  calls = serveApi({ ...defaults, ...answers })
 }
 
 let container: HTMLDivElement
 let root: Root | null = null
 let address: string
 
-function page() {
-  return window as typeof window & { happyDOM: { setURL: (url: string) => void } }
-}
-
 beforeEach(() => {
   container = document.createElement("div")
   document.body.append(container)
   address = window.location.href
-  page().happyDOM.setURL(`${ORIGIN}/settings`)
+  openAt(`${ORIGIN}/settings`)
 })
 
 afterEach(() => {
@@ -105,17 +84,9 @@ afterEach(() => {
     root = null
   }
   container.remove()
-  page().happyDOM.setURL(address)
+  openAt(address)
   vi.restoreAllMocks()
 })
-
-async function settle(times = 8) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
 
 async function renderSettings(i18n: I18n, scenario: Scenario = {}) {
   serve(scenario)
@@ -137,11 +108,6 @@ async function renderSettings(i18n: I18n, scenario: Scenario = {}) {
 
 function section(titleId: string): HTMLElement | null {
   return container.querySelector<HTMLElement>(`[aria-labelledby='${titleId}']`)
-}
-
-async function click(target: HTMLElement) {
-  act(() => target.click())
-  await settle()
 }
 
 function sent(method: string, path: string): Call | undefined {
@@ -264,7 +230,6 @@ describe("Settings for someone who is not an administrator", () => {
     expect(section("own-account-title")).not.toBeNull()
   })
 })
-
 
 it.each(["open", "invitation_only"] as const)("confirms Only me from %s and explains the live Invitation exception", async policy => {
   await renderSettings(testI18n(), { registration: { policy, only_me_available: true, open_available: true, open_unavailable_reason: null }, answers: { "PUT /api/v1/registration": jsonResponse({ policy: "only_me", only_me_available: true, open_available: true, open_unavailable_reason: null }) } })

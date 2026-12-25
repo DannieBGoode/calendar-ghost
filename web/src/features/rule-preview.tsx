@@ -30,8 +30,9 @@ import {
   type PreviewFilters,
 } from "@/lib/rule-preview"
 import { previewFailure } from "@/lib/rule-preview-failure"
-import { RULE_CHANGE_QUERIES, rulePreviewKey } from "@/lib/use-rule-commands"
+import { rulePreviewKey } from "@/lib/use-rule-commands"
 import { useRuleCalendars, type CalendarsByAccount } from "@/lib/use-rule-calendars"
+import { refreshRule } from "@/lib/use-rule-refresh"
 
 type Names = PreviewNames
 
@@ -50,9 +51,7 @@ function useRulePreview(ruleId: string, settings: string | null) {
         return { items: result.items, completedAt: new Date(), settings: settings ?? "" }
       } finally {
         // A preview validates the rule, and a lapsed account it meets changes Settings too.
-        void Promise.all(
-          [...RULE_CHANGE_QUERIES, ["rule", ruleId]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-        )
+        void refreshRule(queryClient, ruleId)
       }
     },
     // A preview reads both calendars, so it runs only when asked: on opening, or Preview again.

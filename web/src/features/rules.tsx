@@ -27,7 +27,7 @@ import {
   appPathForRule,
   appPathForView,
   connectionsPath,
-  isPlainLeftClick,
+  openInApp,
   type OpenRule,
   type OpenRulePreview,
   type ViewChange,
@@ -200,11 +200,7 @@ function RulesHeading({
               link: (text) => (
                 <a
                   href={connectionsPath()}
-                  onClick={(event) => {
-                    if (!isPlainLeftClick(event)) return
-                    event.preventDefault()
-                    onViewChange("settings", { settingsTab: "connections" })
-                  }}
+                  onClick={openInApp(() => onViewChange("settings", { settingsTab: "connections" }))}
                 >
                   {text}
                 </a>
@@ -244,11 +240,7 @@ function RulesNotice({
           <Button variant="outline" asChild>
             <a
               href={appPathForView("activity")}
-              onClick={(event) => {
-                if (!isPlainLeftClick(event)) return
-                event.preventDefault()
-                onViewChange("activity")
-              }}
+              onClick={openInApp(() => onViewChange("activity"))}
             >
               {t("rules.list.reviewInActivity")}
             </a>
@@ -331,11 +323,7 @@ function RuleRow({ rule, endpoints, removing, commands, rows, now, onViewChange,
           <Button variant="ghost" asChild>
             <a
               href={appPathForRule(rule.id)}
-              onClick={(event) => {
-                if (!isPlainLeftClick(event)) return
-                event.preventDefault()
-                onOpenRule(rule.id)
-              }}
+              onClick={openInApp(() => onOpenRule(rule.id))}
               aria-label={t("rules.list.detailsLabel", { source: source.name, destination: destination.name })}
             >
               {t("rules.list.detailsLink")} <ArrowRight aria-hidden="true" />

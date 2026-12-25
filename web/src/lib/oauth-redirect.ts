@@ -1,5 +1,6 @@
 import type { MessageKey } from "@/i18n/types"
 import type { CalendarProvider } from "@/lib/api"
+import { browserStorage } from "@/lib/browser-storage"
 import { connectUrl } from "@/lib/providers"
 
 export type OAuthRedirectMismatch = {
@@ -52,17 +53,6 @@ export const AUTHORIZATION_RETURN_MS = 10 * 60 * 1000
 
 type AuthorizationStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">
 type AuthorizationStart = { at: number; provider: string }
-
-// Reading `window.localStorage` itself throws when browser policy blocks storage, so it is
-// resolved here rather than as a default argument outside each function's guard.
-function browserStorage(): AuthorizationStorage | null {
-  if (typeof window === "undefined") return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
 
 /** Remember, in this browser, when a connection to `provider` was last started. */
 export function recordAuthorizationStart(

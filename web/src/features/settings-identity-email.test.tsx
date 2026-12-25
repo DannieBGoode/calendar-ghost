@@ -10,8 +10,6 @@ import type { components } from "@/lib/api-schema"
 
 import { IdentityEmailSection } from "./settings-identity-email"
 
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 type Readiness = components["schemas"]["IdentityEmailResponse"]
 const idle: Readiness = { configured: true, unavailable_reason: null, test_state: "idle", tested_at: null }
 let container: HTMLDivElement

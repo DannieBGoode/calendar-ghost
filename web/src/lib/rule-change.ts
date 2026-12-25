@@ -146,6 +146,9 @@ const STATE_LABELS: Record<string, MessageKey> = {
   removing: "ruleDetails.state.removing",
 }
 
+/** The states a rule may be previewed from. */
+export const PREVIEWABLE_STATES = ["draft", "paused", "degraded"]
+
 /** A state this UI does not know yet shows the service's own name for it. */
 export function ruleStateLabel(i18n: I18n, state: string): string {
   const key = STATE_LABELS[state]

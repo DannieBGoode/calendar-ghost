@@ -10,12 +10,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { StaticI18nProvider } from "@/i18n/provider"
 import { pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
+import { jsonResponse, typeInto } from "@/lib/page-testing"
 
 let container: HTMLDivElement
 let root: Root | null = null
@@ -56,13 +51,6 @@ async function renderAuth(i18n: I18n, mode: "setup" | "login", passwordOnly = fa
   return { container }
 }
 
-function type(input: HTMLInputElement, value: string) {
-  act(() => {
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
-}
-
 async function submit(container: HTMLElement) {
   const form = container.querySelector("form")!
   await act(async () => {
@@ -80,8 +68,8 @@ function sentBody(fetch: ReturnType<typeof vi.fn>): unknown {
 async function logInFailing(i18n: I18n, body: object): Promise<Element | null> {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(jsonResponse(body, 401))))
   const { container } = await renderAuth(i18n, "login")
-  type(container.querySelector<HTMLInputElement>("input[type=email]")!, "person@example.test")
-  type(container.querySelector<HTMLInputElement>("input[type=password]")!, "a very long password")
+  typeInto(container.querySelector<HTMLInputElement>("input[type=email]")!, "person@example.test")
+  typeInto(container.querySelector<HTMLInputElement>("input[type=password]")!, "a very long password")
   await submit(container)
   return container.querySelector('[role="alert"]')
 }
@@ -119,8 +107,8 @@ describe("AuthScreen", () => {
     const fetch = vi.fn(() => Promise.resolve(jsonResponse({ authenticated: true, user: null })))
     vi.stubGlobal("fetch", fetch)
     const { container } = await renderAuth(testI18n(), "login")
-    type(container.querySelector<HTMLInputElement>("input[type=email]")!, "person@example.test")
-    type(container.querySelector<HTMLInputElement>("input[type=password]")!, "a very long password")
+    typeInto(container.querySelector<HTMLInputElement>("input[type=email]")!, "person@example.test")
+    typeInto(container.querySelector<HTMLInputElement>("input[type=password]")!, "a very long password")
 
     await submit(container)
 
@@ -135,7 +123,7 @@ describe("AuthScreen", () => {
     act(() => root?.unmount())
 
     const { container } = await renderAuth(testI18n(), "login", true)
-    type(container.querySelector<HTMLInputElement>("input[type=password]")!, "a very long password")
+    typeInto(container.querySelector<HTMLInputElement>("input[type=password]")!, "a very long password")
     await submit(container)
 
     expect(container.querySelector<HTMLInputElement>("input[type=email]")!.required).toBe(false)
@@ -147,12 +135,12 @@ describe("AuthScreen", () => {
     vi.stubGlobal("fetch", fetch)
     const { container } = await renderAuth(testI18n(), "setup")
     const [password, confirmation] = container.querySelectorAll<HTMLInputElement>("input[type=password]")
-    type(password!, "a very long password")
-    type(confirmation!, "a very long password")
+    typeInto(password!, "a very long password")
+    typeInto(confirmation!, "a very long password")
     const button = container.querySelector<HTMLButtonElement>("button[type=submit]")!
     expect(button.disabled).toBe(true)
 
-    type(container.querySelector<HTMLInputElement>("input[type=email]")!, "admin@example.test")
+    typeInto(container.querySelector<HTMLInputElement>("input[type=email]")!, "admin@example.test")
     await submit(container)
 
     expect(sentBody(fetch)).toEqual({ email: "admin@example.test", password: "a very long password" })

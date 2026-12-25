@@ -10,8 +10,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { StaticI18nProvider } from "@/i18n/provider"
 import { pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { jsonResponse, settle, typeInto } from "@/lib/page-testing"
 
 let container: HTMLDivElement
 let root: Root | null = null
@@ -28,20 +27,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function json(body: unknown, status = 200) {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
-function serve(available = true, response = json({ accepted: true }, 202)) {
+function serve(available = true, response = jsonResponse({ accepted: true }, 202)) {
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>((url) => Promise.resolve(url === "/api/v1/setup"
-    ? json({ administrator_configured: true, password_reset_available: available })
+    ? jsonResponse({ administrator_configured: true, password_reset_available: available })
     : response))
   vi.stubGlobal("fetch", fetch)
   return fetch
-}
-
-async function settle() {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 }
 
 async function renderPage(i18n: I18n = testI18n()) {
@@ -58,10 +49,7 @@ async function renderPage(i18n: I18n = testI18n()) {
 
 function typeEmail(value: string) {
   const input = container.querySelector<HTMLInputElement>("input")!
-  act(() => {
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
+  typeInto(input, value)
 }
 
 async function submit() {
@@ -98,7 +86,7 @@ describe("ForgotPasswordPage", () => {
     [503, "reset_storage_unavailable", "Password reset is temporarily unavailable. Try again shortly."],
     [503, "identity_email_not_configured", "Email recovery is unavailable. Ask your administrator for a password reset link."],
   ])("translates %s %s while preserving the email for retry", async (status, code, message) => {
-    serve(true, json({ detail: "server detail", code, params: {} }, status))
+    serve(true, jsonResponse({ detail: "server detail", code, params: {} }, status))
     await renderPage()
     typeEmail("person@example.test")
     await submit()
@@ -108,12 +96,12 @@ describe("ForgotPasswordPage", () => {
   })
 
   it("retries a failed request through the same form", async () => {
-    const fetch = serve(true, json({ detail: "busy", code: "reset_storage_unavailable", params: {} }, 503))
+    const fetch = serve(true, jsonResponse({ detail: "busy", code: "reset_storage_unavailable", params: {} }, 503))
     await renderPage()
     typeEmail("person@example.test")
     await submit()
     expect(container.querySelector('[role="alert"]')).not.toBeNull()
-    fetch.mockResolvedValue(json({ accepted: true }, 202))
+    fetch.mockResolvedValue(jsonResponse({ accepted: true }, 202))
     await submit()
     expect(container.querySelector('[role="status"]')?.textContent).toBe("If this address can receive a reset link, we will send one.")
     expect(container.querySelector('[role="alert"]')).toBeNull()
