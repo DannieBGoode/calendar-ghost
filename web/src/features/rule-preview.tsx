@@ -30,9 +30,8 @@ import {
   type PreviewFilters,
 } from "@/lib/rule-preview"
 import { previewFailure } from "@/lib/rule-preview-failure"
-import { rulePreviewKey } from "@/lib/use-rule-commands"
+import { refreshRule, rulePreviewKey } from "@/lib/use-rule-commands"
 import { useRuleCalendars, type CalendarsByAccount } from "@/lib/use-rule-calendars"
-import { refreshRule } from "@/lib/use-rule-refresh"
 
 /**
  * The preview runs once per visit and is kept for the session; Refresh runs it anew. It waits for

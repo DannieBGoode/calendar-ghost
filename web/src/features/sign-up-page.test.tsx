@@ -110,7 +110,7 @@ describe("SignUpPage", () => {
     expect(container.querySelector("input[type=password]")).toBeNull()
     typeInto(container.querySelector<HTMLInputElement>("input[type=email]")!, "robin@example.test")
     await submit()
-    expect(calls.find((call) => call.path === "/api/v1/registrations/request")?.body).toEqual({ email: "robin@example.test", invitation_token: null })
+    expect(calls.find((call) => call.path === "/api/v1/registrations/request")).toMatchObject({ query: new URLSearchParams(), body: { email: "robin@example.test", invitation_token: null } })
     expect(container.querySelector('[role="status"]')?.textContent).toContain("If this address can join")
   })
   it("resend_uses_same_form_and_limits", async () => {

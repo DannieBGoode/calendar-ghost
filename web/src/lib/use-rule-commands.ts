@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 
 import { apiErrorMessage } from "@/i18n/api-errors"
@@ -50,10 +50,6 @@ const FAILED: Record<RunnableCommand, MessageKey> = {
 }
 
 /**
- * Everything a rule command or change can alter. Incidents are among them: a successful run
- * resolves one, and a recovery preview can move one back to the account still to reauthorize.
- */
-/**
  * A rule's preview page result, kept for the session. Any change to the rule makes it a preview
  * of something else, so changes forget it and the page previews again when next opened.
  */
@@ -61,6 +57,10 @@ export function rulePreviewKey(ruleId: string) {
   return ["rule-preview", ruleId] as const
 }
 
+/**
+ * Everything a rule command or change can alter. Incidents are among them: a successful run
+ * resolves one, and a recovery preview can move one back to the account still to reauthorize.
+ */
 export const RULE_CHANGE_QUERIES = [
   ["rules"],
   ["dashboard"],
@@ -71,6 +71,13 @@ export const RULE_CHANGE_QUERIES = [
   // Starting, pausing, previewing, or removing a rule changes how many rules count toward the Plan.
   OWN_PLAN_QUERY,
 ] as const
+
+/** Reads a changed rule again, and every view a rule change affects. */
+export async function refreshRule(queryClient: QueryClient, ruleId: string) {
+  await Promise.all(
+    [...RULE_CHANGE_QUERIES, ["rule", ruleId]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+  )
+}
 
 /** What a command did, in the active language. */
 async function execute(i18n: I18n, ruleId: string, command: RunnableCommand, destination: string): Promise<string> {
@@ -143,9 +150,7 @@ export function useRuleCommands() {
     } finally {
       queryClient.removeQueries({ queryKey: rulePreviewKey(ruleId) })
       // Stay pending until the refreshed rule arrives, so the row never flashes its old state.
-      await Promise.all(
-        [...RULE_CHANGE_QUERIES, ["rule", ruleId]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      )
+      await refreshRule(queryClient, ruleId)
       if (completed) {
         // The command response proves this rule's work has finished. Clear stale running snapshots
         // after the refetch so a delayed or failed refresh cannot leave the spinner on screen.

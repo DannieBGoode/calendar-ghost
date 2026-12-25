@@ -32,7 +32,7 @@ import {
   type OpenRulePreview,
   type ViewChange,
 } from "@/lib/navigation"
-import type { RuleDisplayState } from "@/lib/rule-change"
+import { PREVIEWABLE_STATES, type RuleDisplayState } from "@/lib/rule-change"
 import { useRuleDraftSaving } from "@/lib/rule-draft"
 import { useRemovingRuleIds } from "@/lib/rule-removal"
 import { lastRunLabel } from "@/lib/rule-run"
@@ -425,7 +425,7 @@ function RuleNotes({
   return (
     <>
       {rule.stop_cause === "plan_hold" && state !== "removing" && <PlanHoldNote />}
-      {rule.stop_cause !== "plan_hold" && rule.reprojection_required && ["draft", "paused", "degraded"].includes(rule.state) && (
+      {rule.stop_cause !== "plan_hold" && rule.reprojection_required && PREVIEWABLE_STATES.includes(rule.state) && (
         <p className="rule-note">{t("rules.list.reprojectionRequired")}</p>
       )}
       {stopped && (

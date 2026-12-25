@@ -146,7 +146,7 @@ const STATE_LABELS: Record<string, MessageKey> = {
   removing: "ruleDetails.state.removing",
 } satisfies Record<RuleDisplayState, MessageKey>
 
-/** The states a rule may be previewed from. */
+/** The states whose next step is a preview. A previewed rule may preview again, but starts next. */
 export const PREVIEWABLE_STATES = ["draft", "paused", "degraded"]
 
 /** A state this UI does not know yet shows the service's own name for it. */
