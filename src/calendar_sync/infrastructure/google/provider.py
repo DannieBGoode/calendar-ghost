@@ -586,14 +586,13 @@ def _owned(origin: ManagedOrigin | None, rule_id: SyncRuleId, source: EventRef) 
 
 
 def events_of(page: Page) -> list[dict[str, object]]:
-    """A listing page's events. Without a list, only a page that says it lists events is an empty
-    one; any other proves nothing, so no occurrence missing from it is ever read as cancelled."""
-    items = page.get("items")
-    if isinstance(items, list):
-        return items
-    if page.get("kind") == "calendar#events":
-        return []
-    raise UnusableAnswer
+    """A listing page's events. Only a page that says it lists events may leave `items` out when it
+    is empty; any other without a list proves nothing, so no occurrence missing from it is ever read
+    as cancelled."""
+    items = page.get("items", [] if page.get("kind") == "calendar#events" else None)
+    if not isinstance(items, list):
+        raise UnusableAnswer
+    return items
 
 
 # Google answers these with success alone, so an empty body is their whole answer.

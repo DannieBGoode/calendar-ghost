@@ -203,7 +203,16 @@ def test_an_error_inside_calendar_ghost_is_no_refusal_and_has_no_cause(error: Ex
 
 
 @pytest.mark.parametrize(
-    "answer", ["<html>Sign in to the network</html>", "", [], {}, {"items": None}]
+    "answer",
+    [
+        "<html>Sign in to the network</html>",
+        "",
+        [],
+        {},
+        {"items": None},
+        {"kind": "calendar#events", "items": None},
+        {"kind": "calendar#events", "items": {}},
+    ],
 )
 def test_a_success_without_googles_listing_is_tried_again(answer: object) -> None:
     """googleapiclient hands over the body of an answer that is no JSON as text. Read as an empty
