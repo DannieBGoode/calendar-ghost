@@ -1199,7 +1199,6 @@ p {
 }
 
 .section-heading h2,
-.setting-row h2,
 .empty-panel h2 {
   font-size: 1rem;
   line-height: 1.35;
@@ -4189,15 +4188,6 @@ p {
   }
 }
 
-/* A link to pass on is the next step, so it gets the quiet surface across the whole list. */
-.settings-list .link-reveal {
-  margin: 0 calc(-1 * var(--panel-padding));
-  padding-right: var(--panel-padding);
-  padding-left: var(--panel-padding);
-  align-items: flex-start;
-  background: var(--background);
-}
-
 .registration-choice {
   padding: 1rem 0;
 }
@@ -4369,10 +4359,6 @@ p {
   font-size: 1rem;
   font-weight: 550;
   line-height: 1.35;
-}
-
-.setting-row h2 {
-  font-weight: 550;
 }
 
 /* An installation with no account yet is not failing, so its next step reads as quiet help. */
@@ -4736,22 +4722,6 @@ p {
 
 .rule-note {
   color: var(--muted-foreground);
-}
-
-/* An action inside a note, such as Preview again, that reads as part of the sentence. */
-.rule-note-action {
-  border-radius: 4px;
-  color: var(--primary);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.rule-note-action:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
 }
 
 .rule-feedback {
@@ -5851,18 +5821,6 @@ a.recent-change-rule:focus-visible {
   height: 1rem;
 }
 
-.activity-run-meta {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 1rem;
-  margin-top: 0.35rem;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-
 .activity-direction {
   gap: 0.5rem;
   font-size: 0.8125rem;
@@ -6929,12 +6887,6 @@ thead + .incident-group th {
     padding-left: 1rem;
   }
 
-  .settings-list .link-reveal {
-    margin: 0 -1rem;
-    padding-right: 1rem;
-    padding-left: 1rem;
-  }
-
   .integration-issue,
   .token-reveal,
   .token-field {
@@ -7108,7 +7060,6 @@ thead + .incident-group th {
   .account-actions > button,
   .account-actions > a,
   .confirmation-actions > button,
-  .confirmation-actions > a,
   .storage-actions > button,
   .storage-actions > a,
   .storage-actions > div {

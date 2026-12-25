@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import english from "@/i18n/locales/en"
 import { pseudoize } from "@/i18n/pseudo"
 import { pseudoI18n, testI18n } from "@/i18n/testing"
-import { createI18n } from "@/i18n/translator"
+import { createI18n, type I18n } from "@/i18n/translator"
 import type { Catalog } from "@/i18n/types"
 
 import { ApiError } from "./api"
@@ -13,13 +13,13 @@ import {
   entryInspection,
   eventLookupFailure,
   changeListing,
-  fieldChangeLines,
-  fieldLabel,
   formatEventTime,
   formatRunTime,
   groupRuns,
   whatHappened,
+  type RuleNames,
 } from "./activity"
+import { fieldChangeLines, fieldLabel } from "./activity-fields"
 import { activityStateFromSearch } from "./activity-location"
 import type { AuditEntry } from "./api"
 
@@ -50,16 +50,22 @@ function entry(overrides: Partial<AuditEntry>): AuditEntry {
 
 const names = { source: "Personal", destination: "Work" }
 
+/** What happened in one line, as Activity shows it: the trigger, an arrow, and the effect. */
+function happenedLine(language: I18n, item: AuditEntry, calendars: RuleNames | null): string {
+  const { trigger, effect } = whatHappened(language, item, calendars)
+  return trigger ? `${trigger} → ${effect}` : effect
+}
+
 describe("activity presentation", () => {
   it("explains skipped recurring events in calendar language", () => {
     const copy = describeEntry(i18n, entry({}))
-    expect(whatHappened(i18n, entry({}), names).text).toBe("Recurring event → skipped")
+    expect(happenedLine(i18n, entry({}), names)).toBe("Recurring event → skipped")
     expect(copy.explanation).toContain("Earlier versions")
   })
 
   it("names what was observed and in which calendar, then what Calendar Ghost did", () => {
     const line = (reason: string, action = "update") =>
-      whatHappened(i18n, entry({ action, reason, category: "changed" }), names).text
+      happenedLine(i18n, entry({ action, reason, category: "changed" }), names)
 
     expect(line("source_created", "create")).toBe("New in Personal → added to Work")
     expect(line("source_cancelled", "delete")).toBe("Cancelled in Personal → removed from Work")
@@ -77,7 +83,7 @@ describe("activity presentation", () => {
 
   it("says a write redoes the previous run's", () => {
     expect(
-      whatHappened(i18n, entry({ action: "create", reason: "projection_missing", category: "changed", repeated: true }), names).text,
+      happenedLine(i18n, entry({ action: "create", reason: "projection_missing", category: "changed", repeated: true }), names),
     ).toBe("Missing from Work → put back again")
   })
 
@@ -107,7 +113,8 @@ describe("activity presentation", () => {
   it("says what a block means for the destination and who acts", () => {
     const blocked = entry({ action: "conflict", reason: "destination_occurrence_missing", category: "blocked" })
     expect(whatHappened(i18n, blocked, names)).toMatchObject({
-      text: "Not found in the series in Work → blocked, Work left unchanged",
+      trigger: "Not found in the series in Work",
+      effect: "blocked, Work left unchanged",
       tone: "blocked",
     })
     const copy = describeEntry(i18n, blocked, names)
@@ -160,12 +167,13 @@ describe("activity presentation", () => {
   it("says what happened to rule management entries without calling them event changes", () => {
     const changed = (action: string) => whatHappened(i18n, entry({ action, reason: null, category: "changed" }), names)
 
-    expect(changed("policy_changed")).toMatchObject({ text: "Rule settings changed", icon: "rule", tone: "change" })
-    expect(changed("rule_removed")).toMatchObject({ text: "Rule removed", icon: "rule", tone: "change" })
-    expect(changed("remove_projection")).toMatchObject({ text: "Rule removed → removed from Work", icon: "removed" })
-    expect(changed("detach_projection")).toMatchObject({ text: "Rule removed → kept in Work, no longer synced", icon: "kept" })
+    expect(changed("policy_changed")).toMatchObject({ trigger: null, effect: "Rule settings changed", icon: "rule", tone: "change" })
+    expect(changed("rule_removed")).toMatchObject({ trigger: null, effect: "Rule removed", icon: "rule", tone: "change" })
+    expect(changed("remove_projection")).toMatchObject({ trigger: "Rule removed", effect: "removed from Work", icon: "removed" })
+    expect(changed("detach_projection")).toMatchObject({ trigger: "Rule removed", effect: "kept in Work, no longer synced", icon: "kept" })
     expect(whatHappened(i18n, entry({ action: "removal_conflict", reason: null, category: "blocked" }), names)).toMatchObject({
-      text: "Not verifiably written by this rule → left in Work during Rule Removal",
+      trigger: "Not verifiably written by this rule",
+      effect: "left in Work during Rule Removal",
       icon: "blocked",
       tone: "blocked",
     })
@@ -201,10 +209,10 @@ describe("activity presentation", () => {
     })
     expect(
       whatHappened(i18n, entry({ action: "update", reason: "destination_drift_repaired", category: "changed" }), null),
-    ).toMatchObject({ text: "Edited in the destination calendar → changed back to match the source calendar", icon: "repaired" })
+    ).toMatchObject({ trigger: "Edited in the destination calendar", effect: "changed back to match the source calendar", icon: "repaired" })
     expect(whatHappened(i18n, entry({ reason: "projection_current", category: "unchanged" }), names)).toMatchObject({
-      text: "Already up to date",
       trigger: null,
+      effect: "Already up to date",
       tone: "quiet",
     })
   })
@@ -241,10 +249,10 @@ describe("activity presentation", () => {
 
   it("explains series with no occurrence left to sync", () => {
     const skipped = entry({ reason: "series_without_occurrences" })
-    expect(whatHappened(i18n, skipped, names).text).toBe("Every occurrence cancelled in Personal → skipped")
+    expect(happenedLine(i18n, skipped, names)).toBe("Every occurrence cancelled in Personal → skipped")
     expect(describeEntry(i18n, skipped).explanation).toContain("synced again if an occurrence comes back")
     const removed = entry({ action: "delete", reason: "series_without_occurrences_removed", category: "changed" })
-    expect(whatHappened(i18n, removed, names).text).toBe("No occurrence left in Personal → removed from Work")
+    expect(happenedLine(i18n, removed, names)).toBe("No occurrence left in Personal → removed from Work")
   })
 
   it("uses relative day names for recent runs", () => {
@@ -308,8 +316,8 @@ describe("source changes", () => {
       changed_fields: ["title", "description"],
     })
 
-    expect(whatHappened(i18n, changed, names).text).toBe("Title and description changed in Personal → updated in Work")
-    const pseudo = whatHappened(pseudoI18n(), changed, names).text
+    expect(happenedLine(i18n, changed, names)).toBe("Title and description changed in Personal → updated in Work")
+    const pseudo = happenedLine(pseudoI18n(), changed, names)
     expect(pseudo).toContain(pseudoize("Title"))
     expect(pseudo).toContain(pseudoize("description"))
   })
@@ -330,13 +338,13 @@ describe("source changes", () => {
       changed_fields: ["title", "description"],
     })
 
-    expect(whatHappened(createI18n({ locale: "de", catalog: german }), changed, names).text).toMatch(/^Titel und Beschreibung /)
+    expect(happenedLine(createI18n({ locale: "de", catalog: german }), changed, names)).toMatch(/^Titel und Beschreibung /)
   })
 
   it("says a change the rule does not show needed nothing in the destination", () => {
     const unchanged = entry({ reason: "projection_current", category: "unchanged", changed_fields: ["guests"] })
 
-    expect(whatHappened(i18n, unchanged, names).text).toBe("Guests changed in Personal → already up to date")
+    expect(happenedLine(i18n, unchanged, names)).toBe("Guests changed in Personal → already up to date")
     expect(describeEntry(i18n, unchanged, names).explanation).toBe(
       "The event changed in Personal, and Work already matched it, so nothing was written for this entry.",
     )
@@ -351,7 +359,7 @@ describe("source changes", () => {
       event: recorded,
     })
 
-    expect(whatHappened(i18n, moved, names).text).toMatch(/^Moved from .+ in Personal → updated in Work$/)
+    expect(happenedLine(i18n, moved, names)).toMatch(/^Moved from .+ in Personal → updated in Work$/)
   })
 
   it("lists several fields in a sentence", () => {
@@ -363,10 +371,10 @@ describe("source changes", () => {
       event: recorded,
     })
 
-    expect(whatHappened(i18n, changed, names).text).toBe(
+    expect(happenedLine(i18n, changed, names)).toBe(
       "Time, location, and video call links changed in Personal → updated in Work",
     )
-    const pseudo = whatHappened(pseudoI18n(), changed, names).text
+    const pseudo = happenedLine(pseudoI18n(), changed, names)
     for (const label of ["Time", "location", "video call links"]) expect(pseudo).toContain(pseudoize(label))
   })
 

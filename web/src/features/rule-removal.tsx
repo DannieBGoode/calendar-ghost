@@ -201,7 +201,7 @@ function RemovalForm({
   const i18n = useI18n()
   const { t } = i18n
   return (
-    <div id="removal-form" className="rule-edit-form removal-form">
+    <div id="removal-form" className="rule-edit-form">
       <ProjectionChoice
         name="removal-projections"
         value={effective}

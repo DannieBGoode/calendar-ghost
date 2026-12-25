@@ -253,8 +253,6 @@ export type OverLimit = Schemas["OverLimitResponse"]
 export type LimitUse = Schemas["LimitUseResponse"]
 /** Everyone a Plan was given to at once, or would be in a dry run, each with the Plan they had. */
 export type PlanAssignments = Schemas["PlanAssignmentsResponse"]
-/** One person given a Plan: the Plan they had, the one they have, and what they are over under it. */
-export type PlanMove = Schemas["PlanMoveResponse"]
 /** What the signed-in User's Plan allows and how much of it they have, for Your plan. */
 export type OwnPlan = Schemas["OwnPlanResponse"]
 /** A User as an Installation Administrator sees them: never their calendars, rules, or events. */

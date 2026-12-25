@@ -49,7 +49,7 @@ export function HappenedLine({
           <>
             {/* The arrow reads as a sentence to screen readers, so they get one. */}
             <span aria-hidden="true">
-              <span className="activity-trigger">{happened.trigger}</span>
+              <span>{happened.trigger}</span>
               <ArrowRight className="activity-happened-arrow" />
               <span className="activity-effect">{happened.effect}</span>
             </span>

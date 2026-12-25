@@ -47,8 +47,8 @@ function Face({ expression }: { expression: GhostExpression }) {
   }
 }
 
-/** The Calendar Ghost mark. Decorative unless given a title. */
-export function GhostMark({ className, title, expression = "neutral" }: { className?: string; title?: string; expression?: GhostExpression }) {
+/** The Calendar Ghost mark, always decorative. */
+export function GhostMark({ className, expression = "neutral" }: { className?: string; expression?: GhostExpression }) {
   return (
     <svg
       className={cn("ghost-mark", className)}
@@ -56,9 +56,7 @@ export function GhostMark({ className, title, expression = "neutral" }: { classN
       height="32"
       viewBox="0 -1 32 32"
       fill="none"
-      role={title ? "img" : undefined}
-      aria-label={title}
-      aria-hidden={title ? undefined : true}
+      aria-hidden
       data-expression={expression}
     >
       <path d={BODY} fill="var(--brand-glow)" stroke="var(--brand-line)" strokeWidth="2" strokeLinejoin="round" />

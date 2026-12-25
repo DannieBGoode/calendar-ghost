@@ -162,7 +162,7 @@ function IncidentsTable({
       <caption className="sr-only">{t("activity.incidents.caption")}</caption>
       <colgroup>
         <col className="col-opened" />
-        <col className="col-incident" />
+        <col />
         {showRuleColumn && <col className="col-rule" />}
         <col className="col-closed" />
       </colgroup>

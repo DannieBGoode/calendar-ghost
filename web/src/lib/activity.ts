@@ -8,7 +8,7 @@ import { ACTION_FALLBACK, REASONS, RULE_ACTIONS, type CopyKeys, type ReasonCopy 
 import { ApiError, type ActivityCategory, type AuditEntry, type RecordedEvent } from "@/lib/api"
 
 export type { RuleNames } from "@/lib/activity-names"
-export { changeListing, fieldChangeLines, fieldLabel } from "@/lib/activity-fields"
+export { changeListing } from "@/lib/activity-fields"
 export { eventCell, type EventCell } from "@/lib/activity-events"
 export { activityDayGroups, activityRows, groupRuns, type ActivityDayGroup } from "@/lib/activity-runs"
 export { formatClockTime, formatDay, formatEventTime, formatRunTime } from "@/lib/activity-time"
@@ -98,8 +98,6 @@ export type HappenedIcon =
   | "blocked"
   | "rule"
 export type Happened = {
-  /** The whole line, such as "Cancelled in Work → removed from Family". */
-  text: string
   trigger: string | null
   effect: string
   icon: HappenedIcon
@@ -165,7 +163,6 @@ export function whatHappened(i18n: I18n, entry: HappenedEntry, names: RuleNames 
   const shownTrigger = trigger ? capitalized(i18n, trigger) : null
   const { icon, tone } = outcomeOf(entry)
   return {
-    text: shownTrigger ? i18n.t("activity.happened.line", { trigger: shownTrigger, effect }) : capitalized(i18n, effect),
     trigger: shownTrigger,
     effect: shownTrigger ? effect : capitalized(i18n, effect),
     icon,

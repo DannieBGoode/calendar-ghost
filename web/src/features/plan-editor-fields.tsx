@@ -109,7 +109,7 @@ export function PlanLimitField({
         }}
         onChange={onChange}
       >
-        <p id={`${fieldId}-warning`} className="field-hint plan-limit-warning" data-tone="attention" role="status">
+        <p id={`${fieldId}-warning`} className="field-hint" data-tone="attention" role="status">
           {warning ? (
             <>
               <TriangleAlert aria-hidden="true" />
@@ -146,7 +146,7 @@ export function SpeedField({
     icon: interval === "instant" ? <Zap aria-hidden="true" /> : <Clock aria-hidden="true" />,
   }))
   return (
-    <div className="plan-field plan-speed-field">
+    <div className="plan-field">
       <p id={`${fieldId}-label`} className="plan-field-label">
         {t("people.plans.editor.speed")}
       </p>

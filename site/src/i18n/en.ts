@@ -153,9 +153,9 @@ export const en = {
   compatibleCalendars: {
     title: "Compatible calendars",
     body: "Sync Google and Outlook calendars across personal Google, Google Workspace, and Outlook.com accounts.",
-    google: { name: "Google Calendar", status: "Compatible", detail: "Personal Google accounts and Google Workspace." },
-    outlook: { name: "Outlook", status: "Compatible", detail: "Personal Outlook.com and Hotmail accounts. Microsoft 365 work or school accounts connect too, but are not yet verified." },
-    icloud: { name: "iCloud", status: "Coming soon", detail: "Support for Apple calendars is on the way." },
+    google: { name: "Google Calendar", status: "Compatible" },
+    outlook: { name: "Outlook", status: "Compatible" },
+    icloud: { name: "iCloud", status: "Coming soon" },
   },
   /** The "How it works" strip's small pieces of the app, and the ghost waiting at the last step. */
   howStrip: {

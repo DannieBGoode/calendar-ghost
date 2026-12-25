@@ -156,7 +156,7 @@ function RecentChangeItem({
     : formatRunTime(i18n, change.first_occurred_at, new Date(now))
   const search = activitySearch({ ruleId: entry.rule_id, show: "", entryId: entry.id })
   return (
-    <li className="recent-change-item">
+    <li>
       <ChangeMarker happened={happened} />
       <time dateTime={entry.occurred_at} title={format.dateTime(entry.occurred_at)}>
         {format.relative(entry.occurred_at, now)}

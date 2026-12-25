@@ -126,7 +126,7 @@ function EarlierRows({ days, now, added }: { days: PreviewDay[]; now: Date; adde
   })
   return (
     <>
-      <tbody role="rowgroup" className="rule-preview-earlier">
+      <tbody role="rowgroup">
         <tr role="row">
           <th scope="rowgroup" role="rowheader" colSpan={COLUMNS}>
             <button type="button" className="rule-preview-earlier-toggle" aria-label={name} aria-expanded={open} aria-controls={open ? "rule-preview-earlier-days" : undefined} onClick={() => setOpen((value) => !value)}>
@@ -141,7 +141,7 @@ function EarlierRows({ days, now, added }: { days: PreviewDay[]; now: Date; adde
         </tr>
       </tbody>
       {open && (
-        <tbody role="rowgroup" id="rule-preview-earlier-days" className="rule-preview-earlier-days">
+        <tbody role="rowgroup" id="rule-preview-earlier-days">
           {days.flatMap((day) => [
             <tr role="row" key={`${day.key}-heading`} className="rule-preview-earlier-day">
               <th scope="rowgroup" role="rowheader" colSpan={COLUMNS}>{i18n.format.date(day.date, withYear(day.date, now, DAY))}</th>

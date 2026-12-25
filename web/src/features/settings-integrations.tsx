@@ -204,7 +204,7 @@ function InstallationScopeField({ integrations }: { integrations: IntegrationTok
   const { t } = useI18n()
   const { installation, setInstallation } = integrations
   return (
-    <label className="checkbox-row integration-scope" htmlFor="integration-installation">
+    <label className="checkbox-row" htmlFor="integration-installation">
       <input
         id="integration-installation"
         type="checkbox"

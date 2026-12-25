@@ -4,7 +4,6 @@ import type { AuditEntry } from "@/lib/api"
 
 export type ActivityRun = {
   key: string
-  ruleId: string
   occurredAt: string
   entries: AuditEntry[]
 }
@@ -22,7 +21,7 @@ export function groupRuns(entries: AuditEntry[]): ActivityRun[] {
     if (run) {
       run.entries.push(entry)
     } else {
-      runs.set(key, { key, ruleId: entry.rule_id, occurredAt: entry.occurred_at, entries: [entry] })
+      runs.set(key, { key, occurredAt: entry.occurred_at, entries: [entry] })
     }
   }
   return [...runs.values()]

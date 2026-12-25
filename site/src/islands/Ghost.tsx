@@ -16,7 +16,7 @@ export type GhostFace = "neutral" | "happy" | "concerned" | "sleepy" | "wink"
  * - `lantern`: Lantern Indigo, for a few accents (How it works, the 404, the Why signature).
  * - `moss`: green, only where it means "healthy", as in the app (the Overview, a dashboard tile).
  */
-export type GhostTone = "moss" | "lantern" | "mist"
+type GhostTone = "moss" | "lantern" | "mist"
 /**
  * How the ghost idles by itself (blinking, floating, drifting "z"s).
  * - `loop`: keeps idling, only inside a demo, whose pause control (`[data-playing="false"]` on an
@@ -26,8 +26,6 @@ export type GhostTone = "moss" | "lantern" | "mist"
  * - `still`: never moves by itself.
  */
 type GhostAlive = "loop" | "brief" | "still"
-
-export const GHOST_FACES: readonly GhostFace[] = ["neutral", "happy", "concerned", "sleepy", "wink"]
 
 const BODY = [
   "M12 27A13 13 0 0 1 25 14H39A13 13 0 0 1 52 27V48",
@@ -125,9 +123,6 @@ export interface GhostProps {
   float?: boolean
   /** Rendered width in CSS pixels; the default comes from `--ghost-size`. */
   size?: number
-  /** A soft radial lantern glow behind the ghost (on by default for the mist tone). It breathes
-   * with the ghost's idle life (`alive`), so it is still when the ghost is. */
-  glow?: boolean
   className?: string
 }
 
@@ -140,10 +135,11 @@ export function Ghost({
   alive = "still",
   float = false,
   size,
-  glow = tone === "mist",
   className,
 }: GhostProps) {
-  // The glow reaches about a fifth of the ghost's size past its body (ghost.css).
+  // The mist tone has a soft radial lantern glow behind it. It breathes with the ghost's idle life
+  // (`alive`), and reaches about a fifth of the ghost's size past its body (ghost.css).
+  const glow = tone === "mist"
   const style = size
     ? ({ "--ghost-size": `${size}px`, ...(glow ? { "--ghost-glow-r": `${Math.round(size * 0.2)}px` } : {}) } as CSSProperties)
     : undefined

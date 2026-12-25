@@ -56,7 +56,7 @@ function Block({
 }) {
   const id = useId()
   return (
-    <section className={`page-card workflow user-overview-block ${className ?? ""}`} aria-labelledby={id}>
+    <section className={`page-card workflow ${className ?? ""}`} aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
       {children}
     </section>

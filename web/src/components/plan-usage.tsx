@@ -31,7 +31,7 @@ function UsageLine({ row, noteLink }: { row: UsageRow; noteLink: NoteLink | unde
   const { note } = row
   return (
     <div className="plan-usage-row" data-over={over || undefined}>
-      <div className="plan-usage-what">
+      <div>
         <p className="plan-usage-name">{row.title}</p>
         <p className="plan-usage-hint">{row.hint}</p>
       </div>
