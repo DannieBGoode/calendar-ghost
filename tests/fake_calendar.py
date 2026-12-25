@@ -47,7 +47,7 @@ from calendar_sync.domain.services import (
     SyncDecisionService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import NOW, instance_id, rule
 from tests.users import RULE_ACCOUNTS, memory_units, rule_accounts
 

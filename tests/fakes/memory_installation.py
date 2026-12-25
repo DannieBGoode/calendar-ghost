@@ -48,15 +48,15 @@ from calendar_sync.domain.watches import (
     RegistrationState,
     WatchRegistration,
 )
-from calendar_sync.infrastructure.persistence.memory import (
+from calendar_sync.infrastructure.persistence.watch_inbox import EVIDENCE_REFRESH, presents
+from calendar_sync.infrastructure.persistence.watches import upkeep_due
+from tests.fakes.memory import (
     InMemoryIncidentRepository,
     MemoryDatabase,
     MemoryIncident,
     MemoryState,
     raise_instant_request,
 )
-from calendar_sync.infrastructure.persistence.watch_inbox import EVIDENCE_REFRESH, presents
-from calendar_sync.infrastructure.persistence.watches import upkeep_due
 
 
 class InMemoryInstallationUnitOfWork:

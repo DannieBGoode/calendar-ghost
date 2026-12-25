@@ -18,13 +18,13 @@ from calendar_sync.domain.accounts import ConnectedAccountState
 from calendar_sync.domain.model import ConnectedAccountId, SyncRule
 from calendar_sync.infrastructure.clock import SystemClock
 from calendar_sync.infrastructure.persistence.connections import transaction
-from calendar_sync.infrastructure.persistence.memory import (
-    InMemoryUnitOfWorkFactory,
-    InMemoryUserUnitOfWorkFactory,
-)
 from calendar_sync.infrastructure.persistence.sqlite.unit_of_work import SqliteUnitOfWorkFactory
 from calendar_sync.infrastructure.persistence.users import SqliteSessions, SqliteUserDirectory
 from calendar_sync.infrastructure.security import HistoryCipher, ScryptPasswords, token_hash
+from tests.fakes.memory import (
+    InMemoryUnitOfWorkFactory,
+    InMemoryUserUnitOfWorkFactory,
+)
 from tests.helpers import NOW
 
 USER = UserId("user-1")

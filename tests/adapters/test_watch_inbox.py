@@ -32,19 +32,19 @@ from calendar_sync.domain.watches import (
     token_hash,
 )
 from calendar_sync.infrastructure.persistence.connections import open_connection
-from calendar_sync.infrastructure.persistence.memory import (
-    InMemoryUnitOfWorkFactory,
-    MemoryDatabase,
-)
-from calendar_sync.infrastructure.persistence.memory_installation import (
-    InMemoryDeliveryEvidenceLog,
-    InMemoryWatchNoticeInbox,
-)
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.sqlite.unit_of_work import SqliteUnitOfWorkFactory
 from calendar_sync.infrastructure.persistence.watch_inbox import (
     SqliteDeliveryEvidenceLog,
     SqliteWatchNoticeInbox,
+)
+from tests.fakes.memory import (
+    InMemoryUnitOfWorkFactory,
+    MemoryDatabase,
+)
+from tests.fakes.memory_installation import (
+    InMemoryDeliveryEvidenceLog,
+    InMemoryWatchNoticeInbox,
 )
 from tests.helpers import NOW, endpoint, rule
 from tests.users import OTHER_USER, RULE_ACCOUNTS, USER, add_account, memory_units

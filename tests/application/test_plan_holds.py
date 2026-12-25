@@ -12,9 +12,9 @@ from calendar_sync.application.sync.plan_ports import Allowances
 from calendar_sync.domain.access import Role
 from calendar_sync.domain.model import SyncRuleId, SyncRuleState
 from calendar_sync.domain.plan_hold import GRACE, PlanGrace, PlanNoticeKind
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.application.test_plan_limits import _plans, _plans_off, _rule, _units
 from tests.fake_calendar import FixedClock
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import NOW, rule
 from tests.users import USER
 

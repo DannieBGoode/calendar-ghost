@@ -20,9 +20,9 @@ from calendar_sync.domain.services import (
     SyncDecisionService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.application.test_run_logging import SteppedClock
 from tests.fake_calendar import FakeCalendars, enabled_rule_factory
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import event, rule
 
 

@@ -35,9 +35,6 @@ from calendar_sync.domain.services import (
     ReconciliationService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
-from calendar_sync.infrastructure.persistence.memory import (
-    InMemoryUserUnitOfWorkFactory,
-)
 from tests.application.test_execute_sync_rule import (
     FakeCalendarProvider,
     ScriptedRunIds,
@@ -51,6 +48,9 @@ from tests.fake_calendar import (
     enabled_rule_factory,
     reconcile_use_case,
     sync_use_case,
+)
+from tests.fakes.memory import (
+    InMemoryUserUnitOfWorkFactory,
 )
 from tests.helpers import NOW, endpoint, event, occurrence, rule, series, week_start
 from tests.users import memory_units

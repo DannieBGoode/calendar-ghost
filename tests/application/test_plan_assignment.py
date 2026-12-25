@@ -29,11 +29,11 @@ from calendar_sync.domain.plans import (
     PlanLimits,
     SyncInterval,
 )
-from calendar_sync.infrastructure.persistence.memory import InMemoryUnitOfWorkFactory
-from calendar_sync.infrastructure.persistence.memory_installation import (
+from tests.fake_calendar import FixedClock
+from tests.fakes.memory import InMemoryUnitOfWorkFactory
+from tests.fakes.memory_installation import (
     InMemoryInstallationUnitOfWorkFactory,
 )
-from tests.fake_calendar import FixedClock
 from tests.helpers import NOW
 from tests.identity_fakes import MemoryPlans, MemoryUsers
 from tests.plans import FAMILY, FREE, as_new, plans_on

@@ -43,14 +43,14 @@ from calendar_sync.domain.plans import (
     UseCount,
 )
 from calendar_sync.domain.runs import RuleRunOutcome, RunKind
-from calendar_sync.infrastructure.persistence.memory import (
+from tests.fake_calendar import FixedClock
+from tests.fakes.memory import (
     InMemoryUnitOfWorkFactory,
     MemoryDatabase,
 )
-from calendar_sync.infrastructure.persistence.memory_installation import (
+from tests.fakes.memory_installation import (
     InMemoryInstallationUnitOfWorkFactory,
 )
-from tests.fake_calendar import FixedClock
 from tests.helpers import NOW, RecentSchedulerHeartbeat, endpoint, rule
 from tests.identity_fakes import BrokenAllowances, MemoryPlans, MemoryUsers
 from tests.plans import FAMILY as FAMILY_PLAN

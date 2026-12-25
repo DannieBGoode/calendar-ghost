@@ -19,9 +19,9 @@ from calendar_sync.domain.causes import Cause
 from calendar_sync.domain.incidents import IncidentReport, IncidentResolution
 from calendar_sync.domain.model import ConnectedAccountId, SyncRuleState
 from calendar_sync.domain.providers import ProviderFailureKind
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.application.test_accounts import CountingCalendars, RecordingAccounts
 from tests.fake_calendar import FixedClock
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import NOW, rule
 from tests.users import memory_units, rule_accounts
 

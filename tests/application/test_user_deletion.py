@@ -42,8 +42,8 @@ from calendar_sync.domain.model import (
     SyncRuleId,
 )
 from calendar_sync.domain.providers import ProviderFailureKind
-from calendar_sync.infrastructure.persistence.memory import InMemoryUnitOfWorkFactory
 from tests.fake_calendar import FixedClock
+from tests.fakes.memory import InMemoryUnitOfWorkFactory
 from tests.helpers import NOW, rule
 from tests.identity_fakes import (
     MemoryInvitations,

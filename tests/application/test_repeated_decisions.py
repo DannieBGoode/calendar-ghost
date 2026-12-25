@@ -20,10 +20,10 @@ from calendar_sync.domain.model import (
     SyncRuleId,
 )
 from calendar_sync.infrastructure.persistence.activity_queries import open_blocks
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.security import CredentialCipher, HistoryCipher
 from tests.fake_calendar import FakeCalendars, enabled_rule_factory, sync_use_case
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import event, occurrence, rule, series, week_start
 from tests.users import USER, sqlite_units
 

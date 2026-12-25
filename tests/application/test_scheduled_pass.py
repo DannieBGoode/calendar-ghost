@@ -39,11 +39,11 @@ from calendar_sync.domain.plan_hold import PlanNotice, RuleStanding
 from calendar_sync.domain.plans import Allowance
 from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.runs import RuleRunOutcome, RunKind
-from calendar_sync.infrastructure.persistence.memory_installation import (
+from tests.fake_calendar import FixedClock
+from tests.fakes.memory_installation import (
     InMemoryInstallationUnitOfWork,
     InMemoryInstallationUnitOfWorkFactory,
 )
-from tests.fake_calendar import FixedClock
 from tests.helpers import NOW, endpoint, rule
 from tests.scheduled_fakes import RecordingExecuteRule, RecordingHealth
 from tests.users import OTHER_USER, USER, memory_units, rule_accounts
@@ -724,8 +724,8 @@ def test_later_user_transaction_failure_rolls_back_only_that_user(
     from calendar_sync.application.sync.locking import RuleLocks
     from calendar_sync.application.sync.plan_holds import PlanHolds, SettleLocks
     from calendar_sync.domain.plan_hold import PlanGrace
-    from calendar_sync.infrastructure.persistence.memory import InMemoryUnitOfWorkFactory
     from tests.application.test_plan_limits import _plans
+    from tests.fakes.memory import InMemoryUnitOfWorkFactory
 
     database = InMemoryUnitOfWorkFactory()
     units = {owner: memory_units(database, user=owner) for owner in (USER, OTHER_USER)}

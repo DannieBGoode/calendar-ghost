@@ -73,15 +73,6 @@ from calendar_sync.infrastructure.persistence.health import (
 from calendar_sync.infrastructure.persistence.installation import (
     SqliteInstallationUnitOfWorkFactory,
 )
-from calendar_sync.infrastructure.persistence.memory import (
-    InMemoryUnitOfWorkFactory,
-    InMemoryUserUnitOfWorkFactory,
-    MemoryDatabase,
-)
-from calendar_sync.infrastructure.persistence.memory_installation import (
-    InMemoryInstallationUnitOfWork,
-    InMemoryInstallationUnitOfWorkFactory,
-)
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.sqlite.sync.accounts import (
     SqliteConnectedAccountRecords,
@@ -90,6 +81,15 @@ from calendar_sync.infrastructure.persistence.sqlite.sync.rules import SqliteSyn
 from calendar_sync.infrastructure.scheduling import SchedulerWatch, SyncScheduler
 from calendar_sync.infrastructure.security import CredentialCipher
 from tests.fake_calendar import FakeCalendars, FixedClock, sync_use_case
+from tests.fakes.memory import (
+    InMemoryUnitOfWorkFactory,
+    InMemoryUserUnitOfWorkFactory,
+    MemoryDatabase,
+)
+from tests.fakes.memory_installation import (
+    InMemoryInstallationUnitOfWork,
+    InMemoryInstallationUnitOfWorkFactory,
+)
 from tests.helpers import endpoint, event, rule
 from tests.scheduled_fakes import RecordingExecuteRule, RecordingHealth
 from tests.users import (

@@ -17,8 +17,8 @@ from calendar_sync.domain.model import (
     TransformationPolicy,
 )
 from calendar_sync.domain.runs import RunKind
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.fake_calendar import FakeCalendars, enabled_rule_factory, sync_use_case
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import (
     NOW,
     all_day_event,

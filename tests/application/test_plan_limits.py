@@ -29,11 +29,11 @@ from calendar_sync.domain.model import (
     UnansweredInvitationPolicy,
 )
 from calendar_sync.domain.plans import LimitedResource, Plan, PlanLimitReached
-from calendar_sync.infrastructure.persistence.memory import (
+from tests.fake_calendar import FixedClock
+from tests.fakes.memory import (
     InMemoryIncidentRepository,
     InMemoryUserUnitOfWorkFactory,
 )
-from tests.fake_calendar import FixedClock
 from tests.helpers import NOW, endpoint, rule
 from tests.identity_fakes import BrokenAllowances, MemoryPlans, MemoryUsers
 from tests.plans import FAMILY, FREE, plans_on

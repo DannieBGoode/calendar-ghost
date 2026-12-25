@@ -19,15 +19,15 @@ from calendar_sync.domain.model import (
     SyncRuleState,
 )
 from calendar_sync.infrastructure.google.provider import GoogleCalendarProvider
-from calendar_sync.infrastructure.persistence.memory import (
-    InMemoryUnitOfWorkFactory,
-    InMemoryUserUnitOfWorkFactory,
-)
 from calendar_sync.infrastructure.providers.routing import RoutingCalendarProvider
 from tests.adapters.microsoft.test_calendar_provider_contract import MAILBOXES, outlook
 from tests.fake_calendar import sync_use_case
 from tests.fake_google_calendar_api import FakeGoogleCalendarApi
 from tests.fake_microsoft_graph_api import FakeMicrosoftGraph
+from tests.fakes.memory import (
+    InMemoryUnitOfWorkFactory,
+    InMemoryUserUnitOfWorkFactory,
+)
 from tests.helpers import NOW, endpoint
 from tests.users import USER
 

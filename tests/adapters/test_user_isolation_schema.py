@@ -46,7 +46,6 @@ INSTALLATION_UNIT_RECEIVERS = {
     "bootstrap/adapters.py",
     "bootstrap/container.py",
     "infrastructure/persistence/installation.py",
-    "infrastructure/persistence/memory_installation.py",
 }
 
 

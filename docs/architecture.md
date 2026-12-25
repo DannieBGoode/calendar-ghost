@@ -434,8 +434,9 @@ Synchronization repositories live in `sqlite/sync/accounts.py`, `sqlite/sync/rul
 `sqlite/sync/mappings.py`, and `sqlite/sync/records.py`, with the ownership helper in
 `sqlite/shared.py`; `stored_times.py` reads an optional stored time. The existing identity and operations adapters remain in their focused
 persistence modules, and `infrastructure/persistence/installation.py` holds the installation-wide
-unit of work. The in-memory store that application tests use also separates these scopes:
-`memory.py` holds one User's unit of work, and `memory_installation.py` the installation-wide one.
+unit of work. The in-memory store that application tests use lives in `tests/fakes/` and separates
+the same scopes: `memory.py` holds one User's unit of work, and `memory_installation.py` the
+installation-wide one.
 
 Every table holding a User's records carries `user_id`. A child refers to its parent by identifier
 and User together, such as a mapping's `(rule_id, user_id)` to its rule's `(id, user_id)`, so SQLite

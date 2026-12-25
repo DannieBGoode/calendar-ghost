@@ -15,8 +15,8 @@ from calendar_sync.domain.model import (
     SyncAction,
     SyncReason,
 )
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.fake_calendar import FakeCalendars, enabled_rule_factory, sync_use_case
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import occurrence, rule, series, week_start
 
 STARTS = tuple(week_start(week) for week in range(4))

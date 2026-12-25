@@ -34,7 +34,6 @@ from calendar_sync.domain.services import (
     SyncDecisionService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
-from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.application.test_reconcile_now import RecordingFullPasses
 from tests.application.test_recurring_sync import _FailingExceptionListing
 from tests.fake_calendar import (
@@ -43,6 +42,7 @@ from tests.fake_calendar import (
     reconcile_use_case,
     sync_use_case,
 )
+from tests.fakes.memory import InMemoryUserUnitOfWorkFactory
 from tests.helpers import NOW, event, occurrence, rule, series, week_start
 
 EMPTY = ProviderChangeSet((), "cursor", complete=False)

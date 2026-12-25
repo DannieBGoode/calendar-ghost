@@ -48,11 +48,11 @@ from calendar_sync.domain.services import (
     SyncDecisionService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
-from calendar_sync.infrastructure.persistence.memory import (
+from tests.fake_calendar import FakeCalendars, enabled_rule_factory, sync_use_case
+from tests.fakes.memory import (
     InMemoryRuleRunOutcomeRepository,
     InMemoryUserUnitOfWorkFactory,
 )
-from tests.fake_calendar import FakeCalendars, enabled_rule_factory, sync_use_case
 from tests.helpers import NOW, endpoint, event, rule, series
 
 RUN = r"[0-9a-f]{32}"
