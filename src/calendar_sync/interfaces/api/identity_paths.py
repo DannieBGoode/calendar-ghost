@@ -33,12 +33,9 @@ def provider_api(path: str) -> bool:
 
 
 def identity_api(path: str) -> bool:
-    """Whether `path` belongs to an identity route, whose rejected input is never echoed.
-
-    `DELETE /api/v1/account` also takes a password and is not covered.
-    """
+    """Whether `path` belongs to an identity route, whose rejected input is never echoed."""
     return (
-        path in {"/api/v1/session", "/api/v1/setup/admin"}
+        path in {"/api/v1/session", "/api/v1/setup/admin", "/api/v1/account"}
         or provider_api(path)
         or reset_api(path)
         or email_change_api(path)
