@@ -181,6 +181,7 @@ export type UnansweredInvitations = Rule["unanswered_invitations"]
 export type ProjectionHandling = Schemas["ReplaceRuleRequest"]["projections"]
 export type RemovalResult = Schemas["RemovalResponse"]
 export type RunOutcome = Schemas["RunOutcomeResponse"]
+export type ProviderFailureKind = NonNullable<RunOutcome["failure_kind"]>
 export type PreviewSummary = Schemas["PreviewSummaryResponse"]
 /** Work the service is running for a rule right now; it survives a page reload. */
 export type RunningWork = Schemas["RuleWorkResponse"]

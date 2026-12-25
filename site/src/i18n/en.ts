@@ -75,7 +75,7 @@ export const en = {
   },
   hero: {
     /** The headline, one sentence per line. */
-    titleLines: ["Sync your calendars.", "Keep your privacy."] as [string, string],
+    titleLines: ["Sync your calendars.", "Keep your privacy."] satisfies [string, string],
     /** The one line under the headline; it keeps the self-hosting fact in the hero. */
     line: "You see everything. Work sees Busy. All on your own server.",
     primary: "Self-host it",
@@ -114,7 +114,7 @@ export const en = {
     },
   },
   demo: {
-    days: ["Mon", "Tue", "Wed", "Thu", "Fri"] as [string, string, string, string, string],
+    days: ["Mon", "Tue", "Wed", "Thu", "Fri"] satisfies [string, string, string, string, string],
     youSee: "What you see",
     workSees: "What they see",
     busy: "Busy",
@@ -148,7 +148,7 @@ export const en = {
         title: "Preview, then sync.",
         body: "See exactly what will be written before anything changes. Then it runs by itself every five minutes by default.",
       },
-    ] as [Step, Step, Step],
+    ] satisfies [Step, Step, Step],
   },
   compatibleCalendars: {
     title: "Compatible calendars",
@@ -177,7 +177,7 @@ export const en = {
     busyOnlyBody: "Only the time crosses over, titled “Busy”.",
     withDetailsBody: "The title, description, and place cross over too.",
     alwaysStaysTitle: "Always stays behind",
-    alwaysStays: ["Guests", "Organizer", "Meeting links", "Attachments", "Invitations"] as [
+    alwaysStays: ["Guests", "Organizer", "Meeting links", "Attachments", "Invitations"] satisfies [
       string,
       string,
       string,
@@ -224,10 +224,10 @@ export const en = {
         "Busy only, including all-day events",
         "Busy only, including all-day events",
         "With details, including all-day events",
-      ] as [string, string, string],
+      ] satisfies [string, string, string],
       enabled: "Enabled",
       accounts: { family: "sam@family.example", personal: "sam@personal.example", work: "sam@work.example" },
-      synced: ["Last synced 4 minutes ago", "Last synced 3 minutes ago", "Last synced 2 minutes ago"] as [
+      synced: ["Last synced 4 minutes ago", "Last synced 3 minutes ago", "Last synced 2 minutes ago"] satisfies [
         string,
         string,
         string,
@@ -243,7 +243,7 @@ export const en = {
         { outcome: "Added to Work", trigger: "New in Family", title: "School drop-off", when: "Wed 09:00–10:00", time: "09:36" },
         { outcome: "Removed from Work", trigger: "Cancelled in Personal", title: "Haircut", when: "Thu 17:30–18:00", time: "09:31" },
         { outcome: "Skipped", trigger: "Declined", title: "Book club", when: "Thu 19:00–20:30", time: "09:31" },
-      ] as [ActivityRow, ActivityRow, ActivityRow, ActivityRow, ActivityRow],
+      ] satisfies [ActivityRow, ActivityRow, ActivityRow, ActivityRow, ActivityRow],
     },
   },
   trust: {

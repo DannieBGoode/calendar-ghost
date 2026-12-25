@@ -9,7 +9,7 @@ import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
 import type { PreviewSummary, RuleSummary } from "@/lib/api"
 import { accountSearch, appPathForRulePreview, connectionsPath, openInApp, type ViewChange } from "@/lib/navigation"
-import { PREVIEWABLE_STATES, ruleStateLabel } from "@/lib/rule-change"
+import { PREVIEWABLE_STATES, type RuleDisplayState, ruleStateLabel } from "@/lib/rule-change"
 import { previewReadyLabel } from "@/lib/rule-run"
 import { workDescription, workLabel, workMeta, type RuleWork, type RuleWorkKind } from "@/lib/rule-work"
 import { useNow } from "@/lib/use-now"
@@ -29,7 +29,7 @@ export function RuleStatusBadge({
   working,
   refused,
 }: {
-  state: string
+  state: RuleDisplayState
   stopCause: RuleSummary["stop_cause"]
   thirdPerson?: boolean
   stopped: boolean
@@ -71,7 +71,7 @@ export function RuleStatusBadge({
 }
 
 /** A rule's state while it neither runs nor stopped; "Previewed" when its Plan would refuse Start. */
-function restingLabel(i18n: I18n, state: string, refused: boolean): string {
+function restingLabel(i18n: I18n, state: RuleDisplayState, refused: boolean): string {
   return state === "dry_run_validated" && refused ? i18n.t("ruleDetails.state.previewed") : ruleStateLabel(i18n, state)
 }
 
@@ -86,7 +86,7 @@ export function RuleNextAction({
   onViewChange,
 }: {
   ruleId: string
-  state: string
+  state: RuleDisplayState
   stopCause: RuleSummary["stop_cause"]
   /** An account of the rule to reauthorize first; its Settings row is the next step. */
   reauthorize: { id: string } | undefined
@@ -152,7 +152,7 @@ export function RuleCommandMenu({
   onRun,
 }: {
   ruleId: string
-  state: string
+  state: RuleDisplayState
   stopCause: RuleSummary["stop_cause"]
   /** Whether an account of the rule needs reauthorization, so running it now would fail. */
   unauthorized: boolean
@@ -210,7 +210,7 @@ export function RuleCommandMenu({
 }
 
 /** Only enabled rules with authorized accounts can run now. */
-function canRunNow(state: string, unauthorized: boolean, stopCause: RuleSummary["stop_cause"]): boolean {
+function canRunNow(state: RuleDisplayState, unauthorized: boolean, stopCause: RuleSummary["stop_cause"]): boolean {
   return state === "enabled" && !unauthorized && stopCause !== "plan_hold"
 }
 

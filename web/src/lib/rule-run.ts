@@ -1,8 +1,8 @@
 import type { I18n } from "@/i18n/translator"
 import type { MessageKey } from "@/i18n/types"
-import type { ReconcileResult, RulePreview, RunOutcome, SyncResult } from "@/lib/api"
+import type { ProviderFailureKind, ReconcileResult, RulePreview, RunOutcome, SyncResult } from "@/lib/api"
 import { providerWords } from "@/lib/providers"
-import { failureLabel, isFailureKind, type ProviderFailureKind } from "@/lib/rule-change"
+import { failureLabel, isFailureKind } from "@/lib/rule-change"
 
 /** The one-line run status a rule row shows next to its policy. */
 export function lastRunLabel(i18n: I18n, outcome: RunOutcome | null, now: number = Date.now()): string {
@@ -36,7 +36,7 @@ const DRIFT_KINDS: Record<string, MessageKey> = {
   missing: "ruleDetails.run.drift.missing",
   incorrect_projection: "ruleDetails.run.drift.incorrectProjection",
   unexpected: "ruleDetails.run.drift.unexpected",
-}
+} satisfies Record<Drift[number]["kind"], MessageKey>
 
 /** Each kind of difference the check found, in plain words, in the order it found them. */
 function driftParts(i18n: I18n, drift: Drift, destination: string): string[] {

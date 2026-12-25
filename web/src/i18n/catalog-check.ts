@@ -65,7 +65,7 @@ export function catalogProblems(english: Catalog, other: Catalog, locale: string
   const problems: string[] = []
   const source = messages(english, "", problems)
   const target = messages(other, "", problems)
-  const required = new Intl.PluralRules(locale).resolvedOptions().pluralCategories as PluralCategory[]
+  const required = new Intl.PluralRules(locale).resolvedOptions().pluralCategories
   for (const [key, original] of source) {
     const translated = target.get(key)
     if (translated === undefined) problems.push(`${key}: missing`)

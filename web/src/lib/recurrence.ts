@@ -25,7 +25,6 @@ type Skip = { day: string } | { at: Date }
 type Day = { year: number; month: number; day: number }
 type WallTime = Day & { hour: number; minute: number; second: number }
 
-const FREQUENCIES: readonly string[] = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]
 const WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
 /** Parts that narrow a rule in ways it would be wrong to ignore; such a rule just "repeats". */
 const UNSUPPORTED = ["BYSETPOS", "BYWEEKNO", "BYYEARDAY", "BYMONTH", "BYHOUR", "BYMINUTE", "BYSECOND"]
@@ -36,6 +35,7 @@ const DAY_FILTERS: Record<Frequency, readonly string[]> = {
   MONTHLY: ["BYDAY", "BYMONTHDAY"],
   YEARLY: [],
 }
+const isFrequency = (value: string): value is Frequency => Object.hasOwn(DAY_FILTERS, value)
 /** Lines that add dates to a series; this interface cannot place those, so it does not try. */
 const ADDING_LINES = ["RDATE", "EXRULE"]
 const ORDINALS: Record<string, MessageKey> = {
@@ -114,11 +114,11 @@ function skippedDates(lines: readonly string[]): Skip[] {
 
 /** Whether the rule uses only parts the stepping below honors; anything else would misplace it. */
 function supported(lines: readonly string[], frequency: string, parts: Map<string, string>): frequency is Frequency {
-  if (!FREQUENCIES.includes(frequency)) return false
+  if (!isFrequency(frequency)) return false
   if (lines.some((line) => ADDING_LINES.some((name) => line.toUpperCase().startsWith(name)))) return false
   if (UNSUPPORTED.some((name) => parts.has(name))) return false
   const filters = ["BYDAY", "BYMONTHDAY"].filter((name) => parts.has(name))
-  const allowed = new Set(DAY_FILTERS[frequency as Frequency])
+  const allowed = new Set(DAY_FILTERS[frequency])
   if (filters.length > 1 || filters.some((name) => !allowed.has(name))) return false
   return !parts.has("WKST") || parts.get("WKST") === "MO"
 }
@@ -131,11 +131,11 @@ export function readRepeat(lines: readonly string[] | null | undefined): Repeat 
   const frequency = parts.get("FREQ") ?? ""
   if (!supported(lines, frequency, parts)) return null
   const byDay = list(parts, "BYDAY").map(weekdayRule)
-  if (byDay.some((rule) => rule === null)) return null
+  if (!byDay.every((rule) => rule !== null)) return null
   return {
     frequency,
     interval: Math.max(1, Number(parts.get("INTERVAL") ?? 1) || 1),
-    byDay: byDay as WeekdayRule[],
+    byDay,
     byMonthDay: list(parts, "BYMONTHDAY").map(Number).filter((day) => Number.isInteger(day) && day !== 0),
     ...limits(parts),
     skipped: skippedDates(lines),

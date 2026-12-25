@@ -32,6 +32,7 @@ import {
   type OpenRulePreview,
   type ViewChange,
 } from "@/lib/navigation"
+import type { RuleDisplayState } from "@/lib/rule-change"
 import { useRuleDraftSaving } from "@/lib/rule-draft"
 import { useRemovingRuleIds } from "@/lib/rule-removal"
 import { lastRunLabel } from "@/lib/rule-run"
@@ -411,7 +412,7 @@ function RuleNotes({
 }: {
   rule: RuleSummary
   endpoints: RuleEndpoints
-  state: string
+  state: RuleDisplayState
   stopped: boolean
   work: RuleWork | null
   feedback: RuleFeedback | undefined

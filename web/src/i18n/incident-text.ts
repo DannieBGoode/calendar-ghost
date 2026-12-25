@@ -1,4 +1,4 @@
-import type { Incident } from "@/lib/api"
+import type { Incident, ProviderFailureKind } from "@/lib/api"
 
 import { messageParams } from "./api-errors"
 import type { I18n } from "./translator"
@@ -11,11 +11,11 @@ const FAILURE_SUMMARIES = {
   temporary: "common.incident.failure.temporary",
   permanent: "common.incident.failure.permanent",
   infrastructure: "common.incident.failure.infrastructure",
-} as const satisfies Record<string, MessageKey>
+} as const satisfies Record<ProviderFailureKind, MessageKey>
 
 type IncidentMessage = NonNullable<Incident["message"]>
 
-function isFailureKind(kind: unknown): kind is keyof typeof FAILURE_SUMMARIES {
+function isFailureKind(kind: unknown): kind is ProviderFailureKind {
   return typeof kind === "string" && Object.hasOwn(FAILURE_SUMMARIES, kind)
 }
 

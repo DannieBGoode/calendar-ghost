@@ -99,8 +99,8 @@ export function clearAuthorizationStart(storage: AuthorizationStorage | null = b
 function recordedStart(storage: AuthorizationStorage | null): AuthorizationStart | null {
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(AUTHORIZATION_STARTED_KEY) ?? "null")
-    if (typeof parsed !== "object" || parsed === null) return null
-    const { at, provider } = parsed as Partial<AuthorizationStart>
+    if (typeof parsed !== "object" || parsed === null || !("at" in parsed && "provider" in parsed)) return null
+    const { at, provider } = parsed
     return typeof at === "number" && typeof provider === "string" ? { at, provider } : null
   } catch {
     return null

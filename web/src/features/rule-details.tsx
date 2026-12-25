@@ -29,7 +29,7 @@ import {
 } from "@/lib/api"
 import { appPathForView, openInApp, type OpenRule, type OpenRulePreview, type ViewChange } from "@/lib/navigation"
 import { needsReauthorization } from "@/lib/account-summary"
-import { PREVIEWABLE_STATES } from "@/lib/rule-change"
+import { PREVIEWABLE_STATES, type RuleDisplayState } from "@/lib/rule-change"
 import { ruleEndpointLabel } from "@/lib/rule-endpoint"
 import { REMOVAL_REFRESH_MS, reportedRemoval, useActiveRemoval, type ActiveRemoval } from "@/lib/rule-removal"
 import { recoveryExplanation } from "@/lib/rule-run"
@@ -362,7 +362,7 @@ function RuleNotes({
   now,
 }: {
   detail: RuleDetail
-  displayState: string
+  displayState: RuleDisplayState
   /** Why the User's Plan would refuse a previewed rule's Start; null when it may start. */
   refusal: string | null
   unauthorized: ConnectedAccount | undefined
@@ -396,7 +396,7 @@ function RuleNotes({
 /** Holds take precedence over account and failed-run recovery, including policy-preview reminders. */
 function RuleRecoveryNotes({ detail, displayState, unauthorized, now }: {
   detail: RuleDetail
-  displayState: string
+  displayState: RuleDisplayState
   unauthorized: ConnectedAccount | undefined
   now: number
 }) {
