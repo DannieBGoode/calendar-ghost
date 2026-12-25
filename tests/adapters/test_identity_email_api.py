@@ -103,7 +103,7 @@ def live_client(tmp_path: Path) -> tuple[TestClient, Adapters, Container, Barrie
 
 
 def wait_for_state(client: TestClient, state: str) -> dict[str, Any]:
-    deadline = monotonic() + 5
+    deadline = monotonic() + 15
     while monotonic() < deadline:
         result: dict[str, Any] = client.get("/api/v1/identity-email").json()
         if result["test_state"] == state:

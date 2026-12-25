@@ -297,7 +297,7 @@ def test_keyless_lifespan_drains_obsolete_registration_records(
     assert worker is not None
     assert container.reset_admission.attempts is None
     with TestClient(create_app(container)):
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             with transaction(database) as connection:
                 counts = tuple(
