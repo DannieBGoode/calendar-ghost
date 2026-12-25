@@ -1,4 +1,4 @@
-"""The API paths whose requests carry identity secrets, listed once for every rule about them."""
+"""The identity API paths that share the no-store and no-echo rules, listed once."""
 
 from __future__ import annotations
 
@@ -33,7 +33,10 @@ def provider_api(path: str) -> bool:
 
 
 def identity_api(path: str) -> bool:
-    """Whether a request to `path` can carry a password, an email, or a link's token."""
+    """Whether `path` belongs to an identity route, whose rejected input is never echoed.
+
+    `DELETE /api/v1/account` also takes a password and is not covered.
+    """
     return (
         path in {"/api/v1/session", "/api/v1/setup/admin"}
         or provider_api(path)

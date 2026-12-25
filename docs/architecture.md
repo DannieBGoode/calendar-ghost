@@ -431,8 +431,8 @@ and closes in one block. A test fails if any other module under `src/calendar_sy
 `infrastructure/persistence/migrations.py` applies the schema migrations at startup.
 `infrastructure/persistence/sqlite/unit_of_work.py` holds one User's unit of work. Its
 Synchronization repositories live in `sqlite/sync/accounts.py`, `sqlite/sync/rules.py`,
-`sqlite/sync/mappings.py`, and `sqlite/sync/records.py`, with ownership and time helpers in
-`sqlite/shared.py`. The existing identity and operations adapters remain in their focused
+`sqlite/sync/mappings.py`, and `sqlite/sync/records.py`, with the ownership helper in
+`sqlite/shared.py`; `stored_times.py` reads an optional stored time. The existing identity and operations adapters remain in their focused
 persistence modules, and `infrastructure/persistence/installation.py` holds the installation-wide
 unit of work. The in-memory store that application tests use also separates these scopes:
 `memory.py` holds one User's unit of work, and `memory_installation.py` the installation-wide one.

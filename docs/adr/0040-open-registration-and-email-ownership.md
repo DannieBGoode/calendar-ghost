@@ -60,7 +60,7 @@ They were accepted with the revised design; their complete behavior and delivery
   Pending Registration has no password, Plan assignment, or owned calendar records.
 - Direct Invitation acceptance requires exactly Invitation Only in both use case and atomic SQLite
   write. Under Open it must use verified registration. Deliver the enum/schema, SQLite guards,
-  and verified admission in one PR; do not rely on lets_people_join to authorize direct acceptance.
+  and verified admission in one PR; only `may_accept_invitation_directly` authorizes direct acceptance.
 - Only Me cancels every pending registration proof, including Invitation-bound proofs. Reopening
   never revives cancelled proofs. Returning to setup also clears readiness and revokes Invitations.
 - All active Users, including Installation Administrators, may request self-service reset. A reset
@@ -169,11 +169,11 @@ The owner replaced the original eight delivery slices after PR #129 and PR #130 
    plan, and run ports in focused sibling `*_ports.py` modules. The SQLite split now keeps
    the User's unit of work in `infrastructure/persistence/sqlite/unit_of_work.py`, its
    Synchronization repositories in `sqlite/sync/{accounts,rules,mappings,records}.py`, and
-   ownership and time helpers in `sqlite/shared.py`. The API schema split now keeps its models
+   the ownership helper in `sqlite/shared.py`. The API schema split now keeps its models
    in `interfaces/api/schemas/{shared,sync,identity,operations}.py`, with direct caller imports
    and `interfaces/api/identity_schemas.py` unchanged. The bootstrap split now keeps the root
-   factories, `Container`, and `Adapters` in `bootstrap/container.py`, with composition in
-   sibling `shared.py`, `sync.py`, `identity.py`, and `operations.py`; existing identity email
+   factories and `Container` in `bootstrap/container.py` and `Adapters` in
+   `bootstrap/adapters.py`, with composition in sibling `shared.py`, `sync.py`, `identity.py`, and `operations.py`; existing identity email
    modules stay in place. All four module splits are complete.
 3. **Open sign-up end to end.** Deliver the Open policy value and migration, verified joining,
    email-first sign-up, verified Invitations, administrator choice and readiness checks, and

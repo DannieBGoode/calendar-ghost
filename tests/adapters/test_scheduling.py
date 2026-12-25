@@ -1822,6 +1822,30 @@ def test_failed_plan_delivery_does_not_stop_next_notice_or_rules(
     assert "private credentials" not in caplog.text
 
 
+def test_plan_delivery_that_fails_after_the_scheduler_stops_is_still_logged(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    planned = PlanMailPass()
+
+    def send(_owner: UserId, _notice: PlanNotice) -> None:
+        planned.started.set()
+        assert planned.release.wait(5)
+        raise OSError("private credentials")
+
+    monkeypatch.setattr(planned, "send_plan_notice", send)
+    scheduler = SyncScheduler(planned)
+
+    async def scenario() -> None:
+        await scheduler.run_once()
+        await _until(planned.started.is_set)
+        await scheduler._mail.stop()
+        planned.release.set()
+        await _until(lambda: "Plan notice delivery failed (OSError)" in caplog.text)
+
+    asyncio.run(scenario())
+    assert "private credentials" not in caplog.text
+
+
 class _NoticeSettlement(ScheduledPlanHolds):
     def __init__(self, old: PlanNotice, blocked: bool) -> None:
         self.pending: tuple[tuple[UserId, PlanNotice], ...] = ((USER, old),)

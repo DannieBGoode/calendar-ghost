@@ -163,17 +163,13 @@ def claim_flow(connection: sqlite3.Connection, flow: ProviderFlow, now: datetime
     )
 
 
-def cancel_flows(connection: sqlite3.Connection, browser_hash: str) -> None:
-    connection.execute("DELETE FROM provider_flows WHERE browser_hash=?", (browser_hash,))
-    connection.execute("DELETE FROM provider_link_flows WHERE browser_hash=?", (browser_hash,))
-    connection.execute("DELETE FROM provider_pending_links WHERE browser_hash=?", (browser_hash,))
-
-
 def cancel_browser(
     connection: sqlite3.Connection, browser_hash: str, keep_session_hash: str | None = None
 ) -> None:
     """Shared by sign-in writers in the same transaction as replacing the browser session."""
-    cancel_flows(connection, browser_hash)
+    connection.execute("DELETE FROM provider_flows WHERE browser_hash=?", (browser_hash,))
+    connection.execute("DELETE FROM provider_link_flows WHERE browser_hash=?", (browser_hash,))
+    connection.execute("DELETE FROM provider_pending_links WHERE browser_hash=?", (browser_hash,))
     connection.execute(
         "DELETE FROM user_sessions WHERE browser_hash=? AND token_hash IS NOT ?",
         (browser_hash, keep_session_hash),

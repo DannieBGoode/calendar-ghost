@@ -67,7 +67,7 @@ states will not hold while it grows.
   and the installation-wide unit of work is `infrastructure/persistence/installation.py`, so
   `sqlite/unit_of_work.py` holds one User's unit of work. Its Synchronization repositories live
   in `sqlite/sync/accounts.py`, `sqlite/sync/rules.py`, `sqlite/sync/mappings.py`, and
-  `sqlite/sync/records.py`, with shared ownership and time helpers in `sqlite/shared.py`. Existing
+  `sqlite/sync/records.py`, with the ownership helper in `sqlite/shared.py`. Existing
   identity and operations adapters stay in their focused persistence modules.
 
 ## Alternatives considered
