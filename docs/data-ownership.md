@@ -82,10 +82,12 @@ rules, or events ([ADR 0029](adr/0029-isolate-users-in-one-sqlite-database.md),
 
 Service log lines contain identifiers, counts, timings, and provider status categories. They do not
 contain event titles, descriptions, locations, guests, calendar identifiers, account emails, or
-provider payloads. The operator can turn file logging off and can download or purge the local log
-files from Settings.
-OIDC callbacks necessarily contain authorization codes and state in their queries. The service
-removes sign-in queries from Uvicorn access logs and suppresses authentication transport debug
+provider payloads. A logged error keeps its class and the code it passed through, never its message,
+which can quote any of these. The operator can turn file logging off and can download or purge the
+local log files from Settings.
+Sign-in and calendar connection callbacks necessarily contain authorization codes and state in their
+queries, and a search contains what someone looked for. The service removes the query of every
+request from Uvicorn access logs and suppresses authentication transport debug
 payloads. Each reverse proxy and tracing system must also omit authentication query strings,
 bodies, cookies, and authorization headers; application filtering cannot protect upstream logs.
 See [proxy log configuration](deployment.md#provider-sign-in-http-and-proxy-logs).

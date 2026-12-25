@@ -966,11 +966,12 @@ with password hashing and network calls outside SQLite write locks.
 
 OIDC authorization codes and states in callback queries are the protocol exception to email
 proofs' fragment-only URLs. Authentication responses and pages use `no-store` and `no-referrer`.
-The service removes sign-in queries from Uvicorn access logs and suppresses authentication
+The service removes every query from Uvicorn access logs and suppresses authentication
 transport debug output. Reverse proxies, ingress access logs, error logs, and request tracing must
-also omit query strings on `/api/v1/sign-in/*`; never record request bodies, cookies, Authorization
-headers, or provider replies. For Nginx use `$uri` instead of `$request_uri` or `$request` in the
-access-log format, and ensure error/debug logging or a tracing agent does not restore the query.
+also omit query strings on `/api/v1/sign-in/*` and `/api/v1/oauth/*`; never record request bodies,
+cookies, Authorization headers, or provider replies. For Nginx use `$uri` instead of `$request_uri`
+or `$request` in the access-log format, and ensure error/debug logging or a tracing agent does not
+restore the query.
 Apply equivalent path-only logging at each upstream proxy before enabling provider sign-in.
 
 

@@ -63,7 +63,8 @@ SSH access to the host. Uvicorn's request and error lines stay in the container 
 Lines name a rule and a run only by their internal identifiers. They never contain event titles,
 descriptions, calendar identifiers, account emails, URLs, or tokens, but review them before
 posting them publicly anyway. Uvicorn's own request and startup lines appear alongside them in
-their own format.
+their own format; a request line shows its path without the query. After an error, the lines name
+its class and the code it passed through, but leave out its message, which can quote private text.
 
 Each Sync Run, scheduled or started with **Sync now**, writes:
 
