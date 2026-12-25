@@ -8,11 +8,12 @@ import { Label } from "@/components/ui/label"
 import { apiErrorMessage } from "@/i18n/api-errors"
 import { useI18n } from "@/i18n/provider"
 import { ApiError, api } from "@/lib/api"
+import type { IsCurrent } from "@/lib/use-link-check"
 
 type Props = {
   invitationToken?: string
   initialEmail?: string
-  isCurrent?: (token: string) => boolean
+  isCurrent?: IsCurrent
   onEmail?: (email: string) => void
   onUnavailable?: () => void
 }

@@ -19,10 +19,10 @@ import {
 } from "@/lib/api"
 import { integrationExamples } from "@/lib/integrations"
 import type { OpenSettingsTab, SettingsTab } from "@/lib/navigation"
+import { click, jsonResponse, openAt, settle, typeInto } from "@/lib/page-testing"
 
-import { IntegrationsSection, SettingsPage } from "./settings"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { SettingsPage } from "./settings"
+import { IntegrationsSection } from "./settings-integrations"
 
 const REDIRECT_URI = "http://localhost:18000/api/v1/oauth/google/callback"
 
@@ -174,7 +174,7 @@ const FIXTURE_TEXT = [
   REDIRECT_URI,
   "http://localhost:18000",
   ...dateWords(),
-  // Integration Token names and the issued token are administrator data and a server secret.
+  // Integration Token names and the issued token are the User's data and a server secret.
   ...pseudoTokens.map((token) => token.name),
   issued.name,
   issued.token,
@@ -207,10 +207,6 @@ function googleProvider(redirectUri: string | null): CalendarProvider {
     redirect_uri: redirectUri ?? REDIRECT_URI,
     cause_anchors: {},
   }
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
 }
 
 /** What the Plans and Registration routes answer: Plans off and Only Me unless a test says otherwise. */
@@ -261,10 +257,6 @@ let clipboard: PropertyDescriptor | undefined
 let address: string
 let openTab: ReturnType<typeof vi.fn<OpenSettingsTab>>
 
-function page() {
-  return window as typeof window & { happyDOM: { setURL: (url: string) => void } }
-}
-
 beforeEach(() => {
   container = document.createElement("div")
   document.body.append(container)
@@ -281,18 +273,10 @@ afterEach(() => {
   localStorage.clear()
   if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard)
   else Reflect.deleteProperty(navigator, "clipboard")
-  page().happyDOM.setURL(address)
+  openAt(address)
   window.history.replaceState(null, "", "/")
   vi.restoreAllMocks()
 })
-
-async function settle(times = 6) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
 
 async function renderSettings(i18n: I18n, scenario: Scenario = {}) {
   mockFetch(scenario)
@@ -320,11 +304,6 @@ function button(name: string): HTMLButtonElement {
   return found
 }
 
-async function click(target: HTMLElement) {
-  act(() => target.click())
-  await settle()
-}
-
 /** Opens the Connect menu and returns its providers' links. */
 async function connectMenuItems(): Promise<HTMLAnchorElement[]> {
   await click(button("Connect an account"))
@@ -334,7 +313,7 @@ async function connectMenuItems(): Promise<HTMLAnchorElement[]> {
 describe("SettingsPage", () => {
   it("has no untranslated text with a connected and a disconnected account", async () => {
     // A public plain-HTTP address, so the Integrations transport note shows too.
-    page().happyDOM.setURL(`${PUBLIC_ORIGIN}/settings`)
+    openAt(`${PUBLIC_ORIGIN}/settings`)
     vi.spyOn(api, "issueIntegrationToken").mockResolvedValue(issued)
     await renderSettings(pseudoI18n(), { tokens: pseudoTokens })
     expect(container.querySelector(".account-list")).not.toBeNull()
@@ -343,10 +322,7 @@ describe("SettingsPage", () => {
     // Integrations, opened, with a token just issued and a revoke waiting for confirmation.
     await click(container.querySelector<HTMLButtonElement>("[aria-labelledby='integrations-title'] .group-summary")!)
     const input = container.querySelector<HTMLInputElement>("#integration-name")!
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, issued.name)
-      input.dispatchEvent(new Event("input", { bubbles: true }))
-    })
+    typeInto(input, issued.name)
     act(() => {
       input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
     })
@@ -466,7 +442,7 @@ describe("SettingsPage", () => {
   })
 
   it("keeps consent in this tab when Google returns to this address", async () => {
-    page().happyDOM.setURL("http://localhost:18000/settings")
+    openAt("http://localhost:18000/settings")
     await renderSettings(testI18n())
     const connect = container.querySelector<HTMLAnchorElement>(".section-heading a")!
     expect(connect.hasAttribute("target")).toBe(false)
@@ -577,10 +553,7 @@ describe("SettingsPage", () => {
     const field = note.querySelector("input")!
     const form = note.querySelector("form")!
     const enter = (value: string) => {
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, value)
-        field.dispatchEvent(new Event("input", { bubbles: true }))
-      })
+      typeInto(field, value)
     }
     enter("http://localhost:8000/settings?state=s&code=c")
     act(() => {
@@ -749,7 +722,7 @@ describe("SettingsPage", () => {
 
   it("has no untranslated text at every limit of a plan", async () => {
     // The page's own address, so the Integrations examples match the fixture text.
-    page().happyDOM.setURL(`${PUBLIC_ORIGIN}/settings`)
+    openAt(`${PUBLIC_ORIGIN}/settings`)
     await renderSettings(pseudoI18n(), { ownPlan: jsonResponse(atEveryLimit) })
     await click(container.querySelector<HTMLButtonElement>("[aria-labelledby='integrations-title'] .group-summary")!)
     await click(container.querySelector<HTMLButtonElement>("#account-acct-a [aria-haspopup='menu']")!)
@@ -938,10 +911,7 @@ async function openGroup() {
 
 async function issueToken(name: string) {
   const input = container.querySelector<HTMLInputElement>("#integration-name")!
-  act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, name)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
+  typeInto(input, name)
   const form = input.closest<HTMLFormElement>("form")!
   act(() => {
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
@@ -1192,14 +1162,14 @@ describe("IntegrationsSection", () => {
   })
 
   it("notes plain HTTP only where a token would cross the internet in the clear", async () => {
-    page().happyDOM.setURL("http://calendar-ghost.lan:8000/settings")
+    openAt("http://calendar-ghost.lan:8000/settings")
     await renderSection()
     await openGroup()
     expect(container.textContent).not.toContain("This address uses plain HTTP")
 
     act(() => root?.unmount())
     root = null
-    page().happyDOM.setURL("http://ghost.example.com/settings")
+    openAt("http://ghost.example.com/settings")
     await renderSection()
     await openGroup()
     expect(container.textContent).toContain("This address uses plain HTTP")

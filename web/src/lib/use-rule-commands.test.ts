@@ -30,7 +30,7 @@ describe("rule change refresh", () => {
   it("is shared by rule commands, rule changes, and leaving a removed rule", () => {
     expect(commandsSource.match(/\.\.\.RULE_CHANGE_QUERIES/g)).toHaveLength(1)
     // Rule Details refreshes after a policy change or replacement, and after a removal.
-    expect(detailsSource.match(/RULE_CHANGE_QUERIES/g)?.length).toBeGreaterThanOrEqual(3)
+    expect(detailsSource.match(/RULE_CHANGE_QUERIES|refreshRule\(/g)?.length).toBeGreaterThanOrEqual(3)
     expect(detailsSource).not.toMatch(/\[\["rules"\]/)
   })
 

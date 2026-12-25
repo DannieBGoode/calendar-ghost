@@ -10,6 +10,9 @@ const CHECKS = {
   "password-reset": (token: string) => api.checkPasswordReset(token),
 }
 
+/** Whether a token is still the one of the link this page shows. */
+export type IsCurrent = (token: string) => boolean
+
 /**
  * The token in this page's address. Opening a newer link in the same tab changes only the
  * fragment, without reloading, so the token follows it. An address that loses its token, as when

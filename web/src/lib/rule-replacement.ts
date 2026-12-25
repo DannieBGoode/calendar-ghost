@@ -10,7 +10,7 @@ export type EndpointDraft = {
 
 type RuleEndpoints = Pick<RuleDetail, "source" | "destination">
 
-/** Only the administrator's edits are kept; an untouched field follows the rule as it loads. */
+/** Only the User's edits are kept; an untouched field follows the rule as it loads. */
 export function endpointDraft(rule: RuleEndpoints, edits: Partial<EndpointDraft>): EndpointDraft {
   return {
     sourceAccount: edits.sourceAccount ?? rule.source.connected_account_id,

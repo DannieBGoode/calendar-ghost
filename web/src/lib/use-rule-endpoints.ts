@@ -4,11 +4,12 @@ import { useI18n } from "@/i18n/provider"
 import { api, type ConnectedAccount, type DiscoveredCalendar, type Rule } from "@/lib/api"
 import { needsReauthorization } from "@/lib/account-summary"
 import { ruleEndpointLabel } from "@/lib/rule-endpoint"
+import { calendarsQuery } from "@/lib/use-rule-calendars"
 
 export type RuleEndpoints = {
   source: { account: ConnectedAccount | undefined; calendars: DiscoveredCalendar[] | undefined; name: string }
   destination: { account: ConnectedAccount | undefined; calendars: DiscoveredCalendar[] | undefined; name: string }
-  /** Accounts of the rule to reauthorize: disconnected, or no longer accepted by Google. */
+  /** Accounts of the rule to reauthorize: disconnected, or no longer accepted by their provider. */
   unauthorized: ConnectedAccount[]
 }
 
@@ -23,11 +24,7 @@ export function useRuleEndpoints(rules: Pick<Rule, "source" | "destination">[]) 
     ),
   ].filter((accountId) => accountsById.get(accountId)?.state === "connected")
   const calendarQueries = useQueries({
-    queries: accountIds.map((accountId) => ({
-      queryKey: ["calendars", accountId],
-      queryFn: () => api.calendars(accountId),
-      staleTime: 5 * 60 * 1000,
-    })),
+    queries: accountIds.map((accountId) => calendarsQuery(accountId)),
   })
   const calendarsByAccount = new Map(
     accountIds.map((accountId, index) => [accountId, calendarQueries[index]?.data]),

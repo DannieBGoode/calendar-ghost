@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/provider"
 import type { RuleDetail, RunOutcome } from "@/lib/api"
 import { ruleCadence } from "@/lib/instant-sync"
 import { tentativeFact, unansweredFact } from "@/lib/invitation-responses"
-import { activitySearch, appPathForView, isPlainLeftClick, type ViewChange } from "@/lib/navigation"
+import { activitySearch, appPathForView, openInApp, type ViewChange } from "@/lib/navigation"
 import { runOutcomeSummary } from "@/lib/rule-change"
 
 /** One choice of the rule, beside the icon Rule Preview shows for the same choice. */
@@ -91,11 +91,7 @@ export function RuleRuns({
         <a
           className="text-link"
           href={`${appPathForView("activity")}${activitySearch(detail.id)}`}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onViewChange("activity", { search: activitySearch(detail.id) })
-          }}
+          onClick={openInApp(() => onViewChange("activity", { search: activitySearch(detail.id) }))}
         >
           {t("ruleDetails.runs.activityLink")} <ArrowRight aria-hidden="true" />
         </a>

@@ -294,7 +294,8 @@ cd ..
 
 CI's `frontend` job runs the same commands. `lint` fails on any ESLint warning (`--max-warnings 0`):
 fix the code, never disable a rule to pass. `knip` fails on an unused file, export, or dependency in
-`web/src`: delete it. Add an exception to `web/knip.jsonc` only with a comment saying why.
+`web/src`: delete it. It also fails on modules that import each other in a circle. Add an exception
+to `web/knip.jsonc` only with a comment saying why.
 
 The frontend's API types are generated from the backend's OpenAPI schema (ADR 0025). After changing
 a response or request model in `interfaces/api/schemas/` or `interfaces/api/identity_schemas.py`, run

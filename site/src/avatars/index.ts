@@ -19,11 +19,6 @@ export type AvatarUrls = Record<Calendar, string>
 
 /** The built avatar files' addresses, for islands, which cannot use the Image component. */
 export async function avatarUrls(): Promise<AvatarUrls> {
-  const entries = await Promise.all(
-    (Object.keys(AVATARS) as Calendar[]).map(async (calendar) => {
-      const image = await getImage({ src: AVATARS[calendar], width: AVATAR_PX, height: AVATAR_PX, format: "webp" })
-      return [calendar, image.src] as const
-    }),
-  )
-  return Object.fromEntries(entries) as AvatarUrls
+  const url = async (src: ImageMetadata) => (await getImage({ src, width: AVATAR_PX, height: AVATAR_PX, format: "webp" })).src
+  return { personal: await url(personal), family: await url(family), work: await url(work) }
 }

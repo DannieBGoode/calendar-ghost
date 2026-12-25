@@ -30,7 +30,7 @@ type Reason = { block: Block; help: string | null }
 
 const REASON_ID = "own-instant-sync-reason"
 
-function InstantSyncUnavailable({ block, help }: { block: Block; help: string | null }) {
+function InstantSyncUnavailable({ block, help }: Reason) {
   const { t } = useI18n()
   return (
     <div className="setting-item">

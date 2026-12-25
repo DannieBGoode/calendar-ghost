@@ -8,13 +8,14 @@ import { YourPlanLink } from "@/components/your-plan-link"
 import { OutcomeSigns } from "@/features/rule-preview-table"
 import { apiErrorMessage } from "@/i18n/api-errors"
 import { useI18n } from "@/i18n/provider"
+import type { RuleNames } from "@/lib/activity-names"
 import { ApiError, api, type RuleDetail } from "@/lib/api"
-import { appPathForRule, isPlainLeftClick, type OpenRule } from "@/lib/navigation"
+import { appPathForRule, openInApp, type OpenRule } from "@/lib/navigation"
 import { startRefusal } from "@/lib/plans"
-import { newSeries, outcomeCounts, type PreviewNames, type PreviewRun } from "@/lib/rule-preview"
+import { newSeries, outcomeCounts, type PreviewRun } from "@/lib/rule-preview"
 import { outcomeParts } from "@/lib/rule-preview-text"
 import { enabledMessage } from "@/lib/rule-run"
-import { RULE_CHANGE_QUERIES, rulePreviewKey } from "@/lib/use-rule-commands"
+import { useRuleInvalidation } from "@/lib/use-rule-refresh"
 
 /** What enabling answers when the rule is no longer the one previewed. */
 const CHANGED_CODES = ["rule_not_executable", "invalid_state_transition"]
@@ -65,7 +66,7 @@ export function PreviewFooter({
   onOpenRule,
 }: {
   detail: RuleDetail
-  names: PreviewNames
+  names: RuleNames
   run: PreviewRun | undefined
   busy: boolean
   failed: boolean
@@ -74,14 +75,12 @@ export function PreviewFooter({
 }) {
   const i18n = useI18n()
   const queryClient = useQueryClient()
+  const refreshChangedRule = useRuleInvalidation(detail.id)
   const enable = useMutation({
     mutationFn: () => api.enableRule(detail.id),
     onError: () => void queryClient.invalidateQueries({ queryKey: ["rule", detail.id] }),
     onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: rulePreviewKey(detail.id) })
-      await Promise.all(
-        [...RULE_CHANGE_QUERIES, ["rule", detail.id]].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      )
+      await refreshChangedRule()
       onOpenRule(detail.id, { notice: enabledMessage(i18n, names.destination) })
     },
   })
@@ -99,11 +98,7 @@ export function PreviewFooter({
         <a
           className="back-link"
           href={appPathForRule(detail.id)}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onOpenRule(detail.id)
-          }}
+          onClick={openInApp(() => onOpenRule(detail.id))}
         >
           <ArrowLeft aria-hidden="true" /> {i18n.t("rulePreview.page.back")}
         </a>

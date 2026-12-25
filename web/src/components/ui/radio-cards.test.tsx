@@ -9,8 +9,6 @@ import { untranslatedText } from "@/i18n/testing"
 
 import { RadioCards } from "./radio-cards"
 
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 type Speed = "instant" | "5m"
 
 let root: Root | null = null

@@ -2,6 +2,9 @@ import { afterEach, beforeEach } from "vitest"
 
 import { watchUnfilledText, type UnfilledWatch } from "@/i18n/unfilled"
 
+// Makes React's `act` report an update a test did not wait for.
+;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
 /**
  * Fails any test whose page showed an unfilled `{placeholder}` or a raw catalog key at any moment,
  * whatever put it there. The translator already throws on a parameter it was not given; this also

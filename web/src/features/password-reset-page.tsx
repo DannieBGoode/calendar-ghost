@@ -11,7 +11,7 @@ import type { MessageKey } from "@/i18n/types"
 import { ApiError, api } from "@/lib/api"
 import { newPasswordReady } from "@/lib/passwords"
 import type { LinkStatus } from "@/lib/public-links"
-import { useLinkCheck, useLinkToken } from "@/lib/use-link-check"
+import { useLinkCheck, useLinkToken, type IsCurrent } from "@/lib/use-link-check"
 
 type PanelCopy = { title: MessageKey; note: MessageKey }
 
@@ -35,8 +35,6 @@ export function PasswordResetPage() {
   // A newer link starts over: its own check, an empty form, and no earlier outcome.
   return <PasswordResetLink key={token} token={token} isCurrent={isCurrent} />
 }
-
-type IsCurrent = (token: string) => boolean
 
 function PasswordResetLink({ token, isCurrent }: { token: string; isCurrent: IsCurrent }) {
   const i18n = useI18n()

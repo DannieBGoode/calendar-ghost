@@ -1,8 +1,10 @@
 export type AppView = "overview" | "rules" | "activity" | "people" | "settings"
+/** Whether a change adds a history entry, as a new page does, or replaces the current one. */
+export type HistoryMode = "push" | "replace"
 /** The Settings tabs, in order; Administration is for Installation Administrators only. */
 export const SETTINGS_TABS = ["account", "connections", "administration"] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
-/** The tab Settings opens at unless Google's return or an account link calls for Connections. */
+/** The tab Settings opens at unless a provider's return or an account link calls for Connections. */
 export const DEFAULT_SETTINGS_TAB: SettingsTab = "account"
 /**
  * What a provider's return, or a link to one Connected Account, carries in the address; `limit` is
@@ -61,7 +63,7 @@ export type ViewOptions = {
   /** Moves focus to the Plan panel the address opens, as opening it from the Plans tab does. */
   planPanelFocus?: boolean
   search?: string
-  /** The Settings tab to open, such as Connections for a link about Google accounts. */
+  /** The Settings tab to open, such as Connections for a link to a Connected Account. */
   settingsTab?: SettingsTab
 }
 export type ViewChange = (view: AppView, options?: ViewOptions) => void
@@ -82,7 +84,7 @@ export function accountSearch(accountId: string): string {
   return `?account=${encodeURIComponent(accountId)}`
 }
 
-/** Settings → Connections, where Google accounts are connected and reauthorized. */
+/** Settings → Connections, where Connected Accounts are added and reauthorized. */
 export function connectionsPath(search = ""): string {
   return `${appPathForSettingsTab("connections")}${search}`
 }
@@ -289,12 +291,17 @@ export function isKnownAppPath(pathname: string): boolean {
   )
 }
 
-export function isPlainLeftClick(event: {
-  button: number
-  metaKey: boolean
-  ctrlKey: boolean
-  shiftKey: boolean
-  altKey: boolean
-}): boolean {
+type LinkClick = { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }
+
+export function isPlainLeftClick(event: LinkClick): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+}
+
+/** A link's click handler: a plain click opens the page here; any other, such as a new tab, is the browser's. */
+export function openInApp(open: () => void) {
+  return (event: LinkClick & { preventDefault: () => void }) => {
+    if (!isPlainLeftClick(event)) return
+    event.preventDefault()
+    open()
+  }
 }

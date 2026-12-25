@@ -12,10 +12,9 @@ import { dateWords, pseudoI18n, testI18n, untranslatedText } from "@/i18n/testin
 import type { I18n } from "@/i18n/translator"
 import type { OverLimit, PeoplePage, PersonRow, PlanSummary, PlansOverview, Registration, SessionStatus } from "@/lib/api"
 import type { PlanPanel } from "@/lib/navigation"
+import { type Answer, type Call, click, jsonResponse, NO_CONTENT, openAt, serveApi, settle, typeInto } from "@/lib/page-testing"
 
 import { PeopleView } from "./people-page"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const ORIGIN = "http://localhost:8000"
 
@@ -122,19 +121,10 @@ function holders(emails: string[], total = emails.length): PeoplePage {
 const FIRST_VISIT =
   "Everyone can use everything, with no limits. Turning plans on adds a plan named No limits as the default, so nobody is limited until you give someone a smaller plan."
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
 function refusal(status: number, code: string, params: Record<string, string | number> = {}): Response {
   return jsonResponse({ detail: "The server's English.", code, params }, status)
 }
 
-const NO_CONTENT = { ok: true, status: 204, json: () => Promise.resolve(null) } as Response
-
-type Call = { method: string; path: string; query: URLSearchParams; body: unknown }
-/** An answer, one held back as a promise, or one chosen by what was asked, such as a query. */
-type Answer = Response | Promise<Response> | ((call: Call) => Response | Promise<Response>)
 type Scenario = {
   registration?: Registration
   plans?: PlansOverview
@@ -163,19 +153,7 @@ function serve({ registration = INVITATION_ONLY, plans = overview(), answers = {
     }),
   }
   routes = { ...defaults, ...answers }
-  calls = []
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: string | URL, init?: RequestInit) => {
-      const method = init?.method ?? "GET"
-      const [path = "", search = ""] = String(input).split("?")
-      const body: unknown = init?.body ? JSON.parse(init.body as string) : undefined
-      const call = { method, path, query: new URLSearchParams(search), body }
-      calls.push(call)
-      const answer = routes[`${method} ${path}`] ?? jsonResponse({})
-      return Promise.resolve(typeof answer === "function" ? answer(call) : answer)
-    }),
-  )
+  calls = serveApi(routes)
 }
 
 let container: HTMLDivElement
@@ -186,17 +164,13 @@ let opened: string[] = []
 /** The Plan panels the app was asked to open, from elsewhere than the Plans tab. */
 let openedPlans: PlanPanel[] = []
 
-function page() {
-  return window as typeof window & { happyDOM: { setURL: (url: string) => void } }
-}
-
 beforeEach(() => {
   container = document.createElement("div")
   document.body.append(container)
   address = window.location.href
   opened = []
   openedPlans = []
-  page().happyDOM.setURL(`${ORIGIN}/people/plans`)
+  openAt(`${ORIGIN}/people/plans`)
 })
 
 afterEach(() => {
@@ -205,18 +179,10 @@ afterEach(() => {
     root = null
   }
   container.remove()
-  page().happyDOM.setURL(address)
+  openAt(address)
   window.scrollTo(0, 0)
   vi.restoreAllMocks()
 })
-
-async function settle(times = 8) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
 
 /** How People was arrived at: `panelFocus` as a toast's next step opens a Plan's panel from elsewhere. */
 async function renderPlans(i18n: I18n, scenario: Scenario = {}, { panelFocus = false } = {}) {
@@ -276,18 +242,6 @@ function focus(target: HTMLElement) {
 
 function field(id: string): HTMLInputElement {
   return element(id) as HTMLInputElement
-}
-
-async function click(target: HTMLElement) {
-  act(() => target.click())
-  await settle()
-}
-
-function type(input: HTMLInputElement, value: string) {
-  act(() => {
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
 }
 
 async function submit(form: HTMLFormElement) {
@@ -1075,7 +1029,6 @@ describe("A plan's row menu", () => {
   })
 })
 
-
 describe("A refused removal", () => {
   it("reads the plans again, so the row and its menu say who has the plan now, in place of a confirmation that no longer holds", async () => {
     await renderPlans(testI18n(), {
@@ -1179,7 +1132,7 @@ describe("A plan's panel", () => {
     window.scrollTo(0, 0)
     await click(nameLink("family"))
     window.scrollTo(0, 160)
-    type(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family Large")
     await settle()
     reply("GET /api/v1/plans", jsonResponse(overview({ plans: [saved, free] })))
     await submit(field("plan-edit-family-name").closest("form")!)
@@ -1221,7 +1174,7 @@ describe("A plan's panel", () => {
     ["on arrival, with focus inside the modal", false],
     ["with focus on its title when the app opens it from elsewhere, as a toast's next step does", true],
   ])("opens at its own address, at the tab it names, %s", async (_how, panelFocus) => {
-    page().happyDOM.setURL(`${ORIGIN}/people/plans/free/people`)
+    openAt(`${ORIGIN}/people/plans/free/people`)
     const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined)
     await renderPlans(
       testI18n(),
@@ -1281,7 +1234,7 @@ describe("A plan's panel", () => {
   })
 
   it("says when no plan has its address, and still closes", async () => {
-    page().happyDOM.setURL(`${ORIGIN}/people/plans/gone`)
+    openAt(`${ORIGIN}/people/plans/gone`)
     await renderPlans(testI18n())
     expect(panelTitle().textContent).toBe("Plan not found")
     expect(panel().querySelector("[role='status']")?.textContent).toBe(
@@ -1318,7 +1271,7 @@ describe("Leaving a plan's changes not saved", () => {
   it("asks before Escape drops them, keeps them on Keep editing, and closes on Discard", async () => {
     await renderPlans(testI18n())
     await click(nameLink("family"))
-    type(field("plan-edit-family-rules"), "2")
+    typeInto(field("plan-edit-family-rules"), "2")
     await settle()
     focus(field("plan-edit-family-rules"))
     await escape(field("plan-edit-family-rules"))
@@ -1351,7 +1304,7 @@ describe("Leaving a plan's changes not saved", () => {
       answers: { "GET /api/v1/users": jsonResponse(candidates([ALEX])), "POST /api/v1/plan-assignments": DRY_RUN },
     })
     await click(nameLink("family"))
-    type(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family Large")
     await settle()
 
     await click(nameLink("free"))
@@ -1376,7 +1329,7 @@ describe("Leaving a plan's changes not saved", () => {
   it("asks before People's other tabs, or a link to Everyone, leave a new plan", async () => {
     await renderPlans(testI18n(), { plans: overview({ enabled: true, defaultPlan: "free" }) })
     await click(button("New plan", catalogHead()))
-    type(field("plan-new-name"), "Team")
+    typeInto(field("plan-new-name"), "Team")
     await settle()
 
     const everyone = [...container.querySelectorAll<HTMLAnchorElement>("nav.page-tabs a")].find((tab) => tab.textContent === "Everyone")!
@@ -1404,12 +1357,12 @@ describe("Editing a plan", () => {
     const entries = window.history.length
     expect(field("plan-edit-family-name").value).toBe("Family")
 
-    type(field("plan-edit-family-rules"), "2")
+    typeInto(field("plan-edit-family-rules"), "2")
     await settle()
     expect(element("plan-edit-family-rules-warning").textContent).toBe(
       "1 person on Family has more rules counting toward their plan than this. Running rules beyond the limit keep syncing during a seven-day grace, then are held until their plan has room. Replacement drafts beyond the limit give up their reserved places instead.",
     )
-    type(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family Large")
     await settle()
     expect(panel().querySelector(".plan-panel-changes")?.textContent).toBe("2 changes not saved")
     reply("GET /api/v1/plans", jsonResponse(overview({ enabled: true, defaultPlan: "free", plans: [saved, free] })))
@@ -1435,7 +1388,7 @@ describe("Editing a plan", () => {
       answers: { "PUT /api/v1/plans/family": refusal(422, "invalid_plan", { reason: "name" }) },
     })
     await click(nameLink("family"))
-    type(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family Large")
     await submit(field("plan-edit-family-name").closest("form")!)
     expect(panel().querySelector("[role='alert']")).not.toBeNull()
     await click(closeButton())
@@ -1460,12 +1413,12 @@ describe("Editing a plan", () => {
       answers: { "PUT /api/v1/plans/family": jsonResponse({ ...family, name: "FAMILY" }) },
     })
     await click(nameLink("family"))
-    type(field("plan-edit-family-name"), "free")
+    typeInto(field("plan-edit-family-name"), "free")
     await submit(field("plan-edit-family-name").closest("form")!)
     expect(sent("PUT", "/api/v1/plans/family")).toBeUndefined()
     expect(panel().querySelector("[role='alert']")?.textContent).toBe("Another plan is named Free. Choose a different name.")
     expect(document.activeElement).toBe(field("plan-edit-family-name"))
-    type(field("plan-edit-family-name"), "FAMILY")
+    typeInto(field("plan-edit-family-name"), "FAMILY")
     await submit(field("plan-edit-family-name").closest("form")!)
     expect(sent("PUT", "/api/v1/plans/family")).toMatchObject({ name: "FAMILY" })
   })
@@ -1487,7 +1440,7 @@ describe("Editing a plan", () => {
     })
     await renderPlans(testI18n(), { answers: { "PUT /api/v1/plans/family": held } })
     await click(nameLink("family"))
-    type(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family Large")
     await submit(field("plan-edit-family-name").closest("form")!)
     for (const waiting of [button("Save plan", panel()), button("Cancel", panel()), closeButton()]) {
       expect(waiting.disabled).toBe(false)
@@ -1521,7 +1474,7 @@ describe("Editing a plan", () => {
   it("says what a lower limit will do once plans are on, while they are off", async () => {
     await renderPlans(testI18n(), { plans: overview({ defaultPlan: "free" }) })
     await click(nameLink("family"))
-    type(field("plan-edit-family-rules"), "2")
+    typeInto(field("plan-edit-family-rules"), "2")
     await settle()
     expect(element("plan-edit-family-rules-warning").textContent).toBe(
       "1 person on Family has more rules counting toward their plan than this. Once plans are on, running rules beyond the limit keep syncing during a seven-day grace, then are held until their plan has room. Replacement drafts beyond the limit give up their reserved places instead.",
@@ -1554,9 +1507,9 @@ describe("A new plan", () => {
     expect(panel().querySelector(".plan-panel-meta")).toBeNull()
     expect(open.className).not.toContain("bg-primary")
 
-    type(field("plan-new-name"), " Family Plus ")
+    typeInto(field("plan-new-name"), " Family Plus ")
     await click(limitOption("plan-new-rules", "Up to"))
-    type(field("plan-new-rules"), "8")
+    typeInto(field("plan-new-rules"), "8")
     await click(limitOption("plan-new-tokens", "None"))
     await click(speedRadio("5_minutes"))
     reply("GET /api/v1/plans", jsonResponse(overview({ plans: [family, added, free] })))
@@ -1587,7 +1540,7 @@ describe("A new plan", () => {
       },
     })
     await click(button("New plan", catalogHead()))
-    type(field("plan-new-name"), "Family Plus")
+    typeInto(field("plan-new-name"), "Family Plus")
     reply("GET /api/v1/plans", jsonResponse(overview({ plans: [family, added, free] })))
     await submit(field("plan-new-name").closest("form")!)
     const entries = window.history.length
@@ -1611,7 +1564,7 @@ describe("A new plan", () => {
   it("opens the new plan's People tab through the app once the Plans tab is gone", async () => {
     await renderPlans(testI18n(), { answers: { "POST /api/v1/plans": jsonResponse(added, 201) } })
     await click(button("New plan", catalogHead()))
-    type(field("plan-new-name"), "Family Plus")
+    typeInto(field("plan-new-name"), "Family Plus")
     reply("GET /api/v1/plans", jsonResponse(overview({ plans: [family, added, free] })))
     await submit(field("plan-new-name").closest("form")!)
 
@@ -1624,7 +1577,7 @@ describe("A new plan", () => {
   it("returns focus to New plan when the new plan is not listed yet", async () => {
     await renderPlans(testI18n(), { answers: { "POST /api/v1/plans": jsonResponse(added, 201) } })
     await click(button("New plan", catalogHead()))
-    type(field("plan-new-name"), "Family Plus")
+    typeInto(field("plan-new-name"), "Family Plus")
     await submit(field("plan-new-name").closest("form")!)
     expect(toast()).toBe("Family Plus was added.")
     expect(panelOrNull()).toBeNull()
@@ -1642,7 +1595,7 @@ describe("A new plan", () => {
     expect(element("plans-empty")).not.toBeNull()
     expect(element("plans-status-sentence").textContent).toContain("Everyone can use everything, with no limits.")
     expect(document.activeElement).toBe(panelTitle())
-    type(field("plan-new-name"), "Free")
+    typeInto(field("plan-new-name"), "Free")
     reply("GET /api/v1/plans", jsonResponse(overview({ plans: [first] })))
     await submit(field("plan-new-name").closest("form")!)
 
@@ -1676,7 +1629,7 @@ describe("A new plan", () => {
       answers: { "POST /api/v1/plans": refusal(422, "invalid_plan", { reason: "name" }) },
     })
     await click(button("New plan", catalogHead()))
-    type(field("plan-new-name"), "Family Plus")
+    typeInto(field("plan-new-name"), "Family Plus")
     await submit(field("plan-new-name").closest("form")!)
     expect(panel().querySelector("[role='alert']")?.textContent).toBe(
       "Give the plan a name of 1 to 60 characters, without line breaks or other control characters.",
@@ -1696,14 +1649,14 @@ describe("A new plan", () => {
       answers: { "POST /api/v1/plans": refusal(409, "plan_name_taken", { name: "Family plus" }) },
     })
     await click(button("New plan", catalogHead()))
-    type(field("plan-new-name"), " family ")
+    typeInto(field("plan-new-name"), " family ")
     await submit(field("plan-new-name").closest("form")!)
     expect(sent("POST", "/api/v1/plans")).toBeUndefined()
     expect(panel().querySelector("[role='alert']")?.textContent).toBe("Another plan is named Family. Choose a different name.")
     expect(document.activeElement).toBe(field("plan-new-name"))
 
     // Added meanwhile by someone else: the server refuses it the same way.
-    type(field("plan-new-name"), "Family Plus")
+    typeInto(field("plan-new-name"), "Family Plus")
     await submit(field("plan-new-name").closest("form")!)
     expect(sent("POST", "/api/v1/plans")).toMatchObject({ name: "Family Plus" })
     expect(panel().querySelector("[role='alert']")?.textContent).toBe(
@@ -1731,7 +1684,7 @@ describe("A new plan", () => {
   })
 
   it("opens a duplicate from its address", async () => {
-    page().happyDOM.setURL(`${ORIGIN}/people/plans/new?copy=family`)
+    openAt(`${ORIGIN}/people/plans/new?copy=family`)
     await renderPlans(testI18n())
     expect(panelTitle().textContent).toBe("New plan")
     expect(field("plan-new-name").value).toBe("Family copy")
@@ -1863,7 +1816,7 @@ describe("Assigning people from a plan", () => {
     await check("free", SAM)
     const search = field("plan-assign-free-search")
     expect(container.querySelector("label[for='plan-assign-free-search']")?.textContent).toBe("Search by email")
-    type(search, "rob")
+    typeInto(search, "rob")
     act(() => {
       search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
     })
@@ -1896,7 +1849,7 @@ describe("Assigning people from a plan", () => {
     const note = "alex@example.test will have more than Free allows. Everything they have keeps working, but they can't add more until they are within it."
     expect(assignOf("free").querySelector(".plan-assign-note")?.textContent).toBe(note)
     const search = field("plan-assign-free-search")
-    type(search, "sam")
+    typeInto(search, "sam")
     act(() => {
       search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
     })
@@ -1929,7 +1882,7 @@ describe("Assigning people from a plan", () => {
     })
     await chooseFromMenu("free", "Assign people")
     const search = field("plan-assign-free-search")
-    type(search, "sam")
+    typeInto(search, "sam")
     act(() => {
       search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
     })
@@ -1960,7 +1913,7 @@ describe("Assigning people from a plan", () => {
     })
     await chooseFromMenu("free", "Assign people")
     const search = field("plan-assign-free-search")
-    type(search, "rob")
+    typeInto(search, "rob")
     await escape(search)
     expect(search.value).toBe("")
     expect(panelOrNull()).not.toBeNull()
@@ -2207,7 +2160,7 @@ describe("Plans in other languages", () => {
   it("has no untranslated text in a plan's panel", async () => {
     await renderPlans(pseudoI18n(), { plans: overview({ enabled: true, defaultPlan: "free" }) })
     await click(nameLink("family"))
-    type(field("plan-edit-family-rules"), "2")
+    typeInto(field("plan-edit-family-rules"), "2")
     await settle()
     const names = [...dateWords(), family.name, free.name]
     expect(untranslatedText(container, names)).toEqual([])

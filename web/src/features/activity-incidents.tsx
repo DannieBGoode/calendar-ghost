@@ -1,19 +1,17 @@
 import { ArrowRight, CircleCheck, TriangleAlert } from "lucide-react"
 import { skipToken, useQuery } from "@tanstack/react-query"
-import { useRef, type MouseEvent } from "react"
+import { useRef } from "react"
 
 import { GhostMark } from "@/components/ghost-mark"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { IncidentClosedTime, IncidentDetail } from "@/features/activity-incident-details"
+import { IncidentClosedTime, IncidentDetail, type IncidentProps } from "@/features/activity-incident-details"
 import { incidentText } from "@/i18n/incident-text"
-import { formatRunTime } from "@/lib/activity"
+import { formatRunTime } from "@/lib/activity-time"
 import { ruleNames, type RuleContext } from "@/lib/activity-rule-context"
 import { api, type Incident } from "@/lib/api"
 import type { IncidentStep } from "@/lib/incidents"
-import { appPathForIncident, isPlainLeftClick } from "@/lib/navigation"
-
-type IncidentProps = { incident: Incident; context: RuleContext }
+import { appPathForIncident, openInApp, type HistoryMode } from "@/lib/navigation"
 
 /** The incidents listed so far, and whether the server holds older ones. */
 export type IncidentPages = {
@@ -22,7 +20,8 @@ export type IncidentPages = {
   loadingMore: boolean
   loadMore: () => void
 }
-type OnSelect = (incidentId: string | null, history: "push" | "replace") => void
+/** Opens one Incident beside the table, or closes it with null. */
+export type SelectIncident = (incidentId: string | null, history: HistoryMode) => void
 
 /**
  * Every Incident the installation keeps, in two groups: open ones first, then resolved ones as
@@ -38,7 +37,7 @@ export function IncidentsSection({
   incidents: IncidentPages
   selectedId: string | null
   context: RuleContext
-  onSelect: OnSelect
+  onSelect: SelectIncident
   onStep: (step: IncidentStep) => void
 }) {
   const { t } = context.i18n
@@ -135,7 +134,7 @@ function IncidentsTable({
 }) {
   const { t } = context.i18n
   const columns = showRuleColumn ? 4 : 3
-  const group = (state: "open" | "resolved", items: Incident[]) =>
+  const group = (state: Incident["state"], items: Incident[]) =>
     items.length > 0 && (
       <tbody role="rowgroup" className="incident-group" data-state={state}>
         <tr role="row">
@@ -163,7 +162,7 @@ function IncidentsTable({
       <caption className="sr-only">{t("activity.incidents.caption")}</caption>
       <colgroup>
         <col className="col-opened" />
-        <col className="col-incident" />
+        <col />
         {showRuleColumn && <col className="col-rule" />}
         <col className="col-closed" />
       </colgroup>
@@ -191,11 +190,6 @@ function IncidentRow({
   const { i18n } = context
   const { t } = i18n
   const StateIcon = incident.state === "open" ? TriangleAlert : CircleCheck
-  const follow = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!isPlainLeftClick(event)) return
-    event.preventDefault()
-    onSelect(incident)
-  }
   return (
     <tr
       role="row"
@@ -215,7 +209,7 @@ function IncidentRow({
           className="incident-link"
           data-incident-link={incident.id}
           aria-current={selected ? "true" : undefined}
-          onClick={follow}
+          onClick={openInApp(() => onSelect(incident))}
         >
           <StateIcon className="incident-state-icon" aria-hidden="true" />
           <span>{incidentText(i18n, incident)}</span>
@@ -267,7 +261,7 @@ const GROUP_LABELS = {
 } as const
 
 /** "2 resolved", or "100+ resolved" while older ones are still to load. */
-function groupLabel(t: RuleContext["i18n"]["t"], state: "open" | "resolved", count: number, floor: boolean): string {
+function groupLabel(t: RuleContext["i18n"]["t"], state: Incident["state"], count: number, floor: boolean): string {
   return t(GROUP_LABELS[state][floor ? "floor" : "all"], { count })
 }
 

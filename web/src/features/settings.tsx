@@ -39,9 +39,6 @@ import { RegistrationSection } from "@/features/settings-registration"
 import { StorageSection } from "@/features/settings-storage"
 import { SettingsTabs } from "@/features/settings-tabs"
 
-export { OAuthReturnHelp } from "@/features/settings-oauth-return"
-export { IntegrationsSection } from "@/features/settings-integrations"
-
 /** Settings at one tab. Every tab waits for the calendar providers and the session. */
 export function SettingsPage({
   tab,
@@ -84,7 +81,7 @@ type SettingsArrival = {
   limit: number
 }
 
-/** What brought the administrator here, read once; returning ends the authorization attempt. */
+/** What brought the User here, read once; returning ends the authorization attempt. */
 function useSettingsArrival(): SettingsArrival {
   const [arrival] = useState(() => {
     const params = new URLSearchParams(window.location.search)

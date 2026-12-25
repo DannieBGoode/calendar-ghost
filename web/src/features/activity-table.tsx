@@ -1,14 +1,16 @@
 import { ArrowRight } from "lucide-react"
-import type { KeyboardEvent, MouseEvent } from "react"
+import type { KeyboardEvent } from "react"
 
 import { EventWhen } from "@/components/activity-event"
 import { HappenedLabel } from "@/features/activity-labels"
 import { useI18n } from "@/i18n/provider"
-import { eventCell, formatClockTime, formatDay, type ActivityDayGroup, type EventCell } from "@/lib/activity"
+import { eventCell, type EventCell } from "@/lib/activity-events"
+import type { ActivityDayGroup } from "@/lib/activity-runs"
+import { formatClockTime, formatDay } from "@/lib/activity-time"
 import { activitySearch, type ActivityLocationState } from "@/lib/activity-location"
 import { ruleNames, type RuleContext } from "@/lib/activity-rule-context"
 import type { AuditEntry } from "@/lib/api"
-import { isPlainLeftClick } from "@/lib/navigation"
+import { openInApp } from "@/lib/navigation"
 
 export function ActivityTable({
   days,
@@ -106,11 +108,6 @@ function EntryRow({
   const names = ruleNames(entry.rule_id, context)
   const cell = eventCell(i18n, entry, names)
   const href = `${window.location.pathname}${activitySearch({ ...state, entryId: entry.id })}`
-  const follow = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!isPlainLeftClick(event)) return
-    event.preventDefault()
-    onOpen(entry)
-  }
   return (
     <tr
       role="row"
@@ -133,7 +130,7 @@ function EntryRow({
           className="activity-row-link"
           data-row-link={entry.id}
           aria-current={selected ? "true" : undefined}
-          onClick={follow}
+          onClick={openInApp(() => onOpen(entry))}
         >
           <EventCellContent cell={cell} />
         </a>

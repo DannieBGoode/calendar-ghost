@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
 import type { ConnectedAccount, RuleDetail } from "@/lib/api"
 import { tentativeMark } from "@/lib/invitation-responses"
-import { appPathForRule, isPlainLeftClick } from "@/lib/navigation"
+import { appPathForRule, openInApp } from "@/lib/navigation"
 import { accountNoun } from "@/lib/providers"
 
 /** An address that may break after its "@" on a narrow screen, never in the middle of a word. */
@@ -146,11 +146,7 @@ export function PreviewSettings({ detail, onChange }: { detail: RuleDetail; onCh
       <Button variant="ghost" size="sm" className="rule-preview-inline-action" asChild>
         <a
           href={appPathForRule(detail.id)}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onChange()
-          }}
+          onClick={openInApp(onChange)}
         >
           {t("rulePreview.rule.change")}
         </a>

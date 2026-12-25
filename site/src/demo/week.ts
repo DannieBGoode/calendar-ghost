@@ -1,12 +1,12 @@
+import type { Calendar } from "../avatars"
 import type { Messages } from "../i18n"
 
-type EventKind = "work" | "personal" | "family"
 type EventKey = keyof Messages["demo"]["events"]
 
 /** One event in Sam's demo week. `day` 0 is Monday; times are hours, so 9.5 is 9:30. */
 export interface DemoEvent {
   key: EventKey
-  kind: EventKind
+  kind: Calendar
   day: number
   start: number
   end: number

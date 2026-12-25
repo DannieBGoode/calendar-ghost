@@ -64,7 +64,7 @@ export function clock(hours: number): string {
 /** The hours the day shows: just around the day's events. */
 export const HOURS = { start: 11.5, end: 19.5 } as const
 
-// Motion ----------------------------------------------------------------------------------------
+// Motion
 
 /** How fast a chip travels, in diagram units per second. */
 export const SPEED = 150
@@ -78,7 +78,7 @@ export const LAND_S = 0.5
 /** How long the day rests, everything landed, before the cycle starts again. */
 export const REST_S = 3.5
 
-// Geometry --------------------------------------------------------------------------------------
+// Geometry
 
 export interface Point {
   x: number
@@ -137,7 +137,7 @@ function link(from: Point, to: Point, axis: "x" | "y"): Cubic {
   return { p0: from, p1: { x: from.x, y: from.y + reach }, p2: { x: to.x, y: to.y - reach }, p3: to }
 }
 
-// Layouts ----------------------------------------------------------------------------------------
+// Layouts
 
 export type LayoutKind = "wide" | "tall"
 
@@ -394,7 +394,7 @@ export function buildHub(kind: LayoutKind): Hub {
   }
 }
 
-// One cycle, as keyframe stops -------------------------------------------------------------------
+// One cycle, as keyframe stops
 
 /** A keyframe stop: percent of the cycle, and the values at it. */
 export type Stop = [number, Record<string, string | number>]

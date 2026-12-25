@@ -21,8 +21,7 @@ import type {
   RuleSummary,
   SourceChange,
 } from "@/lib/api"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { jsonResponse, settle } from "@/lib/page-testing"
 
 const today = new Date()
 const at = (daysAgo: number, hour: number, minute = 0) =>
@@ -262,10 +261,6 @@ function incidentPage(incidents: Incident[], url: string): Response {
   return jsonResponse(incidents.slice(start, start + INCIDENTS_PAGE_SIZE))
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
 /** Responses for paths that carry an identifier, such as an account's calendars. */
 function patternResponse(path: string): Response {
   const accountCalendars = /^\/api\/v1\/accounts\/(.+)\/calendars$/.exec(path)
@@ -320,14 +315,6 @@ afterEach(() => {
   window.history.replaceState(null, "", "/")
   vi.restoreAllMocks()
 })
-
-async function settle(times = 8) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
 
 let viewChange = vi.fn<ViewChange>()
 
@@ -565,10 +552,8 @@ describe("ActivityView", () => {
     const terms = [...(detail?.querySelectorAll(".activity-detail-facts dt") ?? [])]
     const why = terms.find((term) => term.textContent === "Why it was checked")
     expect(why?.nextElementSibling?.textContent).toBe("Family reported a change to this event or its series.")
-    // Regression: ISSUE-002: the line claimed a version was new since the last comparison, but a
-    // run that left a revision out had already compared it; the baseline is the last recorded one.
-    // Found by /qa on 2026-10-15
-    // Report: .gstack/qa-reports/run-20261015T080853Z/qa-report-calendar-ghost-2026-10-15.md
+    // Regression: the line claimed a version was new since the last comparison, but a run that
+    // left a revision out had already compared it; the baseline is the last recorded one.
     expect(detail?.querySelector(".activity-comparison")?.textContent).toBe(
       "Family has a different version than the one Calendar Ghost last recorded. No change was detected in what it tracks.",
     )

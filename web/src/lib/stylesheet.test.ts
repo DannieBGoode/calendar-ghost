@@ -63,9 +63,7 @@ describe("Cards", () => {
   })
 })
 
-// Regression: ISSUE-001 - provider tiles clipped by endpoint wrapper
-// Found by /qa on 2026-10-22
-// Report: .context/plan-hold-3b/recheck/qa/qa-report-local-2026-10-22.md
+// Regression: the endpoint wrapper clipped the provider tile.
 describe("Overview rule endpoints", () => {
   it.each([390, 1440])("leaves the provider tile visible while truncating calendar text at %ipx", (width) => {
     computed(

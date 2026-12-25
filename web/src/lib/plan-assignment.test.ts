@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { testI18n } from "@/i18n/testing"
-import type { PeoplePage, PersonRow, PlanAssignments, PlanMove } from "@/lib/api"
+import type { PeoplePage, PersonRow, PlanAssignments } from "@/lib/api"
 import {
   assignCandidates,
   heldPlanLine,
@@ -13,6 +13,7 @@ import {
 const i18n = testI18n()
 
 type Held = { key: string; name: string; on_default: boolean } | null
+type PlanMove = PlanAssignments["people"][number]
 
 function person(email: string | null, has: Held, role: PersonRow["role"] = "user"): PersonRow {
   return {

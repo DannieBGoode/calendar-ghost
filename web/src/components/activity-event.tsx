@@ -3,7 +3,8 @@ import { ArrowRight, Repeat } from "lucide-react"
 import { ChangeSign } from "@/components/change-sign"
 import { useI18n } from "@/i18n/provider"
 import type { MessageKey } from "@/i18n/types"
-import type { EventCell, Happened } from "@/lib/activity"
+import type { Happened } from "@/lib/activity"
+import type { EventCell } from "@/lib/activity-events"
 
 const SCOPE_LABELS: Record<"series" | "occurrence", MessageKey> = {
   series: "activity.event.scope.series",
@@ -49,7 +50,7 @@ export function HappenedLine({
           <>
             {/* The arrow reads as a sentence to screen readers, so they get one. */}
             <span aria-hidden="true">
-              <span className="activity-trigger">{happened.trigger}</span>
+              <span>{happened.trigger}</span>
               <ArrowRight className="activity-happened-arrow" />
               <span className="activity-effect">{happened.effect}</span>
             </span>

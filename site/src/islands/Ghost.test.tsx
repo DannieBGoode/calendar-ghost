@@ -1,6 +1,8 @@
 import { renderToString } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { GHOST_FACES, Ghost, SpeechBubble } from "./Ghost"
+import { Ghost, SpeechBubble } from "./Ghost"
+
+const GHOST_FACES = ["neutral", "happy", "concerned", "sleepy", "wink"] as const
 
 describe("Ghost", () => {
   it("draws every face, decorative and complete without JavaScript", () => {
@@ -56,11 +58,9 @@ describe("Ghost", () => {
     expect(html).toContain("data-glow")
   })
 
-  it("glows only where asked: by default for mist, never for moss or lantern unless told", () => {
+  it("glows only in mist, never in moss or lantern", () => {
     expect(renderToString(<Ghost tone="moss" />)).not.toContain("data-glow")
     expect(renderToString(<Ghost tone="lantern" />)).not.toContain("data-glow")
-    expect(renderToString(<Ghost tone="lantern" glow />)).toContain("data-glow")
-    expect(renderToString(<Ghost tone="mist" glow={false} />)).not.toContain("data-glow")
   })
 })
 

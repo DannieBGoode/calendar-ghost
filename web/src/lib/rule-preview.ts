@@ -182,8 +182,6 @@ export function previewSettings(detail: RuleDetail): string {
     detail.initial_lookback_days,
   ])
 }
-/** The two calendars' names, as the page shows them. */
-export type PreviewNames = { source: string; destination: string }
 export type PreviewDay = { key: string; date: Date; items: PlacedItem[] }
 /** Deleted events without a date, days before today (collapsed under Earlier), and today onward. */
 export type PreviewLayout = { undated: PlacedItem[]; earlier: PreviewDay[]; upcoming: PreviewDay[] }

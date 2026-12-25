@@ -43,7 +43,7 @@ function placeholders(text: string): string[] {
 }
 
 export function isPluralMessage(node: unknown): node is PluralMessage {
-  return typeof node === "object" && node !== null && typeof (node as PluralMessage).other === "string"
+  return typeof node === "object" && node !== null && "other" in node && typeof node.other === "string"
 }
 
 function lookup(catalog: Catalog, key: string): Message | undefined {

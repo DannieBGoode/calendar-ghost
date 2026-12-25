@@ -18,7 +18,8 @@ import {
   scopeSummary,
   tokenUsage,
 } from "@/lib/integrations"
-import { useIntegrationTokens, type CopyState, type IntegrationTokens } from "@/lib/use-integration-tokens"
+import type { CopyState } from "@/lib/use-copy-state"
+import { useIntegrationTokens, type IntegrationTokens } from "@/lib/use-integration-tokens"
 import { useNow } from "@/lib/use-now"
 import { useTokenLimitReason } from "@/lib/use-own-plan"
 
@@ -204,7 +205,7 @@ function InstallationScopeField({ integrations }: { integrations: IntegrationTok
   const { t } = useI18n()
   const { installation, setInstallation } = integrations
   return (
-    <label className="checkbox-row integration-scope" htmlFor="integration-installation">
+    <label className="checkbox-row" htmlFor="integration-installation">
       <input
         id="integration-installation"
         type="checkbox"

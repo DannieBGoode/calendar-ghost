@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import { isPlainLeftClick } from "@/lib/navigation"
+import { openInApp } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
 export type PageTab<T extends string> = {
@@ -44,11 +44,9 @@ export function PageTabs<T extends string>({
           className={cn("page-tab", tab.id === current && "active")}
           aria-current={tab.id === current ? "page" : undefined}
           aria-disabled={waiting && tab.id !== current ? true : undefined}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
+          onClick={openInApp(() => {
             if (!waiting) onOpen(tab.id)
-          }}
+          })}
         >
           {tab.label}
           {tab.count ? (

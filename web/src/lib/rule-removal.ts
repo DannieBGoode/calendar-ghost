@@ -72,7 +72,7 @@ export function removalProgress(
     }
   }
   const done = Math.min(request.total, Math.max(0, request.done ?? request.total - remaining))
-  // Conflicted events leave the count too, but stay in Google, so this is not a deletion count.
+  // Conflicted events leave the count too, but stay in the destination, so this is not a deletion count.
   return { done, label: i18n.t("ruleDetails.removal.progress.handled", { done, count: request.total, destination }) }
 }
 

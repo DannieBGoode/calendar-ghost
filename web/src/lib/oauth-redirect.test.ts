@@ -1,3 +1,5 @@
+/* @vitest-environment happy-dom */
+
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { testI18n } from "@/i18n/testing"
@@ -175,6 +177,7 @@ describe("authorizationAwaitingReturn", () => {
 
   it("falls back to quiet help when browser policy blocks storage", () => {
     vi.stubGlobal("window", {
+      dispatchEvent: () => true,
       get localStorage(): Storage {
         throw new DOMException("The operation is insecure.", "SecurityError")
       },

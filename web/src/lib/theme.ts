@@ -1,3 +1,5 @@
+import { browserStorage } from "@/lib/browser-storage"
+
 export type ThemePreference = "system" | "light" | "dark"
 export type ResolvedTheme = Exclude<ThemePreference, "system">
 /** The colors used whenever the interface is dark, by choice or by following the device. */
@@ -16,16 +18,6 @@ export const THEME_COLORS: Record<"light" | DarkPalette, string> = {
 }
 
 type ThemeStorage = Pick<Storage, "getItem" | "setItem">
-
-function browserStorage(): ThemeStorage | null {
-  if (typeof window === "undefined") return null
-
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
 
 export function parseThemePreference(value: unknown): ThemePreference | null {
   return value === "system" || value === "light" || value === "dark" ? value : null
@@ -97,10 +89,8 @@ export function themeColor(theme: ResolvedTheme, palette: DarkPalette): string {
 export function applyTheme(
   theme: ResolvedTheme,
   palette: DarkPalette,
-  targetDocument: Document | undefined = typeof document === "undefined" ? undefined : document,
+  targetDocument: Document = document,
 ): void {
-  if (!targetDocument) return
-
   const root = targetDocument.documentElement
   root.dataset.theme = theme
   // Stylesheets apply the palette only under the dark theme.

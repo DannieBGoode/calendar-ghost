@@ -10,8 +10,6 @@ import { StaticI18nProvider } from "@/i18n/provider"
 import { testI18n } from "@/i18n/testing"
 import type { ConnectedAccount, DiscoveredCalendar, RuleDetail } from "@/lib/api"
 
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 let container: HTMLDivElement
 let root: Root | null = null
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

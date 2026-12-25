@@ -4,11 +4,7 @@ import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/provider"
 
-type ThemeToggleProps = {
-  className?: string
-}
-
-export function ThemeToggle({ className }: ThemeToggleProps) {
+export function ThemeToggle() {
   const { t } = useI18n()
   const { resolvedTheme, setPreference } = useTheme()
   const darkModeEnabled = resolvedTheme === "dark"
@@ -17,7 +13,6 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
   return (
     <Button
       type="button"
-      className={className}
       variant="ghost"
       size="icon"
       aria-label={t("common.themeToggle.label")}

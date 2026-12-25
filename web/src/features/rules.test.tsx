@@ -5,14 +5,14 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { RuleBuilder, RulesView } from "./rules"
+import { RuleBuilder } from "./rule-builder"
+import { RulesView } from "./rules"
 import { StaticI18nProvider } from "@/i18n/provider"
 import { pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
 import type { ConnectedAccount, DiscoveredCalendar, OwnPlan, RuleSummary, RunOutcome } from "@/lib/api"
 import type { ViewChange } from "@/lib/navigation"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { jsonResponse, settle } from "@/lib/page-testing"
 
 function account(id: string): ConnectedAccount {
   return {
@@ -75,7 +75,7 @@ const FIXTURE_TEXT = [
   "AB",
   "AC",
   "AD",
-  // The literal title domain/services.py writes to Google Calendar for a Busy-Only tentative
+  // The literal title domain/services.py writes to the destination for a Busy-Only tentative
   // event; it is data passed as a message parameter, never translated.
   "Busy (tentative)",
 ]
@@ -327,10 +327,6 @@ const RULE_ROWS: RuleSummary[] = [
   }),
 ]
 
-function jsonResponse(body: unknown): Response {
-  return { ok: true, status: 200, json: () => Promise.resolve(body) } as Response
-}
-
 /** Someone whose rules count past their plan's limit, so a rule they stop may not start again. */
 const overTheLimit: OwnPlan = {
   basis: "plan",
@@ -350,7 +346,7 @@ const overTheLimit: OwnPlan = {
 }
 
 /** The own-plan answer when Plans cannot be read. */
-const planUnreadable = { ok: false, status: 500, json: () => Promise.resolve({ detail: "database is locked" }) } as Response
+const planUnreadable = jsonResponse({ detail: "database is locked" }, 500)
 
 async function renderRulesList(
   i18n: I18n,
@@ -385,11 +381,7 @@ async function renderRulesList(
       }),
     )
   })
-  for (let i = 0; i < 6; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
+  await settle()
   return container
 }
 

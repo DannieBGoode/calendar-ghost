@@ -1,5 +1,5 @@
 import type { I18n } from "@/i18n/translator"
-import type { RuleNames } from "@/lib/activity"
+import type { RuleNames } from "@/lib/activity-names"
 import type { ConnectedAccount, DiscoveredCalendar, RuleSummary } from "@/lib/api"
 import { ruleEndpointLabel } from "@/lib/rule-endpoint"
 

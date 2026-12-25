@@ -14,9 +14,8 @@ import type { I18n } from "@/i18n/translator"
 import type { MessageKey } from "@/i18n/types"
 import { api, type ConnectedAccount, type DiscoveredCalendar, type Rule, type RulePolicyPayload } from "@/lib/api"
 import { CREATE_RULE_KEY } from "@/lib/rule-draft"
+import { calendarsQuery } from "@/lib/use-rule-calendars"
 import { firstOtherCalendar, writableCalendars } from "@/lib/writable-calendars"
-
-const CALENDAR_STALE_TIME = 5 * 60 * 1000
 
 // New rules default to Busy-Only Projection and leave out birthdays (CONTEXT.md).
 const DEFAULT_POLICY: RulePolicyPayload = {
@@ -139,7 +138,7 @@ function BuilderActions({ ready, saving, onCancel }: { ready: boolean; saving: b
   )
 }
 
-/** The chosen accounts. Until the administrator picks, they default to the first two accounts. */
+/** The chosen accounts. Until the User picks, they default to the first two accounts. */
 function useDraftAccounts(accounts: ConnectedAccount[]) {
   const [sourceAccount, setSourceAccount] = useState("")
   const [destinationAccount, setDestinationAccount] = useState("")
@@ -158,16 +157,12 @@ function useDraftEndpoints(accounts: ConnectedAccount[]) {
   const [destinationCalendar, setDestinationCalendar] = useState("")
 
   const sourceCalendars = useQuery({
-    queryKey: ["calendars", resolvedSourceAccount],
-    queryFn: () => api.calendars(resolvedSourceAccount),
+    ...calendarsQuery(resolvedSourceAccount),
     enabled: Boolean(resolvedSourceAccount),
-    staleTime: CALENDAR_STALE_TIME,
   })
   const destinationCalendars = useQuery({
-    queryKey: ["calendars", resolvedDestinationAccount],
-    queryFn: () => api.calendars(resolvedDestinationAccount),
+    ...calendarsQuery(resolvedDestinationAccount),
     enabled: Boolean(resolvedDestinationAccount),
-    staleTime: CALENDAR_STALE_TIME,
   })
 
   const resolvedSourceCalendar = sourceCalendar || sourceCalendars.data?.[0]?.id || ""

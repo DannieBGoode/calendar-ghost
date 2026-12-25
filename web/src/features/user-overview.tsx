@@ -15,11 +15,8 @@ import {
   type SharedProblem,
 } from "@/lib/operator-overview"
 
-export type { OwnPage }
-
 type Status = UserOverview["status"]
 type StatusRule = Status["rules"][number]
-type Options = ProblemOptions
 
 /**
  * What the Operator Overview shows about one User, on their page under People: their sync health,
@@ -28,7 +25,7 @@ type Options = ProblemOptions
  * 1", "Calendar 2", except on an administrator's own page. With nothing wrong, the use is a quiet
  * part of the Synchronization card.
  */
-export function UserOverviewDetails({ overview, plan, ...options }: Options & { overview: UserOverview; plan?: ReactNode }) {
+export function UserOverviewDetails({ overview, plan, ...options }: ProblemOptions & { overview: UserOverview; plan?: ReactNode }) {
   const { t } = useI18n()
   const quiet = overview.status.problems.length === 0
   return (
@@ -57,7 +54,7 @@ function Block({
 }) {
   const id = useId()
   return (
-    <section className={`page-card workflow user-overview-block ${className ?? ""}`} aria-labelledby={id}>
+    <section className={`page-card workflow ${className ?? ""}`} aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
       {children}
     </section>
@@ -92,7 +89,7 @@ function lastSync(i18n: I18n, at: string | null, now: number): string {
  * How many rules run, then a problem shared by several rules once, then every rule with its own
  * problems under it; a problem of no one rule comes first.
  */
-function SyncBlock({ status, options, children }: { status: Status; options: Options; children: ReactNode }) {
+function SyncBlock({ status, options, children }: { status: Status; options: ProblemOptions; children: ReactNode }) {
   const i18n = useI18n()
   const { t } = i18n
   const { unattached, shared, byRule } = arrangeProblems(status)
@@ -144,7 +141,7 @@ function RuleItem({
   rule: StatusRule
   problems: ServerProblem[]
   status: Status
-  options: Options
+  options: ProblemOptions
 }) {
   const i18n = useI18n()
   return (

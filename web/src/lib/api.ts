@@ -181,6 +181,7 @@ export type UnansweredInvitations = Rule["unanswered_invitations"]
 export type ProjectionHandling = Schemas["ReplaceRuleRequest"]["projections"]
 export type RemovalResult = Schemas["RemovalResponse"]
 export type RunOutcome = Schemas["RunOutcomeResponse"]
+export type ProviderFailureKind = NonNullable<RunOutcome["failure_kind"]>
 export type PreviewSummary = Schemas["PreviewSummaryResponse"]
 /** Work the service is running for a rule right now; it survives a page reload. */
 export type RunningWork = Schemas["RuleWorkResponse"]
@@ -227,7 +228,7 @@ export type IssuedIntegrationToken = Schemas["IssuedIntegrationTokenResponse"]
 /** What a token may read: its User's Installation Status, and for an administrator's, Installation Health. */
 export type IntegrationScope = IntegrationToken["scopes"][number]
 
-/** Who may become a User: Only Me, the default, or Invitation Only. */
+/** Who may become a User: Only Me, the default, Invitation Only, or Open. */
 export type Registration = Schemas["RegistrationResponse"]
 export type RegistrationPolicy = Schemas["RegistrationRequest"]["policy"]
 /** Every Plan, whether Plans limit people, the Default Plan, and the sync intervals offered now. */
@@ -253,8 +254,6 @@ export type OverLimit = Schemas["OverLimitResponse"]
 export type LimitUse = Schemas["LimitUseResponse"]
 /** Everyone a Plan was given to at once, or would be in a dry run, each with the Plan they had. */
 export type PlanAssignments = Schemas["PlanAssignmentsResponse"]
-/** One person given a Plan: the Plan they had, the one they have, and what they are over under it. */
-export type PlanMove = Schemas["PlanMoveResponse"]
 /** What the signed-in User's Plan allows and how much of it they have, for Your plan. */
 export type OwnPlan = Schemas["OwnPlanResponse"]
 /** A User as an Installation Administrator sees them: never their calendars, rules, or events. */

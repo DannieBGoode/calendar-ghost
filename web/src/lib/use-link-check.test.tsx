@@ -5,10 +5,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { useLinkToken } from "@/lib/use-link-check"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-type Page = typeof window & { happyDOM: { setURL: (url: string) => void } }
+import { openAt } from "@/lib/page-testing"
 
 let root: Root
 let container: HTMLDivElement
@@ -23,7 +20,7 @@ function Probe({ onReady }: { onReady: (check: (token: string) => boolean) => vo
 
 beforeEach(() => {
   address = window.location.href
-  ;(window as Page).happyDOM.setURL("http://localhost:8000/invitation#inv_older-token")
+  openAt("http://localhost:8000/invitation#inv_older-token")
   container = document.createElement("div")
   document.body.append(container)
   root = createRoot(container)
@@ -33,14 +30,14 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  ;(window as Page).happyDOM.setURL(address)
+  openAt(address)
 })
 
 describe("useLinkToken", () => {
   it("treats an older link as stale as soon as the address names a newer one", () => {
     // The address changes before the browser tells the page, so an answer arriving in between
     // must already see the newer link.
-    ;(window as Page).happyDOM.setURL("http://localhost:8000/invitation#inv_newer-token")
+    openAt("http://localhost:8000/invitation#inv_newer-token")
 
     expect(isCurrent("inv_older-token")).toBe(false)
   })

@@ -1,10 +1,9 @@
 import { useState } from "react"
 
 import type { PeopleQuery } from "@/lib/api"
+import type { HistoryMode } from "@/lib/navigation"
 import { peopleQueryFromSearch, peopleSearch } from "@/lib/people-query"
 
-/** Whether a change adds a history entry, as a new page does, or replaces the current one. */
-type HistoryMode = "push" | "replace"
 export type UpdatePeopleQuery = (next: Partial<PeopleQuery>, history: HistoryMode) => void
 
 /**

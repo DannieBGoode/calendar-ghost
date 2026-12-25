@@ -3,6 +3,7 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+import type { AccessibleName } from "./accessible-name"
 import { Badge } from "./badge"
 import { Radio } from "./radio"
 
@@ -18,9 +19,7 @@ type RadioRowOption<T extends string> = {
   note?: { text: string; tone?: "attention" | undefined } | null
 }
 
-type RadioRowsName = { "aria-label": string } | { "aria-labelledby": string }
-
-type RadioRowsProps<T extends string> = RadioRowsName & {
+type RadioRowsProps<T extends string> = AccessibleName & {
   options: readonly RadioRowOption<T>[]
   /** The chosen option, or null before anything is chosen. */
   value: T | null

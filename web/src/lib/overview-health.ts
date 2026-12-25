@@ -8,9 +8,9 @@ import { yourPlanPath, type AppView, type SettingsTab } from "@/lib/navigation"
 
 /**
  * The Overview's health, most urgent first:
- * - stopped: a rule is suspended until the administrator acts, such as reauthorizing Google.
+ * - stopped: a rule is suspended until someone acts, such as its User reauthorizing an account.
  * - review: rules keep running, but events were blocked or a problem kept happening.
- * - waiting: Google is limiting or failing requests; rules retry by themselves, nothing to do.
+ * - waiting: a provider is limiting or failing requests; rules retry by themselves, nothing to do.
  * - paused: rules exist and have synced before, but none is running now.
  * - setup: nothing is synchronizing yet.
  * - healthy: everything is running and up to date.
@@ -68,7 +68,7 @@ export function overviewRules<T extends { id: string; state: string; running: Ru
 }
 
 /**
- * A rule-level problem the Overview can name: stopped until the administrator acts, waiting on
+ * A rule-level problem the Overview can name: stopped until someone acts, waiting on
  * its provider, or another open incident to review. Blocked events come from the dashboard instead.
  */
 type RuleProblem = {

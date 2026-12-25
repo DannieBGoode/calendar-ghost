@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { RuleDirection } from "@/features/activity-labels"
 import { incidentText } from "@/i18n/incident-text"
-import { formatRunTime } from "@/lib/activity"
+import { formatRunTime } from "@/lib/activity-time"
 import type { RuleContext } from "@/lib/activity-rule-context"
 import { api, type Incident } from "@/lib/api"
 import { causeText } from "@/lib/causes"
@@ -17,7 +17,7 @@ import { isAdministrator } from "@/lib/people"
 import { incidentClosedAt, incidentDetail, incidentDuration, type IncidentStep } from "@/lib/incidents"
 import { useProviders } from "@/lib/use-providers"
 
-type IncidentProps = { incident: Incident; context: RuleContext }
+export type IncidentProps = { incident: Incident; context: RuleContext }
 
 /**
  * One Incident beside the table, as History shows one entry: whether it is still open, what it

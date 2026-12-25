@@ -10,10 +10,9 @@ import type { I18n } from "@/i18n/translator"
 import { ApiError, type PlanSummary, type SyncInterval } from "@/lib/api"
 import { leaveThen } from "@/lib/leave-guard"
 import { draftOf } from "@/lib/plan-draft"
+import { typeInto } from "@/lib/page-testing"
 
 import { PlanEditor } from "./plan-editor"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const family: PlanSummary = {
   key: "family",
@@ -175,13 +174,6 @@ function changes(): string {
   return container.querySelector(".plan-panel-changes")?.textContent ?? ""
 }
 
-function type(input: HTMLInputElement, value: string) {
-  act(() => {
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
-}
-
 function click(target: HTMLElement) {
   act(() => target.click())
 }
@@ -212,7 +204,7 @@ describe("PlanEditor", () => {
     expect(container.querySelector("label[for='plan-new-name']")?.textContent).toBe("Name")
     expect(description(field("plan-new-name"))).toEqual(["People see this name in Your plan."])
 
-    type(field("plan-new-name"), " Family Plus ")
+    typeInto(field("plan-new-name"), " Family Plus ")
     submit()
     expect(onSave).toHaveBeenCalledTimes(1)
     expect(onSave.mock.calls[0]?.[0]).toStrictEqual({
@@ -226,7 +218,7 @@ describe("PlanEditor", () => {
     expect(container.querySelector("[id$='-key']")).toBeNull()
     expect(container.textContent).not.toContain("family")
     expect(field("plan-edit-family-name").value).toBe("Family")
-    type(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family Large")
     submit()
     expect(onSave.mock.calls[0]?.[0]).toStrictEqual({
       name: "Family Large",
@@ -268,9 +260,9 @@ describe("PlanEditor", () => {
 
   it("names the unit by the number typed", () => {
     edit()
-    type(field("plan-edit-family-rules"), "1")
+    typeInto(field("plan-edit-family-rules"), "1")
     expect(field("plan-edit-family-rules").closest("[data-stepper]")?.nextElementSibling?.textContent).toBe("rule")
-    type(field("plan-edit-family-accounts"), "1")
+    typeInto(field("plan-edit-family-accounts"), "1")
     expect(field("plan-edit-family-accounts").closest("[data-stepper]")?.nextElementSibling?.textContent).toBe("account")
   })
 
@@ -302,11 +294,11 @@ describe("PlanEditor", () => {
     expect(amount.tabIndex).toBe(-1)
     click(option("plan-new-rules", "Up to"))
     expect(amount.tabIndex).toBe(0)
-    type(amount, "4")
+    typeInto(amount, "4")
     click(option("plan-new-rules", "No limit"))
     expect(field("plan-new-rules").value).toBe("4")
     expect(field("plan-new-rules").tabIndex).toBe(-1)
-    type(field("plan-new-name"), "Small")
+    typeInto(field("plan-new-name"), "Small")
     submit()
     expect(onSave.mock.calls[0]?.[0]).toMatchObject({ limits: { rules: null } })
     click(option("plan-new-rules", "Up to"))
@@ -322,7 +314,7 @@ describe("PlanEditor", () => {
     submit()
     expect(onSave).not.toHaveBeenCalled()
 
-    type(field("plan-new-name"), "Small")
+    typeInto(field("plan-new-name"), "Small")
     expect(save.getAttribute("aria-disabled")).toBeNull()
     expect(save.getAttribute("aria-describedby")).toBeNull()
 
@@ -330,19 +322,19 @@ describe("PlanEditor", () => {
     const rulesReason = "Enter how many active rules, from 1 to 10,000, or choose No limit."
     expect(reason()).toEqual([rulesReason])
     for (const wrong of ["0", "10001"]) {
-      type(field("plan-new-rules"), wrong)
+      typeInto(field("plan-new-rules"), wrong)
       expect(reason()).toEqual([rulesReason])
     }
-    type(field("plan-new-rules"), "3")
+    typeInto(field("plan-new-rules"), "3")
     expect(reason()).toEqual([])
 
     click(option("plan-new-accounts", "Up to"))
     expect(reason()).toEqual(["Enter how many calendar accounts, from 1 to 10,000, or choose No limit."])
-    type(field("plan-new-accounts"), "1")
+    typeInto(field("plan-new-accounts"), "1")
     click(option("plan-new-tokens", "Up to"))
     const tokensReason = "Enter how many integration tokens, from 1 to 10,000, or choose None or No limit."
     expect(reason()).toEqual([tokensReason])
-    type(field("plan-new-tokens"), "0")
+    typeInto(field("plan-new-tokens"), "0")
     expect(reason()).toEqual([tokensReason])
     click(option("plan-new-tokens", "None"))
     expect(reason()).toEqual([])
@@ -358,17 +350,17 @@ describe("PlanEditor", () => {
   it("counts the changes not saved, and says nothing while there are none", () => {
     edit()
     expect(changes()).toBe("")
-    type(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family Large")
     expect(changes()).toBe("1 change not saved")
-    type(field("plan-edit-family-rules"), "2")
+    typeInto(field("plan-edit-family-rules"), "2")
     expect(changes()).toBe("2 changes not saved")
-    type(field("plan-edit-family-rules"), "5")
+    typeInto(field("plan-edit-family-rules"), "5")
     expect(changes()).toBe("1 change not saved")
     click(option("plan-edit-family-accounts", "No limit"))
     expect(changes()).toBe("2 changes not saved")
     click(option("plan-edit-family-accounts", "Up to"))
     expect(changes()).toBe("1 change not saved")
-    type(field("plan-edit-family-name"), " Family ")
+    typeInto(field("plan-edit-family-name"), " Family ")
     expect(changes()).toBe("")
     click(speed("5_minutes"))
     expect(changes()).toBe("1 change not saved")
@@ -379,8 +371,8 @@ describe("PlanEditor", () => {
 
   it("asks before leaving changes not saved, and keeps them until they are discarded", () => {
     edit()
-    type(field("plan-edit-family-rules"), "2")
-    type(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-rules"), "2")
+    typeInto(field("plan-edit-family-name"), "Family Large")
     act(() => field("plan-edit-family-name").focus())
     click(button("Cancel"))
     expect(onCancel).not.toHaveBeenCalled()
@@ -416,12 +408,12 @@ describe("PlanEditor", () => {
 
   it("forgets its question once nothing is left to lose, so the question never comes back by itself", () => {
     edit()
-    type(field("plan-edit-family-rules"), "2")
+    typeInto(field("plan-edit-family-rules"), "2")
     click(button("Cancel"))
     expect(question()).not.toBeNull()
-    type(field("plan-edit-family-rules"), "5")
+    typeInto(field("plan-edit-family-rules"), "5")
     expect(question()).toBeNull()
-    type(field("plan-edit-family-rules"), "3")
+    typeInto(field("plan-edit-family-rules"), "3")
     expect(question()).toBeNull()
     expect(changes()).toBe("1 change not saved")
     expect(onCancel).not.toHaveBeenCalled()
@@ -429,9 +421,9 @@ describe("PlanEditor", () => {
 
   it("leaves at once with nothing to lose, such as 05 typed for a saved 5", () => {
     edit()
-    type(field("plan-edit-family-name"), "Family Large")
-    type(field("plan-edit-family-name"), "Family")
-    type(field("plan-edit-family-rules"), "05")
+    typeInto(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family")
+    typeInto(field("plan-edit-family-rules"), "05")
     expect(changes()).toBe("")
     click(button("Cancel"))
     expect(question()).toBeNull()
@@ -446,9 +438,9 @@ describe("PlanEditor", () => {
     }
     edit()
     expect(unload()).toBe(false)
-    type(field("plan-edit-family-rules"), "2")
+    typeInto(field("plan-edit-family-rules"), "2")
     expect(unload()).toBe(true)
-    type(field("plan-edit-family-rules"), "5")
+    typeInto(field("plan-edit-family-rules"), "5")
     expect(unload()).toBe(false)
   })
 
@@ -477,7 +469,7 @@ describe("PlanEditor", () => {
     expect(field("plan-edit-family-name").readOnly).toBe(true)
     expect(field("plan-edit-family-rules").readOnly).toBe(true)
 
-    type(field("plan-edit-family-name"), "Other")
+    typeInto(field("plan-edit-family-name"), "Other")
     click(option("plan-edit-family-rules", "No limit"))
     click(speed("instant"))
     click(button("Cancel"))
@@ -502,8 +494,8 @@ describe("PlanEditor", () => {
     expect(onCancel).toHaveBeenCalledTimes(1)
 
     // Changed back to what it has saved, it has nothing to send either.
-    type(field("plan-edit-family-name"), "Family Large")
-    type(field("plan-edit-family-name"), "Family")
+    typeInto(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family")
     submit()
     expect(onSave).not.toHaveBeenCalled()
     expect(onCancel).toHaveBeenCalledTimes(2)
@@ -547,7 +539,7 @@ describe("PlanEditor", () => {
     ],
   ])("moves focus to the field a refusal names, and shows why under it", (error, refusedField, reason) => {
     edit()
-    type(field("plan-edit-family-rules"), "6")
+    typeInto(field("plan-edit-family-rules"), "6")
     act(() => button("Save plan").focus())
     refuse(error)
 
@@ -565,7 +557,7 @@ describe("PlanEditor", () => {
     "refuses %j before sending it, since another plan reads as that name, under Name and with focus there",
     (name) => {
       show({ plan: null, pending: false, error: null, others: ["Family", "Free"] })
-      type(field("plan-new-name"), name)
+      typeInto(field("plan-new-name"), name)
       act(() => button("Save plan").focus())
       submit()
 
@@ -583,7 +575,7 @@ describe("PlanEditor", () => {
       expect(document.activeElement).toBe(named)
       expect(onSave).not.toHaveBeenCalled()
 
-      type(named, "Free 2")
+      typeInto(named, "Free 2")
       expect(named.getAttribute("aria-invalid")).toBeNull()
       expect(form().querySelector("[role='alert']")).toBeNull()
       submit()
@@ -593,7 +585,7 @@ describe("PlanEditor", () => {
 
   it("lets a plan keep its own name in another case", () => {
     show({ plan: family, pending: false, error: null, others: ["Free"] })
-    type(field("plan-edit-family-name"), "FAMILY")
+    typeInto(field("plan-edit-family-name"), "FAMILY")
     submit()
     expect(onSave.mock.calls[0]?.[0]).toMatchObject({ name: "FAMILY" })
     expect(form().querySelector("[role='alert']")).toBeNull()
@@ -602,9 +594,9 @@ describe("PlanEditor", () => {
   it("writes the largest limit in a refusal as in the hint, in the reader's number format", () => {
     i18n = testI18n({ formatLocale: "en-DE" })
     edit()
-    type(field("plan-edit-family-rules"), "10001")
+    typeInto(field("plan-edit-family-rules"), "10001")
     expect(description(button("Save plan"))).toEqual(["Enter how many active rules, from 1 to 10.000, or choose No limit."])
-    type(field("plan-edit-family-rules"), "6")
+    typeInto(field("plan-edit-family-rules"), "6")
     refuse(refusal("invalid_plan", { reason: "limit", max: 10_000 }))
     expect([...form().querySelectorAll("[role='alert']")].map((alert) => alert.textContent)).toEqual([
       "Enter each limit as a whole number up to 10.000, at least 1 for rules and calendar accounts, or choose No limit.",
@@ -624,7 +616,7 @@ describe("PlanEditor", () => {
     [new TypeError("Failed to fetch"), "The browser could not reach Calendar Ghost."],
   ])("shows a refusal that names no field at the foot of the form", (error, reason) => {
     edit()
-    type(field("plan-edit-family-rules"), "6")
+    typeInto(field("plan-edit-family-rules"), "6")
     act(() => button("Save plan").focus())
     refuse(error)
     expect([...form().querySelectorAll("[role='alert']")].map((alert) => alert.textContent)).toEqual([reason])
@@ -634,12 +626,12 @@ describe("PlanEditor", () => {
 
   it("clears a refusal once its field changes, and keeps it while others do", () => {
     edit()
-    type(field("plan-edit-family-rules"), "6")
+    typeInto(field("plan-edit-family-rules"), "6")
     refuse(refusal("invalid_plan", { reason: "name" }))
-    type(field("plan-edit-family-rules"), "4")
+    typeInto(field("plan-edit-family-rules"), "4")
     expect(field("plan-edit-family-name").getAttribute("aria-invalid")).toBe("true")
     expect(form().querySelector("[role='alert']")).not.toBeNull()
-    type(field("plan-edit-family-name"), "Family Large")
+    typeInto(field("plan-edit-family-name"), "Family Large")
     expect(field("plan-edit-family-name").getAttribute("aria-invalid")).toBeNull()
     expect(form().querySelector("[role='alert']")).toBeNull()
     expect(document.activeElement).toBe(field("plan-edit-family-name"))
@@ -658,7 +650,7 @@ describe("PlanEditor", () => {
     expect(status.textContent).toBe("")
 
     if (lower === "None") click(option(`plan-edit-family-${limit}`, "None"))
-    else type(field(`plan-edit-family-${limit}`), lower)
+    else typeInto(field(`plan-edit-family-${limit}`), lower)
     expect(status.textContent).toBe(warning)
     expect(status.getAttribute("data-tone")).toBe("attention")
     expect(status.querySelector("svg[aria-hidden='true']")).not.toBeNull()
@@ -666,15 +658,15 @@ describe("PlanEditor", () => {
     expect(limitField(`plan-edit-family-${limit}`).contains(status)).toBe(true)
 
     click(option(`plan-edit-family-${limit}`, "Up to"))
-    type(field(`plan-edit-family-${limit}`), "9")
+    typeInto(field(`plan-edit-family-${limit}`), "9")
     expect(status.textContent).toBe("")
   })
 
   it("does not warn when a lower limit leaves nobody with more than it allows", () => {
     edit({ ...family, use: { ...family.use, rules: [{ in_use: 2, people: 3 }] } })
-    type(field("plan-edit-family-rules"), "2")
+    typeInto(field("plan-edit-family-rules"), "2")
     expect(element("plan-edit-family-rules-warning").textContent).toBe("")
-    type(field("plan-edit-family-rules"), "1")
+    typeInto(field("plan-edit-family-rules"), "1")
     expect(element("plan-edit-family-rules-warning").textContent).toBe(
       "3 people on Family have more rules counting toward their plan than this. Running rules beyond the limit keep syncing during a seven-day grace, then are held until their plan has room. Replacement drafts beyond the limit give up their reserved places instead.",
     )
@@ -683,7 +675,7 @@ describe("PlanEditor", () => {
   it("warns when a limit replaces No limit, naming one person as one", () => {
     edit({ ...family, limits: { ...family.limits, rules: null }, use: { ...family.use, rules: [{ in_use: 9, people: 1 }] } })
     click(option("plan-edit-family-rules", "Up to"))
-    type(field("plan-edit-family-rules"), "8")
+    typeInto(field("plan-edit-family-rules"), "8")
     expect(element("plan-edit-family-rules-warning").textContent).toBe(
       "1 person on Family has more rules counting toward their plan than this. Running rules beyond the limit keep syncing during a seven-day grace, then are held until their plan has room. Replacement drafts beyond the limit give up their reserved places instead.",
     )
@@ -691,11 +683,11 @@ describe("PlanEditor", () => {
 
   it("says what a lower limit will do once plans are on, while they are off", () => {
     show({ plan: family, pending: false, error: null, enabled: false })
-    type(field("plan-edit-family-accounts"), "1")
+    typeInto(field("plan-edit-family-accounts"), "1")
     expect(element("plan-edit-family-accounts-warning").textContent).toBe(
       "2 people on Family have more calendar accounts than this. Once plans are on, they keep them, but can't connect another.",
     )
-    type(field("plan-edit-family-rules"), "1")
+    typeInto(field("plan-edit-family-rules"), "1")
     expect(element("plan-edit-family-rules-warning").textContent).toBe(
       "3 people on Family have more rules counting toward their plan than this. Once plans are on, running rules beyond the limit keep syncing during a seven-day grace, then are held until their plan has room. Replacement drafts beyond the limit give up their reserved places instead.",
     )
@@ -707,13 +699,13 @@ describe("PlanEditor", () => {
 
   it("does not warn for a plan that limits nobody, or a new plan", () => {
     edit({ ...family, limited_people: 0, use: { rules: [], connected_accounts: [], integration_tokens: [] } })
-    type(field("plan-edit-family-rules"), "1")
+    typeInto(field("plan-edit-family-rules"), "1")
     expect(element("plan-edit-family-rules-warning").textContent).toBe("")
     act(() => root?.unmount())
     root = null
     edit(null)
     click(option("plan-new-rules", "Up to"))
-    type(field("plan-new-rules"), "1")
+    typeInto(field("plan-new-rules"), "1")
     expect(element("plan-new-rules-warning").textContent).toBe("")
   })
 
@@ -725,22 +717,22 @@ describe("PlanEditor", () => {
     root = null
     edit()
     click(option("plan-edit-family-tokens", i18n.t("people.plans.editor.noLimit")))
-    type(field("plan-edit-family-rules"), "1")
-    type(field("plan-edit-family-accounts"), "1")
+    typeInto(field("plan-edit-family-rules"), "1")
+    typeInto(field("plan-edit-family-accounts"), "1")
     refuse(refusal("invalid_plan", { reason: "name" }))
     expect(untranslatedText(container, [family.name])).toEqual([])
     act(() => root?.unmount())
     root = null
     show({ plan: family, pending: false, error: null, enabled: false })
-    type(field("plan-edit-family-rules"), "1")
-    type(field("plan-edit-family-accounts"), "1")
+    typeInto(field("plan-edit-family-rules"), "1")
+    typeInto(field("plan-edit-family-accounts"), "1")
     click(option("plan-edit-family-tokens", i18n.t("people.plans.editor.none")))
     expect(untranslatedText(container, [family.name])).toEqual([])
     act(() => root?.unmount())
     root = null
     show({ plan: null, pending: false, error: null, others: ["Free"] })
     click(option("plan-new-rules", i18n.t("people.plans.editor.upTo")))
-    type(field("plan-new-name"), "Free")
+    typeInto(field("plan-new-name"), "Free")
     submit()
     expect(untranslatedText(container, ["Free"])).toEqual([])
     click(button(i18n.t("people.plans.editor.cancel")))

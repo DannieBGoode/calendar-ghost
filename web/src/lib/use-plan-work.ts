@@ -6,6 +6,7 @@ import {
   appPathForPeopleTab,
   appPathForPlanPanel,
   planCopyFromSearch,
+  type HistoryMode,
   type OpenPlan,
   type PlanPanel,
   type PlanPanelTab,
@@ -63,7 +64,7 @@ export function usePlanWork(
     assign.reset()
   }
 
-  function show(next: PlanPanel, copy: string | null, history: "push" | "replace") {
+  function show(next: PlanPanel, copy: string | null, history: HistoryMode) {
     forget()
     setRemoving(null)
     const url = appPathForPlanPanel(next, copy)

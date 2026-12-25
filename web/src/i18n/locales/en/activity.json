@@ -132,7 +132,6 @@
     "repeats": "Repeats"
   },
   "happened": {
-    "line": "{trigger} → {effect}",
     "spoken": "{trigger}, so {effect}",
     "again": "{effect} again",
     "movedFrom": "Moved from {when} in {source}",

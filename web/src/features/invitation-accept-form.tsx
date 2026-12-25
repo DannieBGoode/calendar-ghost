@@ -10,10 +10,11 @@ import { apiErrorMessage } from "@/i18n/api-errors"
 import { useI18n } from "@/i18n/provider"
 import { ApiError, api } from "@/lib/api"
 import { newPasswordReady } from "@/lib/passwords"
+import type { IsCurrent } from "@/lib/use-link-check"
 
 type Props = {
   token: string
-  isCurrent: (token: string) => boolean
+  isCurrent: IsCurrent
   onSignedIn: () => void
   email: string
   onEmail: (email: string) => void

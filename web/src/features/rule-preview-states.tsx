@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
-import { accountSearch, appPathForRule, connectionsPath, isPlainLeftClick, type ViewChange } from "@/lib/navigation"
+import { accountSearch, appPathForRule, connectionsPath, openInApp, type ViewChange } from "@/lib/navigation"
 import { providerWords } from "@/lib/providers"
 import type { PreviewFailure } from "@/lib/rule-preview-failure"
 import { withYear } from "@/lib/rule-preview-text"
@@ -30,11 +30,7 @@ function navigationLink(href: string, label: string, onFollow: () => void) {
     <Button variant="outline" asChild>
       <a
         href={href}
-        onClick={(event) => {
-          if (!isPlainLeftClick(event)) return
-          event.preventDefault()
-          onFollow()
-        }}
+        onClick={openInApp(onFollow)}
       >
         {label}
       </a>

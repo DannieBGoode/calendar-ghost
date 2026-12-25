@@ -5,7 +5,7 @@ import { PlanUsage } from "@/components/plan-usage"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/provider"
 import { api, type OwnPlan } from "@/lib/api"
-import { connectionsPath, isPlainLeftClick } from "@/lib/navigation"
+import { connectionsPath, openInApp } from "@/lib/navigation"
 import { ownPlanCard } from "@/lib/plan-usage"
 import { ownPlanShown } from "@/lib/plans"
 import { useNow } from "@/lib/use-now"
@@ -32,9 +32,8 @@ function revealOnArrival(section: HTMLElement | null) {
 /**
  * Which Plan limits the signed-in User, then one row per limit with a meter and how much of it they
  * use, and how to change it. An administrator reads that no plan limits them. Hidden while Plans
- * are off and for an administrator under Only Me, unless held rules still await release. Explicit
- * recovery arrivals show a failed load's Retry even under Only Me or unknown Registration Policy.
- * The server still checks every limit.
+ * are off and for an administrator under Only Me, unless held rules still await release. The server
+ * still checks every limit.
  */
 export function OwnPlanSection({ administrator, onOpenConnections }: { administrator: boolean; onOpenConnections: () => void }) {
   const { t } = useI18n()
@@ -113,11 +112,7 @@ function OwnPlanCard({ plan, onOpenConnections }: { plan: OwnPlan; onOpenConnect
         noteLink={(text) => (
           <a
             href={connectionsPath()}
-            onClick={(event) => {
-              if (!isPlainLeftClick(event)) return
-              event.preventDefault()
-              onOpenConnections()
-            }}
+            onClick={openInApp(onOpenConnections)}
           >
             {text}
           </a>

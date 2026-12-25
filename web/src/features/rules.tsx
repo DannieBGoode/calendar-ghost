@@ -27,11 +27,12 @@ import {
   appPathForRule,
   appPathForView,
   connectionsPath,
-  isPlainLeftClick,
+  openInApp,
   type OpenRule,
   type OpenRulePreview,
   type ViewChange,
 } from "@/lib/navigation"
+import { PREVIEWABLE_STATES, type RuleDisplayState } from "@/lib/rule-change"
 import { useRuleDraftSaving } from "@/lib/rule-draft"
 import { useRemovingRuleIds } from "@/lib/rule-removal"
 import { lastRunLabel } from "@/lib/rule-run"
@@ -40,8 +41,6 @@ import { useNow } from "@/lib/use-now"
 import { usePreviewedStartRefusal, useRuleLimitNote } from "@/lib/use-own-plan"
 import { useRuleCommands, type RuleFeedback } from "@/lib/use-rule-commands"
 import { useRuleEndpoints, type RuleEndpoints } from "@/lib/use-rule-endpoints"
-
-export { RuleBuilder }
 
 const POLICY_SUMMARY_KEYS: Record<RulePolicyPayload["privacy_policy"], Record<"allDay" | "timedOnly", MessageKey>> = {
   busy_only: {
@@ -200,11 +199,7 @@ function RulesHeading({
               link: (text) => (
                 <a
                   href={connectionsPath()}
-                  onClick={(event) => {
-                    if (!isPlainLeftClick(event)) return
-                    event.preventDefault()
-                    onViewChange("settings", { settingsTab: "connections" })
-                  }}
+                  onClick={openInApp(() => onViewChange("settings", { settingsTab: "connections" }))}
                 >
                   {text}
                 </a>
@@ -244,11 +239,7 @@ function RulesNotice({
           <Button variant="outline" asChild>
             <a
               href={appPathForView("activity")}
-              onClick={(event) => {
-                if (!isPlainLeftClick(event)) return
-                event.preventDefault()
-                onViewChange("activity")
-              }}
+              onClick={openInApp(() => onViewChange("activity"))}
             >
               {t("rules.list.reviewInActivity")}
             </a>
@@ -331,11 +322,7 @@ function RuleRow({ rule, endpoints, removing, commands, rows, now, onViewChange,
           <Button variant="ghost" asChild>
             <a
               href={appPathForRule(rule.id)}
-              onClick={(event) => {
-                if (!isPlainLeftClick(event)) return
-                event.preventDefault()
-                onOpenRule(rule.id)
-              }}
+              onClick={openInApp(() => onOpenRule(rule.id))}
               aria-label={t("rules.list.detailsLabel", { source: source.name, destination: destination.name })}
             >
               {t("rules.list.detailsLink")} <ArrowRight aria-hidden="true" />
@@ -425,7 +412,7 @@ function RuleNotes({
 }: {
   rule: RuleSummary
   endpoints: RuleEndpoints
-  state: string
+  state: RuleDisplayState
   stopped: boolean
   work: RuleWork | null
   feedback: RuleFeedback | undefined
@@ -438,7 +425,7 @@ function RuleNotes({
   return (
     <>
       {rule.stop_cause === "plan_hold" && state !== "removing" && <PlanHoldNote />}
-      {rule.stop_cause !== "plan_hold" && rule.reprojection_required && ["draft", "paused", "degraded"].includes(rule.state) && (
+      {rule.stop_cause !== "plan_hold" && rule.reprojection_required && PREVIEWABLE_STATES.includes(rule.state) && (
         <p className="rule-note">{t("rules.list.reprojectionRequired")}</p>
       )}
       {stopped && (

@@ -7,15 +7,15 @@ import { ActivityDetail } from "@/features/activity-entry-details"
 import { ActivityFilters } from "@/features/activity-filters"
 import { ActivityTable } from "@/features/activity-table"
 import { useI18n } from "@/i18n/provider"
-import { activityDayGroups, activityRows, groupRuns } from "@/lib/activity"
+import { activityDayGroups, activityRows, groupRuns } from "@/lib/activity-runs"
 import { emptyHistoryCopy, entrySteps, historyStatus, type HistoryFilters } from "@/lib/activity-history"
 import type { ActivityLocationState } from "@/lib/activity-location"
 import type { RuleContext } from "@/lib/activity-rule-context"
 import type { AuditEntry } from "@/lib/api"
-import type { OpenRule } from "@/lib/navigation"
+import type { HistoryMode, OpenRule } from "@/lib/navigation"
 
 /** Changes History's filters or open entry, and its address with them. */
-export type UpdateLocation = (next: Partial<ActivityLocationState>, history: "push" | "replace") => void
+export type UpdateLocation = (next: Partial<ActivityLocationState>, history: HistoryMode) => void
 export type ActivityFeed = UseInfiniteQueryResult<InfiniteData<AuditEntry[]>>
 
 /**
@@ -54,7 +54,7 @@ export function HistorySection({
   const updating = feed.isPlaceholderData
   const detailOpen = entryId !== null
 
-  function select(entry: AuditEntry | undefined, history: "push" | "replace") {
+  function select(entry: AuditEntry | undefined, history: HistoryMode) {
     if (entry) update({ entryId: entry.id }, history)
   }
 

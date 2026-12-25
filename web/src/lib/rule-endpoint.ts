@@ -6,7 +6,7 @@ type Endpoint = { calendar_id: string; calendar_name?: string | null }
 
 export type RuleEndpointLabel = { calendar: string; account: string }
 
-/** Names a rule's calendar as Google lists it now, else as it was last listed. */
+/** Names a rule's calendar as its provider lists it now, else as it was last listed. */
 export function ruleEndpointLabel(
   i18n: I18n,
   endpoint: Endpoint,

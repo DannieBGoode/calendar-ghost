@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils"
 
-type MeterName = { "aria-label": string } | { "aria-labelledby": string }
+import type { AccessibleName } from "./accessible-name"
 
-type MeterProps = MeterName & {
+type MeterProps = AccessibleName & {
   value: number
   max: number
   /** The numbers in words, such as "2 of 1, over the limit"; the meter is never read as a bare number. */

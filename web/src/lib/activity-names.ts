@@ -3,7 +3,7 @@ import type { MessageKey } from "@/i18n/types"
 
 /** How Activity copy names the calendars of an entry's rule. */
 
-/** Calendar names of the entry's rule, or null once the rule is removed. */
+/** The names of a rule's two calendars, as a page shows them. */
 export type RuleNames = { source: string; destination: string }
 
 export function unnamed(i18n: I18n): RuleNames {

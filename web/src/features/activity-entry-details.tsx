@@ -9,18 +9,11 @@ import { Button } from "@/components/ui/button"
 import { HappenedLabel, RuleDirection } from "@/features/activity-labels"
 import { useI18n } from "@/i18n/provider"
 import { rich } from "@/i18n/rich"
-import {
-  describeEntry,
-  entryInspection,
-  eventCell,
-  changeListing,
-  eventLookupFailure,
-  formatEventTime,
-  formatRunTime,
-  REMOVED_RULE_LOOKUP,
-  type RuleNames,
-} from "@/lib/activity"
-import { named } from "@/lib/activity-names"
+import { describeEntry, entryInspection, eventLookupFailure, REMOVED_RULE_LOOKUP } from "@/lib/activity"
+import { eventCell } from "@/lib/activity-events"
+import { changeListing } from "@/lib/activity-fields"
+import { formatEventTime, formatRunTime } from "@/lib/activity-time"
+import { named, type RuleNames } from "@/lib/activity-names"
 import { checkedBecauseKey, comparisonKey } from "@/lib/activity-provenance"
 import { ruleNames, type RuleContext } from "@/lib/activity-rule-context"
 import { api, type AuditEntry, type EventSnapshot } from "@/lib/api"

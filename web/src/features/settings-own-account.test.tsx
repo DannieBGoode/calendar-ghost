@@ -9,10 +9,9 @@ import { StaticI18nProvider } from "@/i18n/provider"
 import { pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
 import type { SignedInUser } from "@/lib/api"
+import { type Call, click, jsonResponse, NO_CONTENT, serveApi, settle, typeInto } from "@/lib/page-testing"
 
 import { OwnAccountSection } from "./settings-own-account"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const user: SignedInUser = {
   id: "user-robin",
@@ -27,13 +26,6 @@ const user: SignedInUser = {
 
 const administrator: SignedInUser = { ...user, role: "installation_administrator" }
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
-const NO_CONTENT = { ok: true, status: 204, json: () => Promise.resolve(null) } as Response
-
-type Call = { method: string; path: string; body: unknown }
 let calls: Call[] = []
 
 function serve(answers: Record<string, Response> = {}) {
@@ -49,17 +41,7 @@ function serve(answers: Record<string, Response> = {}) {
     "GET /api/v1/account/deletion": jsonResponse({ needs_another_administrator: false, last_user: false }),
     ...answers,
   }
-  calls = []
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: string | URL, init?: RequestInit) => {
-      const method = init?.method ?? "GET"
-      const path = String(input)
-      const body: unknown = init?.body ? JSON.parse(init.body as string) : undefined
-      calls.push({ method, path, body })
-      return Promise.resolve(routes[`${method} ${path}`] ?? jsonResponse({}))
-    }),
-  )
+  calls = serveApi(routes)
 }
 
 let container: HTMLDivElement
@@ -80,14 +62,6 @@ afterEach(() => {
   container.remove()
   vi.restoreAllMocks()
 })
-
-async function settle(times = 6) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
 
 async function renderSection(
   i18n: I18n,
@@ -135,13 +109,6 @@ function field(id: string): HTMLInputElement {
   return input
 }
 
-function type(input: HTMLInputElement, value: string) {
-  act(() => {
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set?.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
-}
-
 function syncChoice(): HTMLSelectElement {
   const found = container.querySelector<HTMLSelectElement>("select#own-instant-sync")
   if (!found) throw new Error("No instant sync choice")
@@ -153,11 +120,6 @@ async function choose(select: HTMLSelectElement, value: string) {
     select.value = value
     select.dispatchEvent(new Event("change", { bubbles: true }))
   })
-  await settle()
-}
-
-async function click(target: HTMLElement) {
-  act(() => target.click())
   await settle()
 }
 
@@ -244,8 +206,8 @@ describe("OwnAccountSection", () => {
     await renderSection(testI18n())
     expect(container.textContent).toContain("robin@example.test")
     await click(button("Change email"))
-    type(field("own-email"), "robin@home.example.test")
-    type(field("own-email-password"), "a very long password")
+    typeInto(field("own-email"), "robin@home.example.test")
+    typeInto(field("own-email-password"), "a very long password")
     await submit(field("own-email").form!)
 
     expect(sent("PUT", "/api/v1/account/email")).toEqual({
@@ -274,7 +236,7 @@ describe("OwnAccountSection", () => {
     expect([...container.querySelectorAll("[role=status]")].filter((item) => item.textContent)).toHaveLength(1)
     await click(button("Change email"))
     expect(liveRegion?.textContent).toBe("")
-    expect(calls.some((call) => call.method === "DELETE" && call.path.endsWith("request_id=pending-one"))).toBe(true)
+    expect(calls.some((call) => call.method === "DELETE" && call.query.get("request_id") === "pending-one")).toBe(true)
     expect(calls.filter((call) => call.method === "GET" && call.path.endsWith("email-change")).length).toBeGreaterThan(1)
   })
 
@@ -286,8 +248,8 @@ describe("OwnAccountSection", () => {
     await click(button("Change email"))
     expect(container.textContent).toContain("replaces your previous link")
     expect(container.textContent).toContain("60 seconds")
-    type(field("own-email"), "new@example.test")
-    type(field("own-email-password"), "a very long password")
+    typeInto(field("own-email"), "new@example.test")
+    typeInto(field("own-email-password"), "a very long password")
     await submit(field("own-email").form!)
     expect(sent("POST", "/api/v1/account/email-change")).toEqual({ email: "new@example.test", password: "a very long password" })
     expect(sent("PUT", "/api/v1/account/email")).toBeUndefined()
@@ -310,12 +272,12 @@ describe("OwnAccountSection", () => {
   it("changes the password once the new one is confirmed, and says other devices were signed out", async () => {
     await renderSection(testI18n())
     await click(button("Change password"))
-    type(field("own-current-password"), "the old long password")
-    type(field("own-new-password"), "a very long password")
-    type(field("own-new-password-confirmation"), "a different password")
+    typeInto(field("own-current-password"), "the old long password")
+    typeInto(field("own-new-password"), "a very long password")
+    typeInto(field("own-new-password-confirmation"), "a different password")
     expect(button("Save password").disabled).toBe(true)
 
-    type(field("own-new-password-confirmation"), "a very long password")
+    typeInto(field("own-new-password-confirmation"), "a very long password")
     await submit(field("own-new-password").form!)
 
     expect(sent("PUT", "/api/v1/account/password")).toEqual({
@@ -330,9 +292,9 @@ describe("OwnAccountSection", () => {
     const refusal = { detail: "wrong", code: "incorrect_password", params: {} }
     await renderSection(testI18n(), { answers: { "PUT /api/v1/account/password": jsonResponse(refusal, 403) } })
     await click(button("Change password"))
-    type(field("own-current-password"), "not the password")
-    type(field("own-new-password"), "a very long password")
-    type(field("own-new-password-confirmation"), "a very long password")
+    typeInto(field("own-current-password"), "not the password")
+    typeInto(field("own-new-password"), "a very long password")
+    typeInto(field("own-new-password-confirmation"), "a very long password")
     await submit(field("own-new-password").form!)
     expect(container.querySelector("[role='alert']")?.textContent).toBe("That password is incorrect.")
   })
@@ -582,7 +544,7 @@ describe("OwnAccountSection", () => {
     expect(button("Delete my account", confirmation).disabled).toBe(true)
 
     await click(confirmation.querySelector<HTMLInputElement>("input[value='detach']")!)
-    type(field("own-delete-password"), "a very long password")
+    typeInto(field("own-delete-password"), "a very long password")
     await click(button("Delete my account", confirmation))
 
     expect(sent("DELETE", "/api/v1/account")).toEqual({ password: "a very long password", projections: "detach" })
@@ -596,8 +558,8 @@ describe("Cancelling a form", () => {
     const refused = jsonResponse({ detail: "wrong", code: "incorrect_password", params: {} }, 403)
     await renderSection(testI18n(), { answers: { "PUT /api/v1/account/email": refused } })
     await click(container.querySelector<HTMLButtonElement>("#own-email-toggle")!)
-    type(field("own-email"), "robin@home.example.test")
-    type(field("own-email-password"), "not the password")
+    typeInto(field("own-email"), "robin@home.example.test")
+    typeInto(field("own-email-password"), "not the password")
     await submit(container.querySelector<HTMLFormElement>("form")!)
     expect(container.querySelector("[role='alert']")).not.toBeNull()
 
@@ -612,7 +574,7 @@ describe("Cancelling a form", () => {
   it("does the same for the password form", async () => {
     await renderSection(testI18n())
     await click(container.querySelector<HTMLButtonElement>("#own-password-toggle")!)
-    type(field("own-current-password"), "old password")
+    typeInto(field("own-current-password"), "old password")
 
     await click(button("Cancel"))
     await click(container.querySelector<HTMLButtonElement>("#own-password-toggle")!)

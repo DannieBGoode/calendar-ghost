@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { apiErrorMessage } from "@/i18n/api-errors"
 import { useI18n } from "@/i18n/provider"
 import { api, type ProjectionHandling } from "@/lib/api"
-import { appPathForView, isPlainLeftClick } from "@/lib/navigation"
+import { appPathForView, openInApp } from "@/lib/navigation"
 
 /**
  * User Deletion of the signed-in User. They choose whether the events their rules wrote are
@@ -40,11 +40,7 @@ function NeedsAnotherAdministrator({ onOpen }: { onOpen: () => void }) {
         <a
           className="text-link"
           href={appPathForView("people")}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onOpen()
-          }}
+          onClick={openInApp(onOpen)}
         >
           {t("settings.ownAccount.delete.openPeople")}
         </a>

@@ -10,11 +10,12 @@ import { Button } from "@/components/ui/button"
 import { DisabledBadge } from "@/components/verdict-badge"
 import { PersonDetails, PersonMenu } from "@/features/person-actions"
 import { PersonPlanCard } from "@/features/person-plan"
-import { UserOverviewDetails, type OwnPage } from "@/features/user-overview"
+import { UserOverviewDetails } from "@/features/user-overview"
+import type { OwnPage } from "@/features/user-overview-problem"
 import { useI18n } from "@/i18n/provider"
 import { api, ApiError, type Person, type RuleSummary, type UserOverview } from "@/lib/api"
 import { documentTitle } from "@/lib/brand"
-import { appPathForView, isPlainLeftClick } from "@/lib/navigation"
+import { appPathForView, openInApp } from "@/lib/navigation"
 import { AS_ADMINISTRATOR } from "@/lib/operator-overview"
 import { personName } from "@/lib/people"
 import { useNow } from "@/lib/use-now"
@@ -23,7 +24,7 @@ import { peopleReturnSearch, usePersonCommands } from "@/lib/use-people"
 /**
  * One person under People, for an Installation Administrator: who they are, what the Operator
  * Overview shows about them, which they also see in their own Settings, and the same actions as
- * their row. Their calendars, Google accounts, and events are never shown.
+ * their row. Their calendar names, account emails, and events are never shown.
  */
 export function PersonView({
   personId,
@@ -165,11 +166,7 @@ function BackToPeople({ href, onBack }: { href: string; onBack: () => void }) {
     <a
       className="person-back text-link"
       href={href}
-      onClick={(event) => {
-        if (!isPlainLeftClick(event)) return
-        event.preventDefault()
-        onBack()
-      }}
+      onClick={openInApp(onBack)}
     >
       <ArrowLeft aria-hidden="true" />
       {t("people.person.back")}

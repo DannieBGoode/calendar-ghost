@@ -10,7 +10,7 @@ describe("the person opened from People", () => {
     expect(takeOpenedPerson()).toBe("user-robin")
     expect(takeOpenedPerson()).toBeNull()
 
-    // Forward to their page again still leads back to the same filtered list (review on PR 68).
+    // Forward to their page again still leads back to the same filtered list.
     expect(peopleReturnSearch("user-robin")).toBe("?state=active&sort=email")
     expect(peopleReturnSearch("user-sam")).toBe("")
   })

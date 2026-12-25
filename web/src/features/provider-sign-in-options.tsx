@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label"
 import { useI18n } from "@/i18n/provider"
 import { api, type SessionStatus } from "@/lib/api"
 import { enabledSignInProviders, invitationSignInProviders } from "@/lib/sign-in-providers"
+import type { IsCurrent } from "@/lib/use-link-check"
 
 /** Only enabled, configured methods are advertised. Proofs stay in server-set HttpOnly cookies. */
 export function ProviderSignInOptions({ invitation, isCurrent, children }: {
@@ -27,7 +28,7 @@ export function ProviderSignInOptions({ invitation, isCurrent, children }: {
 }
 
 /** Kept separate from password Invitation usability: provider admission rechecks the bearer link. */
-export function InvitationProviderOptions({ token, isCurrent }: { token: string; isCurrent: (token: string) => boolean }) {
+export function InvitationProviderOptions({ token, isCurrent }: { token: string; isCurrent: IsCurrent }) {
   const { t } = useI18n()
   const id = useId()
   const [email, setEmail] = useState("")

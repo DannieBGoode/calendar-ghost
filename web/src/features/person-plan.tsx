@@ -104,7 +104,7 @@ export function PersonPlanCard({
   const choosing = commands.choosingPlan === person.id
   const [changeButton, closed] = useReturnToChange()
   return (
-    <section className="page-card workflow user-overview-block person-plan-card" aria-labelledby="person-plan-title">
+    <section className="page-card workflow person-plan-card" aria-labelledby="person-plan-title">
       <div className="person-plan-head">
         <div>
           <h2 id="person-plan-title">{t("people.person.plan.title")}</h2>

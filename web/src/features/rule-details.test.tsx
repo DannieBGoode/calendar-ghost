@@ -12,8 +12,7 @@ import { StaticI18nProvider } from "@/i18n/provider"
 import { pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
 import type { ConnectedAccount, DiscoveredCalendar, OwnPlan, RuleDetail, RunOutcome } from "@/lib/api"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { jsonResponse, settle } from "@/lib/page-testing"
 
 const account: ConnectedAccount = {
   id: "personal",
@@ -139,7 +138,7 @@ const FIXTURE_TEXT = [
   "DC",
   "PC",
   testI18n().format.dateTime(justNow),
-  // The literal titles domain/services.py writes to Google Calendar for tentative events; they are
+  // The literal titles domain/services.py writes to the destination for tentative events; they are
   // data passed as message parameters, never translated.
   "Busy (tentative)",
   "Maybe:",
@@ -198,10 +197,6 @@ describe("EndpointFields", () => {
   })
 })
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
 function mockFetch(rule: RuleDetail | null, ownPlan: Response = jsonResponse({})) {
   const calendars: Record<string, DiscoveredCalendar[]> = {
     [account.id]: [familyCalendar, errandsCalendar],
@@ -218,14 +213,6 @@ function mockFetch(rule: RuleDetail | null, ownPlan: Response = jsonResponse({})
       return rule ? jsonResponse(rule) : jsonResponse({ detail: "sync rule does not exist", code: "rule_not_found", params: {} }, 404)
     }
     return jsonResponse({})
-  }
-}
-
-async function settle(times = 6) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
   }
 }
 

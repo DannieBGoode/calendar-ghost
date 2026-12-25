@@ -1,6 +1,6 @@
 import type { I18n } from "@/i18n/translator"
 import type { MessageKey } from "@/i18n/types"
-import type { ProjectionHandling, RemovalResult, RulePolicyPayload, RuleSummary, RunOutcome } from "@/lib/api"
+import type { ProjectionHandling, ProviderFailureKind, RemovalResult, RulePolicyPayload, RuleSummary, RunOutcome } from "@/lib/api"
 import { responseConsequences } from "@/lib/invitation-responses"
 import { BUSY_TITLE } from "@/lib/privacy-policy"
 import { providerWords } from "@/lib/providers"
@@ -23,9 +23,9 @@ const STATE_CONSEQUENCES: Record<string, MessageKey> = {
   enabled: "ruleDetails.change.state.enabled",
   paused: "ruleDetails.change.state.paused",
   degraded: "ruleDetails.change.state.degraded",
-}
+} satisfies Partial<Record<RuleDisplayState, MessageKey>>
 
-function stateConsequence(i18n: I18n, state: string): string {
+function stateConsequence(i18n: I18n, state: RuleSummary["state"]): string {
   return i18n.t(STATE_CONSEQUENCES[state] ?? "ruleDetails.change.state.draft")
 }
 
@@ -57,7 +57,7 @@ export function policyChangeConsequences(
     mappingCount,
     destination,
   }: {
-    state: string
+    state: RuleSummary["state"]
     stopCause?: RuleSummary["stop_cause"]
     current: RulePolicyPayload
     next: RulePolicyPayload
@@ -144,18 +144,16 @@ const STATE_LABELS: Record<string, MessageKey> = {
   degraded: "ruleDetails.state.degraded",
   disabled: "ruleDetails.state.disabled",
   removing: "ruleDetails.state.removing",
-}
+} satisfies Record<RuleDisplayState, MessageKey>
+
+/** The states whose next step is a preview. A previewed rule may preview again, but starts next. */
+export const PREVIEWABLE_STATES = ["draft", "paused", "degraded"]
 
 /** A state this UI does not know yet shows the service's own name for it. */
 export function ruleStateLabel(i18n: I18n, state: string): string {
   const key = STATE_LABELS[state]
   return key ? i18n.t(key) : state.replaceAll("_", " ")
 }
-
-const FAILURE_KINDS = ["authentication", "authorization", "rate_limit", "temporary", "permanent", "infrastructure"] as const
-export type ProviderFailureKind = (typeof FAILURE_KINDS)[number]
-
-export const isFailureKind = (kind: unknown): kind is ProviderFailureKind => FAILURE_KINDS.includes(kind as ProviderFailureKind)
 
 const FAILURE_LABELS: Record<ProviderFailureKind, MessageKey> = {
   authentication: "ruleDetails.failure.authentication",
@@ -164,6 +162,11 @@ const FAILURE_LABELS: Record<ProviderFailureKind, MessageKey> = {
   temporary: "ruleDetails.failure.temporary",
   permanent: "ruleDetails.failure.permanent",
   infrastructure: "ruleDetails.failure.unknown",
+}
+
+/** Whether a failed run names a kind of failure this UI knows. */
+export function isFailureKind(kind: string | null): kind is ProviderFailureKind {
+  return kind !== null && Object.hasOwn(FAILURE_LABELS, kind)
 }
 
 /** What failed in a run, naming the provider of the calendar that failed when the server says which. */

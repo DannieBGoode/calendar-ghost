@@ -8,15 +8,13 @@ import { YourPlanLink } from "@/components/your-plan-link"
 import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
 import type { PreviewSummary, RuleSummary } from "@/lib/api"
-import { accountSearch, appPathForRulePreview, connectionsPath, isPlainLeftClick, type ViewChange } from "@/lib/navigation"
-import { ruleStateLabel } from "@/lib/rule-change"
+import { accountSearch, appPathForRulePreview, connectionsPath, openInApp, type ViewChange } from "@/lib/navigation"
+import { PREVIEWABLE_STATES, type RuleDisplayState, ruleStateLabel } from "@/lib/rule-change"
 import { previewReadyLabel } from "@/lib/rule-run"
 import { workDescription, workLabel, workMeta, type RuleWork, type RuleWorkKind } from "@/lib/rule-work"
 import { useNow } from "@/lib/use-now"
 import { usePlanWarning } from "@/lib/use-own-plan"
 import type { RuleCommand, RuleFeedback, RunnableCommand } from "@/lib/use-rule-commands"
-
-const PREVIEWABLE_STATES = ["draft", "paused", "degraded"]
 
 /**
  * `removing` is a display state for a running Rule Removal, not a stored one. `working` names
@@ -31,7 +29,7 @@ export function RuleStatusBadge({
   working,
   refused,
 }: {
-  state: string
+  state: RuleDisplayState
   stopCause: RuleSummary["stop_cause"]
   thirdPerson?: boolean
   stopped: boolean
@@ -73,7 +71,7 @@ export function RuleStatusBadge({
 }
 
 /** A rule's state while it neither runs nor stopped; "Previewed" when its Plan would refuse Start. */
-function restingLabel(i18n: I18n, state: string, refused: boolean): string {
+function restingLabel(i18n: I18n, state: RuleDisplayState, refused: boolean): string {
   return state === "dry_run_validated" && refused ? i18n.t("ruleDetails.state.previewed") : ruleStateLabel(i18n, state)
 }
 
@@ -88,7 +86,7 @@ export function RuleNextAction({
   onViewChange,
 }: {
   ruleId: string
-  state: string
+  state: RuleDisplayState
   stopCause: RuleSummary["stop_cause"]
   /** An account of the rule to reauthorize first; its Settings row is the next step. */
   reauthorize: { id: string } | undefined
@@ -107,11 +105,7 @@ export function RuleNextAction({
         <a
           href={connectionsPath(search)}
           aria-describedby={describedBy}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onViewChange("settings", { search, settingsTab: "connections" })
-          }}
+          onClick={openInApp(() => onViewChange("settings", { search, settingsTab: "connections" }))}
         >
           {t("ruleDetails.commands.reauthorize")}
         </a>
@@ -125,11 +119,7 @@ export function RuleNextAction({
         <a
           href={appPathForRulePreview(ruleId)}
           aria-describedby={describedBy}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onPreview()
-          }}
+          onClick={openInApp(onPreview)}
         >
           {t("ruleDetails.commands.reviewAndStart")}
         </a>
@@ -142,11 +132,7 @@ export function RuleNextAction({
       <a
         href={appPathForRulePreview(ruleId)}
         aria-describedby={describedBy}
-        onClick={(event) => {
-          if (!isPlainLeftClick(event)) return
-          event.preventDefault()
-          onPreview()
-        }}
+        onClick={openInApp(onPreview)}
       >
         {state === "degraded" ? t("ruleDetails.commands.previewToRestart") : t("ruleDetails.commands.preview")}
       </a>
@@ -166,7 +152,7 @@ export function RuleCommandMenu({
   onRun,
 }: {
   ruleId: string
-  state: string
+  state: RuleDisplayState
   stopCause: RuleSummary["stop_cause"]
   /** Whether an account of the rule needs reauthorization, so running it now would fail. */
   unauthorized: boolean
@@ -224,7 +210,7 @@ export function RuleCommandMenu({
 }
 
 /** Only enabled rules with authorized accounts can run now. */
-function canRunNow(state: string, unauthorized: boolean, stopCause: RuleSummary["stop_cause"]): boolean {
+function canRunNow(state: RuleDisplayState, unauthorized: boolean, stopCause: RuleSummary["stop_cause"]): boolean {
   return state === "enabled" && !unauthorized && stopCause !== "plan_hold"
 }
 

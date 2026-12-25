@@ -36,38 +36,25 @@ type ThemeContextValue = {
   setDarkPalette: (palette: DarkPalette) => void
 }
 
-type ThemeProviderProps = {
-  children: ReactNode
-  defaultPreference?: ThemePreference
-}
+const DEFAULT_PREFERENCE: ThemePreference = "system"
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 function systemPrefersDark(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia(SYSTEM_DARK_MODE_QUERY).matches
-  )
+  return window.matchMedia(SYSTEM_DARK_MODE_QUERY).matches
 }
 
 function subscribeToSystemPreference(onChange: () => void): () => void {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined
-
   const mediaQuery = window.matchMedia(SYSTEM_DARK_MODE_QUERY)
   mediaQuery.addEventListener("change", onChange)
   return () => mediaQuery.removeEventListener("change", onChange)
 }
 
-export function ThemeProvider({ children, defaultPreference = "system" }: ThemeProviderProps) {
+export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(
-    () => readThemePreference() ?? defaultPreference,
+    () => readThemePreference() ?? DEFAULT_PREFERENCE,
   )
-  const prefersDark = useSyncExternalStore(
-    subscribeToSystemPreference,
-    systemPrefersDark,
-    () => false,
-  )
+  const prefersDark = useSyncExternalStore(subscribeToSystemPreference, systemPrefersDark)
   const [darkPalette, setDarkPaletteState] = useState<DarkPalette>(
     () => readDarkPalette() ?? DEFAULT_DARK_PALETTE,
   )
@@ -88,12 +75,10 @@ export function ThemeProvider({ children, defaultPreference = "system" }: ThemeP
   }, [resolvedTheme, darkPalette])
 
   useEffect(() => {
-    if (typeof window === "undefined") return
-
     const handleStorage = (event: StorageEvent) => {
       // A null key means another tab cleared storage, which resets both choices.
       if (event.key === THEME_STORAGE_KEY || event.key === null) {
-        setPreferenceState(parseThemePreference(event.newValue) ?? defaultPreference)
+        setPreferenceState(parseThemePreference(event.newValue) ?? DEFAULT_PREFERENCE)
       }
       if (event.key === DARK_PALETTE_STORAGE_KEY || event.key === null) {
         setDarkPaletteState(parseDarkPalette(event.newValue) ?? DEFAULT_DARK_PALETTE)
@@ -102,7 +87,7 @@ export function ThemeProvider({ children, defaultPreference = "system" }: ThemeP
 
     window.addEventListener("storage", handleStorage)
     return () => window.removeEventListener("storage", handleStorage)
-  }, [defaultPreference])
+  }, [])
 
   const value = useMemo(
     () => ({ preference, resolvedTheme, setPreference, darkPalette, setDarkPalette }),

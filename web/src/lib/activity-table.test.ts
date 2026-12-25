@@ -2,17 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import { testI18n } from "@/i18n/testing"
 
-import {
-  activityDayGroups,
-  activityRows,
-  eventCell,
-  formatClockTime,
-  formatDay,
-  formatEventTime,
-  groupRuns,
-  showCategories,
-  SHOW_FILTERS,
-} from "./activity"
+import { showCategories, SHOW_FILTERS } from "./activity"
+import { eventCell } from "./activity-events"
+import { activityDayGroups, activityRows, groupRuns } from "./activity-runs"
+import { formatClockTime, formatDay, formatEventTime } from "./activity-time"
 import { activitySearch, activityStateFromSearch } from "./activity-location"
 import type { AuditEntry, RecordedEvent } from "./api"
 

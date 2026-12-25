@@ -12,7 +12,7 @@ import { PageSkeleton } from "@/components/page-skeleton"
 import { PageTabs } from "@/components/page-tabs"
 import { Button } from "@/components/ui/button"
 import { HistorySection, type ActivityFeed, type UpdateLocation } from "@/features/activity-history"
-import { IncidentsSection, type IncidentPages } from "@/features/activity-incidents"
+import { IncidentsSection, type IncidentPages, type SelectIncident } from "@/features/activity-incidents"
 import { useI18n } from "@/i18n/provider"
 import { showCategories } from "@/lib/activity"
 import {
@@ -32,14 +32,14 @@ import {
   appPathForIncident,
   DEFAULT_ACTIVITY_TAB,
   type ActivityTab,
+  type HistoryMode,
   type OpenRule,
   type ViewChange,
 } from "@/lib/navigation"
+import { calendarsQuery } from "@/lib/use-rule-calendars"
 
 /** Opens a tab of Activity; History can open with its filters changed, such as to one rule's blocks. */
 type OpenActivityTab = (tab: ActivityTab, filters?: Partial<ActivityLocationState>) => void
-/** Opens one Incident beside the table, or closes it with null. */
-type SelectIncident = (incidentId: string | null, history: "push" | "replace") => void
 
 /**
  * Filters and the open entry live in the address so Back, reload, and shared links keep them. The
@@ -49,7 +49,7 @@ type SelectIncident = (incidentId: string | null, history: "push" | "replace") =
 function useActivityLocation() {
   const [state, setState] = useState(() => activityStateFromSearch(window.location.search))
 
-  function update(next: Partial<ActivityLocationState>, history: "push" | "replace") {
+  function update(next: Partial<ActivityLocationState>, history: HistoryMode) {
     const merged = { ...state, ...next }
     const url = `${appPathForActivityTab("history")}${activitySearch(merged)}`
     if (history === "push") window.history.pushState(null, "", url)
@@ -86,7 +86,7 @@ function useActivityTabs(
   }
 
   // Each Incident has its own address too, so Back closes it and a link opens it.
-  function selectIncident(next: string | null, history: "push" | "replace") {
+  function selectIncident(next: string | null, history: HistoryMode) {
     const url = next === null ? appPathForActivityTab("incidents") : appPathForIncident(next)
     if (history === "push") window.history.pushState(null, "", url)
     else window.history.replaceState(null, "", url)
@@ -101,16 +101,12 @@ function useRuleContext(): RuleContext {
   const i18n = useI18n()
   const rules = useQuery({ queryKey: ["rules"], queryFn: api.rules })
   const accounts = useQuery({ queryKey: ["accounts"], queryFn: api.accounts })
-  // Shares the Rules view cache so calendars show their names rather than Google identifiers.
+  // Shares the Rules view cache so calendars show their names rather than identifiers.
   const connectedAccountIds = (accounts.data ?? [])
     .filter((account) => account.state === "connected")
     .map((account) => account.id)
   const calendarQueries = useQueries({
-    queries: connectedAccountIds.map((accountId) => ({
-      queryKey: ["calendars", accountId],
-      queryFn: () => api.calendars(accountId),
-      staleTime: 5 * 60 * 1000,
-    })),
+    queries: connectedAccountIds.map((accountId) => calendarsQuery(accountId)),
   })
   return {
     rulesById: new Map((rules.data ?? []).map((rule) => [rule.id, rule])),

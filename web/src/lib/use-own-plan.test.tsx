@@ -19,8 +19,7 @@ import {
   useTokenLimitReason,
 } from "@/lib/use-own-plan"
 import { RULE_CHANGE_QUERIES } from "@/lib/use-rule-commands"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+import { jsonResponse, NO_CONTENT, settle } from "@/lib/page-testing"
 
 /** A User at every limit of their Plan, with more rules counted than it allows. */
 const atEveryLimit: OwnPlan = {
@@ -38,10 +37,6 @@ const atEveryLimit: OwnPlan = {
   may_connect_account: false,
   may_issue_token: false,
   over_rule_limit: true,
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
 }
 
 type Hints = {
@@ -93,11 +88,7 @@ async function render(answer: Response, cached?: OwnPlan) {
       </StaticI18nProvider>,
     )
   })
-  for (let i = 0; i < 4; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
+  await settle()
 }
 
 afterEach(() => {
@@ -194,8 +185,6 @@ describe("own plan hints", () => {
   })
 })
 
-const NO_CONTENT = { ok: true, status: 204, json: () => Promise.resolve(null) } as Response
-
 /** An unrevoked token the person can revoke. */
 const homeMonitor: IntegrationToken = {
   id: "token-1",
@@ -233,14 +222,6 @@ function CommandsProbe({ onCommands }: { onCommands: (next: Commands) => void })
     onCommands({ accounts, tokens })
   })
   return null
-}
-
-async function settle() {
-  for (let i = 0; i < 6; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
 }
 
 /**

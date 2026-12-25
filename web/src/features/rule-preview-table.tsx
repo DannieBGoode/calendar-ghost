@@ -4,6 +4,7 @@ import { memo, useState } from "react"
 import { ChangeSign } from "@/components/change-sign"
 import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
+import type { Happened } from "@/lib/activity"
 import {
   OUTCOME_MARKS,
   isToday,
@@ -22,7 +23,7 @@ const COLUMNS = 4
 const DAY: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }
 
 /** Removals and blocks are the outcomes nobody should miss; the rest are quiet. */
-const TONES: Record<PreviewOutcome, "change" | "quiet" | "blocked"> = {
+const TONES: Record<PreviewOutcome, Happened["tone"]> = {
   add: "change",
   update: "change",
   remove: "change",
@@ -125,7 +126,7 @@ function EarlierRows({ days, now, added }: { days: PreviewDay[]; now: Date; adde
   })
   return (
     <>
-      <tbody role="rowgroup" className="rule-preview-earlier">
+      <tbody role="rowgroup">
         <tr role="row">
           <th scope="rowgroup" role="rowheader" colSpan={COLUMNS}>
             <button type="button" className="rule-preview-earlier-toggle" aria-label={name} aria-expanded={open} aria-controls={open ? "rule-preview-earlier-days" : undefined} onClick={() => setOpen((value) => !value)}>
@@ -140,7 +141,7 @@ function EarlierRows({ days, now, added }: { days: PreviewDay[]; now: Date; adde
         </tr>
       </tbody>
       {open && (
-        <tbody role="rowgroup" id="rule-preview-earlier-days" className="rule-preview-earlier-days">
+        <tbody role="rowgroup" id="rule-preview-earlier-days">
           {days.flatMap((day) => [
             <tr role="row" key={`${day.key}-heading`} className="rule-preview-earlier-day">
               <th scope="rowgroup" role="rowheader" colSpan={COLUMNS}>{i18n.format.date(day.date, withYear(day.date, now, DAY))}</th>

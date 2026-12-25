@@ -8,8 +8,6 @@ import { describe, expect, it } from "vitest"
 import { rulePreviewKey } from "./use-rule-commands"
 import { useRuleInvalidation } from "./use-rule-refresh"
 
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 describe("useRuleInvalidation", () => {
   it("forgets the rule's preview, so the next visit previews the changed rule", async () => {
     const queryClient = new QueryClient()

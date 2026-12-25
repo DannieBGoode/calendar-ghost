@@ -12,10 +12,9 @@ import { StaticI18nProvider } from "@/i18n/provider"
 import { dateWords, pseudoI18n, testI18n, untranslatedText } from "@/i18n/testing"
 import type { I18n } from "@/i18n/translator"
 import type { OverLimit, PersonPlanOverview, PlansOverview, SessionStatus, UserOverview } from "@/lib/api"
+import { type Answer, type Call, click, jsonResponse, serveApi, settle } from "@/lib/page-testing"
 
 import { PersonView } from "./person-page"
-
-;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const justNow = new Date(Date.now() - 10_000).toISOString()
 const RULE_NAME = "Calendar 1 → Calendar 2"
@@ -149,11 +148,6 @@ const plans: PlansOverview = {
   ],
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return { ok: status < 400, status, json: () => Promise.resolve(body) } as Response
-}
-
-type Call = { method: string; path: string; body: unknown }
 let calls: Call[] = []
 let container: HTMLDivElement
 let root: Root | null = null
@@ -178,20 +172,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function settle(times = 8) {
-  for (let i = 0; i < times; i += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-}
-
-/**
- * An answer, one read at each request, for an answer that changes between requests, or one that
- * arrives only when a test gives it.
- */
-type Answer = Response | Promise<Response> | (() => Response | Promise<Response>)
-
 async function renderPerson(i18n: I18n, personId = "user-robin", answers: Record<string, Answer> = {}) {
   const routes: Record<string, Answer> = {
     "GET /api/v1/session": jsonResponse(session),
@@ -204,19 +184,7 @@ async function renderPerson(i18n: I18n, personId = "user-robin", answers: Record
     "DELETE /api/v1/users/user-robin": jsonResponse({ rules: 1, deleted: 4, detached: 0, left: 0 }),
     ...answers,
   }
-  calls = []
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((input: string | URL, init?: RequestInit) => {
-      const method = init?.method ?? "GET"
-      const path = String(input).split("?")[0] ?? ""
-      const body: unknown = init?.body ? JSON.parse(init.body as string) : undefined
-      calls.push({ method, path, body })
-      const notFound = { detail: "user nobody does not exist", code: "user_not_found", params: {} }
-      const answer = routes[`${method} ${path}`] ?? jsonResponse(notFound, 404)
-      return Promise.resolve(typeof answer === "function" ? answer() : answer)
-    }),
-  )
+  calls = serveApi(routes, jsonResponse({ detail: "user nobody does not exist", code: "user_not_found", params: {} }, 404))
   back = vi.fn<() => void>()
   deleted = vi.fn<(notice: string) => void>()
   own = { openRule: vi.fn<(ruleId: string) => void>(), openConnections: vi.fn<() => void>() }
@@ -235,11 +203,6 @@ async function renderPerson(i18n: I18n, personId = "user-robin", answers: Record
       </StaticI18nProvider>,
     )
   })
-  await settle()
-}
-
-async function click(target: HTMLElement) {
-  act(() => target.click())
   await settle()
 }
 

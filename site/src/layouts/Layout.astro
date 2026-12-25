@@ -47,8 +47,8 @@ const alternates = hasLanguagePicker()
       // Applies a stored Light or Dark choice (lib/theme.ts, same keys and logic, duplicated
       // here in plain JS: this script must stay inline and same-origin, so it cannot import a
       // module) before first paint, so there is no flash of the wrong theme. Without JavaScript,
-      // or with no choice stored, this never runs and the page simply follows the device, as it
-      // always has (tokens.css's `@media (prefers-color-scheme: dark)` rules).
+      // or with no choice stored, the page follows the device through tokens.css's
+      // `@media (prefers-color-scheme: dark)` rules.
       ;(() => {
         const storageKey = "calendar-ghost-site-theme"
         let saved = null

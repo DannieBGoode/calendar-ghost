@@ -3,7 +3,7 @@ import type { AvatarUrls } from "../avatars"
 import { HAUNTED_STILL_MS, hauntedFrame, phoneCell, PHONE_COLUMNS, pointOnPath, waypoints, type IncomingState } from "../demo/haunted"
 import { DAY_END, DAY_START, SAM_WEEK, type DemoEvent } from "../demo/week"
 import type { Messages } from "../i18n"
-import { Ghost, type GhostTone } from "./Ghost"
+import { Ghost } from "./Ghost"
 import { useAnimationFrame, useOnScreen, usePageVisible, usePointerEyes, useReducedMotion } from "./hooks"
 import { shouldAnimate } from "./motion"
 import { MotionToggle } from "./MotionToggle"
@@ -73,15 +73,11 @@ export function HauntedWeek({
   m,
   motion,
   summary,
-  ghostTone = "mist",
   avatars,
 }: {
   m: Messages["demo"]
   motion: Messages["motion"]
   summary: string
-  /** The roaming ghost's tone (default mist: the white glowing ghost on dark, Lantern Indigo on
-   * light). */
-  ghostTone?: GhostTone
   /** Sam's portraits: the Work one names the calendar, and each incoming plan carries its own
    * calendar's (see avatars/index.ts). */
   avatars?: AvatarUrls
@@ -191,7 +187,7 @@ export function HauntedWeek({
             }
           >
             <div ref={ghost} className="haunt-ghost" style={{ opacity: frame.run === null ? 0 : 1 }}>
-              <Ghost face={face} tone={ghostTone} look={eyes} alive="loop" size={76} />
+              <Ghost face={face} look={eyes} alive="loop" size={76} />
             </div>
           </div>
         </div>

@@ -2,6 +2,9 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Dead code is checked in src only; Vite, Vitest, ESLint, and TypeScript plugins read the root configs.
   "project": ["src/**/*.{ts,tsx,css}"],
+  // knip looks for import cycles only when asked, and then only warns by default, so `pnpm run knip`
+  // asks in a second run. Type-only imports do not count: the build erases them.
+  "rules": { "cycles": "error" },
   "ignoreIssues": {
     // Generated from openapi.json by openapi-typescript (ADR 0025); its top-level exports follow
     // the generator's output, not our imports, and the file is never edited by hand.

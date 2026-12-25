@@ -8,7 +8,7 @@ import { PeopleLink, type ShowPeople } from "@/features/people-plans-status"
 import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
 import type { PersonRow, PlanAssignments, PlanSummary, PlansOverview } from "@/lib/api"
-import { appPathForPerson, isPlainLeftClick, type OpenPerson } from "@/lib/navigation"
+import { appPathForPerson, openInApp, type OpenPerson } from "@/lib/navigation"
 import { personName } from "@/lib/people"
 import { wouldBeOver } from "@/lib/plan-assignment"
 import { overLimitText } from "@/lib/plans"
@@ -144,11 +144,7 @@ function HolderRow({
       <div className="plan-holder-who">
         <a
           href={appPathForPerson(person.id)}
-          onClick={(event) => {
-            if (!isPlainLeftClick(event)) return
-            event.preventDefault()
-            onOpenPerson(person.id)
-          }}
+          onClick={openInApp(() => onOpenPerson(person.id))}
         >
           {name}
         </a>

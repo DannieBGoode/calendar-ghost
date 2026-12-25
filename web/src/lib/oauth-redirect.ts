@@ -1,5 +1,6 @@
 import type { MessageKey } from "@/i18n/types"
 import type { CalendarProvider } from "@/lib/api"
+import { browserStorage } from "@/lib/browser-storage"
 import { connectUrl } from "@/lib/providers"
 
 export type OAuthRedirectMismatch = {
@@ -53,17 +54,6 @@ export const AUTHORIZATION_RETURN_MS = 10 * 60 * 1000
 type AuthorizationStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">
 type AuthorizationStart = { at: number; provider: string }
 
-// Reading `window.localStorage` itself throws when browser policy blocks storage, so it is
-// resolved here rather than as a default argument outside each function's guard.
-function browserStorage(): AuthorizationStorage | null {
-  if (typeof window === "undefined") return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
-
 /** Remember, in this browser, when a connection to `provider` was last started. */
 export function recordAuthorizationStart(
   provider: string,
@@ -75,9 +65,7 @@ export function recordAuthorizationStart(
   } catch {
     // Without storage the page just offers its quiet help instead of the pending step.
   }
-  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-    window.dispatchEvent(new Event(AUTHORIZATION_STARTED_EVENT))
-  }
+  window.dispatchEvent(new Event(AUTHORIZATION_STARTED_EVENT))
 }
 
 /** Calls `listener` each time a connection starts in this tab; returns how to stop. */
@@ -111,8 +99,8 @@ export function clearAuthorizationStart(storage: AuthorizationStorage | null = b
 function recordedStart(storage: AuthorizationStorage | null): AuthorizationStart | null {
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(AUTHORIZATION_STARTED_KEY) ?? "null")
-    if (typeof parsed !== "object" || parsed === null) return null
-    const { at, provider } = parsed as Partial<AuthorizationStart>
+    if (typeof parsed !== "object" || parsed === null || !("at" in parsed && "provider" in parsed)) return null
+    const { at, provider } = parsed
     return typeof at === "number" && typeof provider === "string" ? { at, provider } : null
   } catch {
     return null

@@ -1,17 +1,10 @@
+import { browserStorage } from "@/lib/browser-storage"
+
 export const LOCALE_STORAGE_KEY = "calendar-sync-locale"
 /** Dev-only query value (`?locale=pseudo`) that shows every message accented and lengthened. */
 export const PSEUDO_LOCALE = "pseudo"
 
 type LocaleStorage = Pick<Storage, "getItem">
-
-function browserStorage(): LocaleStorage | null {
-  if (typeof window === "undefined") return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
 
 const base = (tag: string) => (tag.split("-")[0] ?? tag).toLowerCase()
 
@@ -60,8 +53,7 @@ function regionOf(tag: string): string | null {
 }
 
 /**
- * The tag dates and numbers use, so they follow the browser's region as they did before the UI
- * was translatable:
+ * The tag dates and numbers use, so they follow the browser's region whatever the UI language:
  * - the first browser tag in the UI language, so an English UI in an en-GB browser keeps day-month
  *   dates and a 24-hour clock;
  * - otherwise the UI language in the first browser tag's region, so an English UI in a de-DE
