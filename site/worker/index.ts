@@ -3,16 +3,12 @@
 // browser talks to calendarghost.com alone (src/lib/analytics.ts). This is Umami's own proxy
 // recipe: https://docs.umami.is/docs/bypass-ad-blockers
 import { COLLECT_PATH, TRACKER_PATH } from "../src/lib/analytics"
-import { pageResponse } from "./pages"
+import { pageResponse, type Env } from "./pages"
 import { UMAMI_COLLECT, UMAMI_TRACKER } from "./umami"
 
 /** What Umami reads from the tracker's request: the website, the page's host, the session cache,
  * and the browser and device (from the user agent). */
 const FORWARDED_HEADERS = ["content-type", "user-agent", "x-umami-website-id", "x-umami-hostname", "x-umami-cache"]
-
-export interface Env {
-  ASSETS: { fetch(request: Request): Promise<Response> }
-}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {

@@ -1,5 +1,4 @@
 import { DOC_PAGES } from "../src/docs/pages"
-import type { Env } from "./index"
 
 const PAGE_PATHS = new Set(["/", ...DOC_PAGES.map(({ slug }) => `/docs/${slug}`)])
 const GUIDES = '</docs/self-hosting>; rel="describedby"; type="text/html", </docs/self-hosting#6-connect-monitors-and-agents>; rel="describedby"; type="text/html"'
@@ -21,6 +20,10 @@ export function prefersMarkdown(accept: string): boolean {
   }
   return ranges.some(({ type }) => type === "text/markdown") && quality("text/markdown") > 0
     && quality("text/markdown") >= quality("text/html")
+}
+
+export interface Env {
+  ASSETS: { fetch(request: Request): Promise<Response> }
 }
 
 /** Discovery and negotiation apply only to published pages, never unknown paths or analytics. */

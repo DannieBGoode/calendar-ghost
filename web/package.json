@@ -14,7 +14,7 @@
     "api:types": "openapi-typescript openapi.json --output src/lib/api-schema.ts",
     "api:check": "openapi-typescript openapi.json --output src/lib/api-schema.ts --check",
     "doctor": "react-doctor . --no-telemetry --yes",
-    "knip": "knip"
+    "knip": "knip && knip --cycles"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "5.3.0",

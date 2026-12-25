@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ANALYTICS_PREFIX, COLLECT_PATH, TRACKER_PATH } from "../src/lib/analytics"
-import worker, { type Env } from "./index"
+import worker from "./index"
+import type { Env } from "./pages"
 import { UMAMI_COLLECT, UMAMI_TRACKER } from "./umami"
 
 const ORIGIN = "https://calendarghost.com"
