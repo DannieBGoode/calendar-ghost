@@ -30,7 +30,9 @@ from calendar_sync.infrastructure.google.causes import (
     QUOTA_REASONS,
     RATE_LIMIT_REASONS,
     cause_of,
+    grant_refused,
     http_reasons,
+    json_answer,
     status_code,
     unanswered,
 )
@@ -44,6 +46,7 @@ from calendar_sync.infrastructure.google.guide import GOOGLE
 from calendar_sync.infrastructure.google.translation import (
     OPERATION_PROPERTY,
     RULE_PROPERTY,
+    GoogleEventTranslationError,
     format_occurrence_start,
     projection_payload,
     to_domain_event,
@@ -582,6 +585,10 @@ def _owned(origin: ManagedOrigin | None, rule_id: SyncRuleId, source: EventRef) 
     return origin is not None and origin.rule_id == rule_id and origin.source == source
 
 
+# Google answers these with success alone, so an empty body is their whole answer.
+ANSWERED_WITHOUT_BODY = frozenset({"events.delete", "channels.stop"})
+
+
 def send[Answer](
     operation: str, request: GoogleRequest[Answer], timer: Callable[[], float]
 ) -> Answer:
@@ -590,7 +597,8 @@ def send[Answer](
     status: int | None = 200
     rate_limited = False
     try:
-        return request.execute()
+        answer = request.execute()
+        return answer if operation in ANSWERED_WITHOUT_BODY else json_answer(answer)
     except Exception as error:
         status = status_code(error)
         rate_limited = status == 429 or (status == 403 and _is_rate_limit_error(error))
@@ -631,13 +639,12 @@ def google_failure(
 
 
 def _provider_failure(error: Exception, now: datetime, event_scoped: bool) -> ProviderFailure:
-    # Refreshing the access token fails before any request is sent, so it carries no status. A
-    # revoked or expired grant needs reauthorization; google-auth marks token-endpoint outages
-    # retryable. Their text can quote the token endpoint's response, so it is not kept.
+    # Refreshing the access token fails before any request is sent, so it carries no status. Its
+    # text can quote the token endpoint's response, so it is not kept.
     status = status_code(error)
     cause = cause_of(error, status, event_scoped=event_scoped)
     if isinstance(error, RefreshError):
-        if error.retryable:
+        if not grant_refused(error):
             return ProviderFailure(
                 ProviderFailureKind.TEMPORARY,
                 "Google could not refresh access right now",
@@ -658,12 +665,13 @@ def _provider_failure(error: Exception, now: datetime, event_scoped: bool) -> Pr
         # A timeout or dropped connection refuses nothing, so a later attempt can succeed. A
         # repeated create is safe: it looks for its Operation Key first.
         return ProviderFailure(ProviderFailureKind.TEMPORARY, "Google did not answer", cause=cause)
-    if status is None:
-        # Google refused nothing: this release could not read its answer. So there is no Cause.
+    if isinstance(error, GoogleEventTranslationError):
         return ProviderFailure(
-            ProviderFailureKind.PERMANENT,
-            f"Google's answer could not be used ({type(error).__name__})",
+            ProviderFailureKind.PERMANENT, "Google answered an event this release cannot read"
         )
+    if status is None:
+        # Google refused nothing, as when the database is locked: a Cause would blame Google.
+        return ProviderFailure(ProviderFailureKind.INFRASTRUCTURE, type(error).__name__)
     # Google's own text quotes the request, which names the calendar, so only its codes are kept.
     detail = " ".join([f"Google answered {status}", *sorted(http_reasons(error))])
     kind = _answered_kind(error, status, cause)

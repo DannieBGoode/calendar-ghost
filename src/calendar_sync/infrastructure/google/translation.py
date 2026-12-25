@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 
+from calendar_sync.domain.errors import DomainValidationError
 from calendar_sync.domain.guests import Guest
 from calendar_sync.domain.model import (
     AllDayRange,
@@ -39,6 +40,15 @@ class GoogleEventTranslationError(ValueError):
 
 
 def to_domain_event(payload: Mapping[str, object], endpoint: CalendarEndpoint) -> CalendarEvent:
+    """One Google event. GoogleEventTranslationError when no Calendar Event can hold it."""
+    try:
+        return _event(payload, endpoint)
+    except DomainValidationError as error:
+        # Such as an all-day event that ends on the day it starts.
+        raise GoogleEventTranslationError("Google answered an event that cannot exist") from error
+
+
+def _event(payload: Mapping[str, object], endpoint: CalendarEndpoint) -> CalendarEvent:
     event_id = _required_string(payload, "id")
     revision = str(payload.get("etag") or payload.get("updated") or event_id)
     status = (
@@ -195,7 +205,7 @@ def _parse_time(payload: Mapping[str, object], *, allow_missing: bool = False) -
     start_date = start.get("date")
     end_date = end.get("date")
     if isinstance(start_date, str) and isinstance(end_date, str):
-        return AllDayRange(date.fromisoformat(start_date), date.fromisoformat(end_date))
+        return AllDayRange(_parse_date(start_date), _parse_date(end_date))
 
     start_time = start.get("dateTime")
     end_time = end.get("dateTime")
@@ -262,7 +272,7 @@ def _parse_original_start(value: Mapping[str, object]) -> OccurrenceStart | None
         return occurrence_start(_parse_datetime(timed))
     all_day = value.get("date")
     if isinstance(all_day, str):
-        return date.fromisoformat(all_day)
+        return _parse_date(all_day)
     return None
 
 
@@ -273,5 +283,18 @@ def _required_string(payload: Mapping[str, object], key: str) -> str:
     return value
 
 
+def _parse_date(value: str) -> date:
+    return _parsed(date.fromisoformat, value)
+
+
 def _parse_datetime(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return _parsed(datetime.fromisoformat, value)
+
+
+def _parsed[Moment](parse: Callable[[str], Moment], value: str) -> Moment:
+    try:
+        return parse(value)
+    except ValueError as error:
+        raise GoogleEventTranslationError(
+            "Google answered a date this release cannot read"
+        ) from error

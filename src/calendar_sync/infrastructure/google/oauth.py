@@ -28,9 +28,16 @@ from calendar_sync.application.sync.errors import (
 )
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.accounts import ProviderKind
+from calendar_sync.domain.causes import Cause
 from calendar_sync.domain.model import ConnectedAccountId
 from calendar_sync.domain.providers import ProviderFailureKind
-from calendar_sync.infrastructure.google.causes import cause_of, status_code
+from calendar_sync.infrastructure.google.causes import (
+    UnusableAnswer,
+    cause_of,
+    grant_refused,
+    json_answer,
+    status_code,
+)
 from calendar_sync.infrastructure.google.client import CalendarClient
 from calendar_sync.infrastructure.oauth import (
     OAuthClientConfig,
@@ -69,6 +76,12 @@ os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 # What each flow's PKCE verifier is derived for; it never changes, so a flow begun before an
 # upgrade still completes after it.
 PKCE_PURPOSE = b"google-calendar-sync/oauth-pkce/v1"
+
+# Google also answers 403 for these. A spent quota or an API the administrator left disabled is no
+# permission the connecting person refused.
+_NOT_THE_PERSON = frozenset({Cause.RATE_LIMITED, Cause.QUOTA_EXCEEDED, Cause.API_DISABLED})
+# Renewing an account's access changes neither a spent quota nor who may read one calendar.
+_KEEPS_ACCESS = frozenset({Cause.RATE_LIMITED, Cause.QUOTA_EXCEEDED, Cause.CALENDAR_FORBIDDEN})
 
 logger = logging.getLogger(__name__)
 
@@ -109,9 +122,9 @@ class GoogleOAuthService:
         flow = self._flow(state)
         try:
             flow.fetch_token(code=code)
+            credentials = flow.credentials
         except Exception as error:
             raise AuthorizationFailed("Google authorization could not be completed") from error
-        credentials = flow.credentials
         granted_scopes = set(credentials.granted_scopes or ())
         if not set(CALENDAR_SCOPES).issubset(granted_scopes):
             raise CalendarPermissionRequired(
@@ -121,7 +134,8 @@ class GoogleOAuthService:
             service = _calendar_client(credentials)
             calendars = self._calendar_items(service)
         except Exception as error:
-            if status_code(error) in {401, 403}:
+            status = status_code(error)
+            if status in {401, 403} and cause_of(error, status) not in _NOT_THE_PERSON:
                 raise CalendarPermissionRequired(
                     "Google Calendar permission is required to connect this account"
                 ) from error
@@ -179,7 +193,7 @@ class GoogleOAuthService:
                 raise AccountAccessCheckFailed(
                     "Google Calendar did not expose a calendar for permission verification"
                 )
-            (
+            json_answer(
                 service.events()
                 .list(
                     calendarId=calendar_id,
@@ -215,7 +229,7 @@ class GoogleOAuthService:
                 json.loads(stored), scopes=CALENDAR_SCOPES
             )
             if not credentials.valid:
-                credentials.refresh(Request())  # type: ignore[no-untyped-call]
+                _refresh(credentials)
                 record_token_refresh()
                 refreshed = credentials.to_json()  # type: ignore[no-untyped-call]
                 kept = self._accounts.replace_credentials(account_id, stored, refreshed)
@@ -253,7 +267,7 @@ class GoogleOAuthService:
         items: list[dict[str, object]] = []
         page_token: str | None = None
         while True:
-            response = service.calendarList().list(pageToken=page_token).execute()
+            response = json_answer(service.calendarList().list(pageToken=page_token).execute())
             items.extend(response.get("items", []))
             page_token = response.get("nextPageToken")
             if not page_token:
@@ -264,6 +278,14 @@ class GoogleOAuthService:
             raise AuthorizationNotConfigured(
                 "configure the Google OAuth client ID, secret, and redirect URI"
             )
+
+
+def _refresh(credentials: Credentials) -> None:
+    try:
+        credentials.refresh(Request())  # type: ignore[no-untyped-call]
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        # How google-auth fails on an answer that is not the JSON it reads.
+        raise UnusableAnswer from error
 
 
 def _calendar_client(credentials: Credentials) -> CalendarClient:
@@ -308,15 +330,14 @@ def _refused_access(error: Exception) -> AccountAccessCheckFailed:
     """Why Google refused a request about an account, as an access check reports it."""
     status = status_code(error)
     cause = cause_of(error, status)
-    # A refresh Google rejected carries no status; one it could not answer is retryable.
-    revoked = isinstance(error, RefreshError) and not error.retryable
-    if status == 401 or revoked:
+    # A refresh Google rejected carries no status.
+    if status == 401 or (isinstance(error, RefreshError) and grant_refused(error)):
         return AccountAccessCheckFailed(
             "Google authorization has expired; reauthorize this account",
             ProviderFailureKind.AUTHENTICATION,
             cause,
         )
-    if status == 403:
+    if status == 403 and cause not in _KEEPS_ACCESS:
         return AccountAccessCheckFailed(
             "Google Calendar access was denied; confirm the Calendar API is enabled "
             "and reauthorize this account",

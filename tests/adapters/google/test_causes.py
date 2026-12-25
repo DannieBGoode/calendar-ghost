@@ -56,6 +56,7 @@ UNANSWERED = (
     RemoteDisconnected("no response"),
     IncompleteRead(b""),
     httplib2.ServerNotFoundError("unable to find the server"),
+    httplib2.FailedToDecompressContent("not gzip", GoogleResponse(200, {}), b""),
 )
 
 
@@ -94,12 +95,13 @@ def token_error(code: str, *, retryable: bool = False) -> RefreshError:
 
 
 def _failure_of(error: Exception) -> ProviderFailure:
-    request = MagicMock()
-    request.execute.side_effect = error
-    events_api = MagicMock()
-    events_api.list.return_value = request
+    return _failure_when(MagicMock(side_effect=error))
+
+
+def _failure_when(execute: MagicMock) -> ProviderFailure:
+    """The failure of a listing Google answers as `execute` does."""
     service = MagicMock()
-    service.events.return_value = events_api
+    service.events.return_value.list.return_value.execute = execute
     provider = GoogleCalendarProvider(lambda _account: service)
     with pytest.raises(ProviderFailure) as raised:
         provider.find_projection(DESTINATION, "operation-key")
@@ -161,7 +163,8 @@ def _failure_of(error: Exception) -> ProviderFailure:
         (token_error("admin_policy_enforced"), Cause.UNKNOWN),
         (token_error("internal_failure", retryable=True), Cause.TEMPORARY),
         (RefreshError("invalid_client"), Cause.OAUTH_CLIENT_INVALID),  # type: ignore[no-untyped-call]
-        (RefreshError("not a code at all"), Cause.UNKNOWN),  # type: ignore[no-untyped-call]
+        # An answer that names no OAuth error refuses nothing: the token endpoint is failing.
+        (RefreshError("not a code at all"), Cause.TEMPORARY),  # type: ignore[no-untyped-call]
         (TransportError("connection reset"), Cause.TEMPORARY),  # type: ignore[no-untyped-call]
         *((error, Cause.TEMPORARY) for error in UNANSWERED),
     ],
@@ -193,8 +196,36 @@ def test_an_error_inside_calendar_ghost_is_no_refusal_and_has_no_cause(error: Ex
     gave."""
     failure = _failure_of(error)
 
+    assert (failure.kind, failure.cause) == (ProviderFailureKind.INFRASTRUCTURE, None)
+    assert failure.summary == "Local synchronization infrastructure failed"
+    assert str(failure) == type(error).__name__
+
+
+@pytest.mark.parametrize("answer", ["<html>Sign in to the network</html>", "", []])
+def test_a_success_without_googles_json_is_tried_again(answer: object) -> None:
+    """googleapiclient hands over the body of an answer that is no JSON as text."""
+    failure = _failure_when(MagicMock(return_value=answer))
+
+    assert (failure.kind, failure.cause) == (ProviderFailureKind.TEMPORARY, Cause.TEMPORARY)
+
+
+@pytest.mark.parametrize(
+    "time",
+    [
+        {"start": {"date": "2026-08-30"}, "end": {"date": "2026-08-30"}},
+        {"start": {"date": "2026-08-30"}, "end": {"date": "private-marker"}},
+        {"start": {"dateTime": "private-marker"}, "end": {"dateTime": "2026-08-30T10:00:00Z"}},
+    ],
+)
+def test_an_event_this_release_cannot_read_is_no_refusal_and_has_no_cause(
+    time: dict[str, object],
+) -> None:
+    item = {"id": "event-1", "status": "confirmed", **time}
+
+    failure = _failure_when(MagicMock(return_value={"items": [item]}))
+
     assert (failure.kind, failure.cause) == (ProviderFailureKind.PERMANENT, None)
-    assert GOOGLE_MESSAGE not in str(failure)
+    assert str(failure) == "Google answered an event this release cannot read"
 
 
 def test_a_refusal_keeps_googles_codes_and_never_its_text() -> None:
@@ -329,6 +360,19 @@ def test_check_access_says_why_google_refused(
 
     assert raised.value.cause is cause
     assert GOOGLE_MESSAGE not in str(raised.value)
+
+
+@pytest.mark.parametrize("reason", ["rateLimitExceeded", "dailyLimitExceeded", "forbidden"])
+def test_a_403_that_is_not_about_the_accounts_access_never_lapses_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    """An authorization failure of the check stops every rule of the account."""
+    oauth = _oauth_with_failing_calendar_list(tmp_path, monkeypatch, google_error(403, reason))
+
+    for check in (oauth.verify_access, oauth.calendars):
+        with pytest.raises(AccountAccessCheckFailed) as raised:
+            check(ConnectedAccountId("account-1"))
+        assert raised.value.kind is ProviderFailureKind.TEMPORARY
 
 
 @pytest.mark.parametrize("reason", ["requiredAccessLevel", "forbidden", "forbiddenForNonOrganizer"])

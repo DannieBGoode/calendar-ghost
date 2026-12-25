@@ -32,7 +32,6 @@ from calendar_sync.application.sync.watch_ports import (
     WatchNotice,
 )
 from calendar_sync.domain.model import CalendarEndpoint, CalendarId, ConnectedAccountId
-from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.watches import WatchRegistration, WatchRegistrationId, WatchScope
 from calendar_sync.infrastructure.google.causes import http_reasons, status_code
 from calendar_sync.infrastructure.google.client import CalendarClient
@@ -181,8 +180,8 @@ class GoogleCalendarWatcher:
                 detail="Google Calendar cannot watch this calendar",
             )
         failure = google_failure(error, account, attempted_at=started, now=self._clock.now())
-        if failure.kind is ProviderFailureKind.PERMANENT and status_code(error) is None:
-            # No answer arrived, as when the network failed: nothing refused the watch.
+        if status_code(error) is None and not failure.requires_authorization:
+            # Google answered nothing, as when the network failed, so nothing refused the watch.
             return WatchFailure(
                 kind=WatchFailureKind.TEMPORARY, detail="Google Calendar could not be reached"
             )

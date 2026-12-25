@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -10,9 +11,14 @@ from google.oauth2.credentials import Credentials
 from calendar_sync.application.sync.errors import (
     AccountAccessCheckFailed,
     ConnectedAccountDisconnected,
+    ProviderFailure,
 )
 from calendar_sync.domain.accounts import ProviderKind
+from calendar_sync.domain.causes import Cause
+from calendar_sync.domain.model import CalendarEndpoint, CalendarId
+from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.infrastructure.google.oauth import GoogleOAuthService
+from calendar_sync.infrastructure.google.provider import GoogleCalendarProvider
 from calendar_sync.infrastructure.oauth import OAuthClientConfig
 from calendar_sync.infrastructure.persistence.accounts import SqliteConnectedAccountStore
 from calendar_sync.infrastructure.persistence.authorization_states import SqliteAuthorizationStates
@@ -256,6 +262,60 @@ def test_an_access_check_whose_token_refresh_fails_explains_what_to_do(
 
     with pytest.raises(AccountAccessCheckFailed, match=expected):
         getattr(_oauth(tmp_path, store), check)(account.id)
+    assert built == []
+
+
+REFUSED = (ProviderFailureKind.AUTHENTICATION, Cause.ACCESS_REVOKED)
+TRY_AGAIN = (ProviderFailureKind.TEMPORARY, Cause.TEMPORARY)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "expected"),
+    [
+        (400, b'{"error": "invalid_grant"}', REFUSED),
+        # A Workspace's session policy ended the grant.
+        (400, b'{"error": "invalid_grant", "error_subtype": "invalid_rapt"}', REFUSED),
+        # Google's front end answers for a token endpoint that is down.
+        (502, b"<html>Bad gateway</html>", TRY_AGAIN),
+        (502, b"", TRY_AGAIN),
+        (502, b'{"error": {"code": 502, "status": "UNAVAILABLE"}}', TRY_AGAIN),
+        (200, b"<html>Sign in to the network</html>", TRY_AGAIN),
+        (200, b"[]", TRY_AGAIN),
+        (200, b"{}", TRY_AGAIN),
+    ],
+)
+def test_only_an_oauth_error_from_the_token_endpoint_ends_an_accounts_access(
+    tmp_path: Path,
+    built: list[Credentials],
+    monkeypatch: pytest.MonkeyPatch,
+    status: int,
+    body: bytes,
+    expected: tuple[ProviderFailureKind, Cause],
+) -> None:
+    """The real google-auth reads each answer. Taking an outage for a refusal would stop every rule
+    of the account and ask its owner to reauthorize."""
+    store = _store(tmp_path)
+    account = store.for_user(USER).save(
+        "Work",
+        "work@example.test",
+        _stored("old-token", datetime.now(UTC) - timedelta(hours=2)),
+        provider=ProviderKind.GOOGLE,
+    )
+    answer = SimpleNamespace(status=status, headers={}, data=body)
+    monkeypatch.setattr(
+        "calendar_sync.infrastructure.google.oauth.Request", lambda: lambda **_: answer
+    )
+    oauth = _oauth(tmp_path, store)
+
+    with pytest.raises(AccountAccessCheckFailed) as checked:
+        oauth.verify_access(account.id)
+    with pytest.raises(ProviderFailure) as synchronized:
+        GoogleCalendarProvider(oauth.service_for).find_projection(
+            CalendarEndpoint(account.id, CalendarId("work-calendar")), "operation-key"
+        )
+
+    assert (checked.value.kind, checked.value.cause) == expected
+    assert (synchronized.value.kind, synchronized.value.cause) == expected
     assert built == []
 
 
