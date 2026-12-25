@@ -70,6 +70,7 @@ profile, and its own calendars. None needs an administrator's consent."""
 PKCE_PURPOSE = b"calendar-ghost/microsoft-oauth-pkce/v1"
 # An access token this close to expiring is renewed before a request uses it.
 REFRESH_MARGIN = timedelta(minutes=5)
+YEAR_SECONDS = 365 * 24 * 60 * 60
 
 logger = logging.getLogger(__name__)
 
@@ -281,7 +282,8 @@ class MicrosoftOAuthService:
 
     def _credentials(self, tokens: Mapping[str, object]) -> Json:
         lifetime = tokens.get("expires_in")
-        seconds = lifetime if isinstance(lifetime, int) else 0
+        # A lifetime past a year is no lifetime: the token is used once, then renewed.
+        seconds = lifetime if isinstance(lifetime, int) and 0 < lifetime <= YEAR_SECONDS else 0
         return {
             "access_token": tokens.get("access_token"),
             "refresh_token": tokens.get("refresh_token"),

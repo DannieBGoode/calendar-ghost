@@ -246,7 +246,8 @@ def _offsets(iana: str) -> tuple[timedelta | None, ...]:
 def _loadable(name: str) -> bool:
     try:
         ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError, OSError):
-        # OSError for a name that is a folder of the database, such as "America".
+    except (ZoneInfoNotFoundError, ValueError, IsADirectoryError):
+        # Some names are folders of the database, such as "America". No other OSError counts: this
+        # answer is cached, and a passing fault would make a real zone read in UTC until a restart.
         return False
     return True

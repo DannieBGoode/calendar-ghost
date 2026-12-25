@@ -186,6 +186,10 @@ def test_an_all_day_series_ends_on_its_until_date() -> None:
         ("RRULE:FREQ=MONTHLY;BYDAY=-2MO",),
         ("RRULE:FREQ=MONTHLY;BYDAY=1MO,3MO",),
         ("RRULE:FREQ=DAILY;COUNT=3;UNTIL=20261020T000000Z",),
+        ("RRULE:FREQ=DAILY;UNTIL=soon",),
+        # The last day there is, in UTC, is a day no date can name in Madrid.
+        ("RRULE:FREQ=DAILY;UNTIL=99991231T235959Z",),
+        ("RRULE:FREQ=DAILY;INTERVAL=1000",),
         ("RRULE:FREQ=DAILY;INTERVAL=2;BYDAY=MO",),
         ("RRULE:FREQ=WEEKLY", "EXDATE:20261019T070000Z"),
         ("RRULE:FREQ=WEEKLY", "RDATE:20261021T070000Z"),
@@ -263,9 +267,34 @@ def test_a_yearly_rule_without_a_month_repeats_on_its_first_date() -> None:
     )
 
 
-def test_an_unknown_graph_pattern_is_unsupported() -> None:
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        {"type": "hourly"},
+        {"type": ["daily"]},
+        {"type": "daily", "interval": 1000},
+        {"type": "weekly", "daysOfWeek": []},
+        {"type": "weekly", "daysOfWeek": ["someday"]},
+        {"type": "absoluteMonthly", "dayOfMonth": 0},
+        {"type": "absoluteMonthly", "dayOfMonth": 32},
+        {"type": "absoluteYearly", "dayOfMonth": 1, "month": 13},
+        {"type": "relativeMonthly", "daysOfWeek": ["monday"], "index": "fifth"},
+    ],
+)
+def test_a_graph_pattern_outside_what_graph_documents_is_unsupported(
+    pattern: dict[str, Any],
+) -> None:
     with pytest.raises(UnsupportedRecurrence):
-        from_graph(graph({"type": "hourly", "interval": 1}))
+        from_graph(graph(pattern))
+
+
+@pytest.mark.parametrize("zone", ["Asia/Tokyo", "UTC", "America/Los_Angeles"])
+def test_a_series_until_the_last_day_there_is_reads_in_every_zone(zone: str) -> None:
+    rule = from_graph(graph({"type": "daily"}, type="endDate", endDate="9999-12-31"))
+
+    (line,) = to_ical(rule, START.astimezone(ZoneInfo(zone)))
+
+    assert line.startswith("RRULE:FREQ=DAILY;UNTIL=99991231T")
 
 
 def _dates(line: str, start: date, count: int) -> list[date]:

@@ -371,6 +371,31 @@ def test_a_refresh_answered_without_a_token_is_retried_and_keeps_the_account(
     assert installation.store.credential_json(account.id) == before
 
 
+@pytest.mark.parametrize("lifetime", [10**15, -(10**12), "soon"])
+def test_a_token_with_an_impossible_lifetime_still_keeps_the_rotated_refresh_token(
+    installation: Installation, lifetime: object
+) -> None:
+    """Microsoft already replaced the old refresh token, so losing the new one ends the grant."""
+    _connect(installation)
+    (account,) = installation.store.for_user(USER).list()
+    before = json.loads(installation.store.credential_json(account.id))
+    installation.clock.moment = NOW + timedelta(hours=2)
+    serve = installation.graph.handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        answer = serve(request)
+        if not request.url.path.endswith("/token"):
+            return answer
+        return httpx.Response(200, json=answer.json() | {"expires_in": lifetime})
+
+    installation.graph.handle = handle  # type: ignore[method-assign]
+
+    installation.oauth.calendars(account.id)
+
+    after = json.loads(installation.store.credential_json(account.id))
+    assert after["refresh_token"] != before["refresh_token"]
+
+
 def test_an_expired_access_token_is_refreshed_once_and_the_rotated_one_kept(
     installation: Installation,
 ) -> None:
