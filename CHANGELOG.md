@@ -186,9 +186,12 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
   infrastructure failed" instead of "Google Calendar rejected synchronization".
 - An Outlook answer with a missing or unreadable date, zone, or recurrence stops its rule with a
   reason that names Outlook, and one without a usable token or link is retried. An occurrence
-  Outlook lists without its original start no longer reads as cancelled.
+  Outlook lists without its original start, or a Google page without its events, no longer reads as
+  cancelled.
 - Deleting your own account answers with the same private, never-cached headers as sign-in, and a
   refused request no longer repeats the password it was sent.
+- **Settings → Administration → Identity email** always shows when email was verified once a test is
+  accepted. Before, the time could stay missing until the page was opened again.
 - A Google Calendar request that times out or loses its connection is retried like any temporary
   failure. Before, one such request stopped its rule with "Google Calendar rejected
   synchronization". Rules it already stopped still need a preview to restart.
