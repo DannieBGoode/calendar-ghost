@@ -2,11 +2,11 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-/** A switch is named by its own label or by the heading it switches, never by its state text. */
-type SwitchName = { "aria-label": string } | { "aria-labelledby": string }
+import type { AccessibleName } from "./accessible-name"
 
 type SwitchProps = Omit<React.ComponentProps<"button">, "type" | "role" | "onClick" | "children" | "aria-checked"> &
-  SwitchName & {
+  /** By its own label or by the heading it switches, never by its state text. */
+  AccessibleName & {
     checked: boolean
     onCheckedChange: (checked: boolean) => void
     /** The state as words beside the track ("On", "Off"), so it never relies on the thumb alone. */

@@ -12,6 +12,7 @@ import { PreviewAccounts, PreviewSettings } from "@/features/rule-preview-rule"
 import { PreviewTable } from "@/features/rule-preview-table"
 import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
+import type { RuleNames } from "@/lib/activity"
 import { ApiError, api, type ConnectedAccount, type RuleDetail } from "@/lib/api"
 import { documentTitle } from "@/lib/brand"
 import { type OpenRule, type ViewChange } from "@/lib/navigation"
@@ -24,7 +25,6 @@ import {
   matchesFilters,
   narrowLayout,
   newSeries,
-  type PreviewNames,
   type PreviewRun,
   previewSettings,
   type PreviewFilters,
@@ -33,8 +33,6 @@ import { previewFailure } from "@/lib/rule-preview-failure"
 import { rulePreviewKey } from "@/lib/use-rule-commands"
 import { useRuleCalendars, type CalendarsByAccount } from "@/lib/use-rule-calendars"
 import { refreshRule } from "@/lib/use-rule-refresh"
-
-type Names = PreviewNames
 
 /**
  * The preview runs once per visit and is kept for the session; Refresh runs it anew. It waits for
@@ -63,7 +61,7 @@ function useRulePreview(ruleId: string, settings: string | null) {
   })
 }
 
-function useNames(detail: RuleDetail, accounts: ConnectedAccount[], calendarsByAccount: CalendarsByAccount): Names {
+function useNames(detail: RuleDetail, accounts: ConnectedAccount[], calendarsByAccount: CalendarsByAccount): RuleNames {
   const i18n = useI18n()
   const name = (endpoint: RuleDetail["source"]) =>
     ruleEndpointLabel(
@@ -245,7 +243,7 @@ function PreviewHeader({
 }: {
   heading: RefObject<HTMLHeadingElement | null>
   detail: RuleDetail
-  names: Names
+  names: RuleNames
   /** Which accounts and providers the rule connects. */
   accounts: ReactNode
   /** What this page is and when it was made, with a way to make it again. */
@@ -294,7 +292,7 @@ function PreviewResults({
   run: PreviewRun
   /** Whether a refresh is reading; the results shown are the last ones until it finishes. */
   busy: boolean
-  names: Names
+  names: RuleNames
   lookbackDays: number
   filters: PreviewFilters
   onFiltersChange: (filters: PreviewFilters) => void
@@ -355,7 +353,7 @@ function timeZoneName(locale: string, at: Date): string {
 }
 
 /** What the preview reads: the source, and the destination too once the rule has written there. */
-function readingText(i18n: I18n, detail: RuleDetail, names: Names): string {
+function readingText(i18n: I18n, detail: RuleDetail, names: RuleNames): string {
   return detail.mapping_count > 0
     ? i18n.t("rulePreview.page.readingBoth", names)
     : i18n.t("rulePreview.page.reading", { source: names.source })

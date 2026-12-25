@@ -13,14 +13,14 @@ import { useI18n } from "@/i18n/provider"
 import type { LinkStatus } from "@/lib/public-links"
 import { api, type ApiError } from "@/lib/api"
 import { invitationSignInProviders } from "@/lib/sign-in-providers"
-import { useLinkCheck, useLinkToken } from "@/lib/use-link-check"
+import { useLinkCheck, useLinkToken, type IsCurrent } from "@/lib/use-link-check"
 
 export function InvitationPage({ onSignedIn }: { onSignedIn: () => void }) {
   const { token, isCurrent } = useLinkToken()
   return <InvitationLink key={token} token={token} isCurrent={isCurrent} onSignedIn={onSignedIn} />
 }
 
-type LinkProps = { token: string; isCurrent: (token: string) => boolean; onSignedIn: () => void }
+type LinkProps = { token: string; isCurrent: IsCurrent; onSignedIn: () => void }
 
 function InvitationLink({ token, isCurrent, onSignedIn }: LinkProps) {
   const i18n = useI18n()
@@ -62,7 +62,7 @@ function InvitationCheckState({ status, error, onRecheck }: { status: LinkStatus
   return <div className="auth-form"><p className="inline-error" role="alert">{apiErrorMessage(i18n, error)}</p><Button onClick={onRecheck}>{t("auth.registration.tryAgain")}</Button><Button variant="ghost" asChild><a href="/">{t("auth.invitation.signIn")}</a></Button></div>
 }
 
-function InvitationProviderFallback({ status, providerAlternative, token, isCurrent }: { status: LinkStatus; providerAlternative: boolean; token: string; isCurrent: (token: string) => boolean }) {
+function InvitationProviderFallback({ status, providerAlternative, token, isCurrent }: { status: LinkStatus; providerAlternative: boolean; token: string; isCurrent: IsCurrent }) {
   const { t } = useI18n()
   if (!providerAlternative || status !== "unusable") return null
   return <div className="invitation-provider-fallback"><p className="field-hint">{t("auth.provider.invitationPasswordUnavailable")}</p><InvitationProviderOptions token={token} isCurrent={isCurrent} /></div>

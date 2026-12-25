@@ -17,7 +17,7 @@ import { isAdministrator } from "@/lib/people"
 import { incidentClosedAt, incidentDetail, incidentDuration, type IncidentStep } from "@/lib/incidents"
 import { useProviders } from "@/lib/use-providers"
 
-type IncidentProps = { incident: Incident; context: RuleContext }
+export type IncidentProps = { incident: Incident; context: RuleContext }
 
 /**
  * One Incident beside the table, as History shows one entry: whether it is still open, what it

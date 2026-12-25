@@ -1,7 +1,8 @@
+import type { RuleSummary, SignedInUser } from "@/lib/api"
 import { INSTANT_SYNC_HELP_URL } from "@/lib/brand"
 
 /** Whether Instant Sync runs a User's rules, as the server decides it (`Availability` in domain/watches.py). */
-type Availability = "on" | "off_by_user" | "not_in_plan" | "no_public_address" | "not_reaching"
+type Availability = SignedInUser["instant_sync_availability"]
 
 const AVAILABILITIES: readonly Availability[] = ["on", "off_by_user", "not_in_plan", "no_public_address", "not_reaching"]
 
@@ -9,14 +10,7 @@ const AVAILABILITIES: readonly Availability[] = ["on", "off_by_user", "not_in_pl
 type InstantSyncBlock = Exclude<Availability, "on" | "off_by_user"> | "unknown"
 
 /** Why a rule syncs as it does, as the server names it (`CadenceReason` in domain/watches.py). */
-type CadenceReason =
-  | "instant"
-  | "not_watchable"
-  | "waiting_for_provider"
-  | "off_by_user"
-  | "not_in_plan"
-  | "no_public_address"
-  | "not_reaching"
+type CadenceReason = RuleSummary["effective_cadence"]
 
 const REASONS: readonly CadenceReason[] = [
   "instant",

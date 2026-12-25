@@ -4,6 +4,7 @@ import { memo, useState } from "react"
 import { ChangeSign } from "@/components/change-sign"
 import { useI18n } from "@/i18n/provider"
 import type { I18n } from "@/i18n/translator"
+import type { Happened } from "@/lib/activity"
 import {
   OUTCOME_MARKS,
   isToday,
@@ -22,7 +23,7 @@ const COLUMNS = 4
 const DAY: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }
 
 /** Removals and blocks are the outcomes nobody should miss; the rest are quiet. */
-const TONES: Record<PreviewOutcome, "change" | "quiet" | "blocked"> = {
+const TONES: Record<PreviewOutcome, Happened["tone"]> = {
   add: "change",
   update: "change",
   remove: "change",

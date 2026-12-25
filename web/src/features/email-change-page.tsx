@@ -9,9 +9,9 @@ import { EmailChangeSignIn } from "@/features/email-change-sign-in"
 import { apiErrorMessage } from "@/i18n/api-errors"
 import { useI18n } from "@/i18n/provider"
 import { api, type SessionStatus } from "@/lib/api"
-import { useLinkToken } from "@/lib/use-link-check"
+import { useLinkToken, type IsCurrent } from "@/lib/use-link-check"
 
-type Scope = { token: string; userId: string; isCurrent: (token: string) => boolean }
+type Scope = { token: string; userId: string; isCurrent: IsCurrent }
 
 /** A proof page with an owning session, separate from token-only public admission. */
 export function EmailChangePage() {

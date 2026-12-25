@@ -1,9 +1,7 @@
-import { ApiError, UnreadableResponseError } from "@/lib/api"
+import { ApiError, UnreadableResponseError, type ApiErrorParams } from "@/lib/api"
 
 import type { I18n } from "./translator"
 import type { MessageParams } from "./types"
-
-type ServerParams = Readonly<Record<string, string | number | null>>
 
 /** How a message names a calendar provider; an unknown or missing one gets a neutral phrase. */
 export function providerName(i18n: I18n, provider: string | number | null | undefined): string {
@@ -24,7 +22,7 @@ function accountName(i18n: I18n, provider: string | number | null | undefined): 
 }
 
 /** Server params ready for a translated message, with display names for the provider. */
-export function messageParams(i18n: I18n, params: ServerParams): MessageParams {
+export function messageParams(i18n: I18n, params: ApiErrorParams): MessageParams {
   const present = Object.fromEntries(
     Object.entries(params).filter((entry): entry is [string, string | number] => entry[1] !== null),
   )
@@ -46,7 +44,7 @@ function coded(i18n: I18n, key: string, params: MessageParams): string | null {
 }
 
 /** A validation error's length limit, as the `count` its plural message selects a form by. */
-function lengthLimit(params: ServerParams): MessageParams {
+function lengthLimit(params: ApiErrorParams): MessageParams {
   const limit = params.min_length ?? params.max_length
   return typeof limit === "number" ? { count: limit } : {}
 }

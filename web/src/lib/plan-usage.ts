@@ -1,6 +1,7 @@
 import type { I18n } from "@/i18n/translator"
 import type { MessageKey } from "@/i18n/types"
 import type { LimitUse, OwnPlan, PersonPlanOverview, SyncInterval } from "@/lib/api"
+import type { LimitName } from "@/lib/plan-draft"
 import type { PlanChip } from "@/lib/plans"
 
 /**
@@ -11,7 +12,7 @@ import type { PlanChip } from "@/lib/plans"
  */
 
 /** Which limit a usage row shows. */
-type UsageLimit = "rules" | "accounts" | "tokens" | "speed"
+type UsageLimit = LimitName | "speed"
 
 /** A meter's numbers and words: never past the limit in width, always the real count in words. */
 type UsageMeter = { value: number; max: number; valueText: string; tone: "neutral" | "over" }
@@ -44,11 +45,9 @@ export type UsageRow = {
   note: UsageNote | null
 }
 
-type CountLimit = Exclude<UsageLimit, "speed">
-
 type Use = NonNullable<PersonPlanOverview["use"]>
 
-const TITLES: Record<CountLimit, MessageKey> = {
+const TITLES: Record<LimitName, MessageKey> = {
   rules: "people.usage.rules",
   accounts: "people.usage.accounts",
   tokens: "people.usage.tokens",
@@ -58,11 +57,11 @@ const TITLES: Record<CountLimit, MessageKey> = {
 type UsageWords = {
   hints: Record<UsageLimit, MessageKey>
   /** Past a limit; `tokensNone` for tokens kept under a Plan that includes none. */
-  notes: Record<CountLimit | "tokensNone", MessageKey>
+  notes: Record<LimitName | "tokensNone", MessageKey>
   includesNone: MessageKey
   noInstant: MessageKey
   /** At a limit, what to do before adding another, where the reader can do it themselves. */
-  reached: Partial<Record<CountLimit, MessageKey>>
+  reached: Partial<Record<LimitName, MessageKey>>
 }
 
 const ABOUT_THEM: UsageWords = {
@@ -104,12 +103,12 @@ const TO_THE_READER: UsageWords = {
 /** Whose row it is and what their Plan is called, for the sentences, whether Plans are on, and in whose words. */
 type RowContext = { person: string; name: string; enforced: boolean; words: UsageWords }
 
-function emptyRow(i18n: I18n, limit: CountLimit, { words }: RowContext): Omit<UsageRow, "meter" | "value" | "chip" | "note" | "detail"> {
+function emptyRow(i18n: I18n, limit: LimitName, { words }: RowContext): Omit<UsageRow, "meter" | "value" | "chip" | "note" | "detail"> {
   return { limit, title: i18n.t(TITLES[limit]), hint: i18n.t(words.hints[limit]), quiet: false, speed: null }
 }
 
 /** Past a limit: "Over" while Plans are on, "Would be over" while off, with what keeps working only when on. */
-function pastLimit(i18n: I18n, limit: CountLimit, { in_use, allowed }: LimitUse, context: RowContext) {
+function pastLimit(i18n: I18n, limit: LimitName, { in_use, allowed }: LimitUse, context: RowContext) {
   const { t } = i18n
   const none = limit === "tokens" && allowed === 0
   const params = { person: context.person, name: context.name, count: in_use, allowed: allowed ?? 0 }
@@ -121,7 +120,7 @@ function pastLimit(i18n: I18n, limit: CountLimit, { in_use, allowed }: LimitUse,
 }
 
 /** At an enforced limit, what to do before adding another, where the words have something to say. */
-function atLimit(i18n: I18n, limit: CountLimit, context: RowContext): UsageNote | null {
+function atLimit(i18n: I18n, limit: LimitName, context: RowContext): UsageNote | null {
   const key = context.words.reached[limit]
   return context.enforced && key ? { text: i18n.t(key), tone: "info" } : null
 }
@@ -134,7 +133,7 @@ function meterWords({ t }: I18n, { in_use, allowed }: LimitUse & { allowed: numb
 }
 
 /** A limit's meter, its "1 of 1", and its chip: at the limit, past it, or within it. */
-function meteredRow(i18n: I18n, limit: CountLimit, use: LimitUse & { allowed: number }, context: RowContext): UsageRow {
+function meteredRow(i18n: I18n, limit: LimitName, use: LimitUse & { allowed: number }, context: RowContext): UsageRow {
   const { t } = i18n
   const numbers = { used: use.in_use, limit: use.allowed }
   const over = use.in_use > use.allowed
@@ -152,7 +151,7 @@ function meteredRow(i18n: I18n, limit: CountLimit, use: LimitUse & { allowed: nu
 }
 
 /** One count against its limit: no limit in words, none included in words, or a meter. */
-function countRow(i18n: I18n, limit: CountLimit, use: LimitUse, context: RowContext): UsageRow {
+function countRow(i18n: I18n, limit: LimitName, use: LimitUse, context: RowContext): UsageRow {
   const { t } = i18n
   const { allowed, in_use } = use
   const empty = emptyRow(i18n, limit, context)

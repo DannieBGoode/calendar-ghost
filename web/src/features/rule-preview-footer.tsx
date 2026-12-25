@@ -8,10 +8,11 @@ import { YourPlanLink } from "@/components/your-plan-link"
 import { OutcomeSigns } from "@/features/rule-preview-table"
 import { apiErrorMessage } from "@/i18n/api-errors"
 import { useI18n } from "@/i18n/provider"
+import type { RuleNames } from "@/lib/activity"
 import { ApiError, api, type RuleDetail } from "@/lib/api"
 import { appPathForRule, openInApp, type OpenRule } from "@/lib/navigation"
 import { startRefusal } from "@/lib/plans"
-import { newSeries, outcomeCounts, type PreviewNames, type PreviewRun } from "@/lib/rule-preview"
+import { newSeries, outcomeCounts, type PreviewRun } from "@/lib/rule-preview"
 import { outcomeParts } from "@/lib/rule-preview-text"
 import { enabledMessage } from "@/lib/rule-run"
 import { useRuleInvalidation } from "@/lib/use-rule-refresh"
@@ -65,7 +66,7 @@ export function PreviewFooter({
   onOpenRule,
 }: {
   detail: RuleDetail
-  names: PreviewNames
+  names: RuleNames
   run: PreviewRun | undefined
   busy: boolean
   failed: boolean

@@ -11,9 +11,9 @@ import { useI18n } from "@/i18n/provider"
 import { ApiError, api } from "@/lib/api"
 import type { LinkStatus } from "@/lib/public-links"
 import { newPasswordReady } from "@/lib/passwords"
-import { useLinkCheck, useLinkToken } from "@/lib/use-link-check"
+import { useLinkCheck, useLinkToken, type IsCurrent } from "@/lib/use-link-check"
 
-type Props = { token: string; isCurrent: (token: string) => boolean; onSignedIn: () => void }
+type Props = { token: string; isCurrent: IsCurrent; onSignedIn: () => void }
 
 export function RegistrationPage({ onSignedIn }: { onSignedIn: () => void }) {
   const { token, isCurrent } = useLinkToken()

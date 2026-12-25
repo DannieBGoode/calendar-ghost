@@ -1,4 +1,6 @@
 export type AppView = "overview" | "rules" | "activity" | "people" | "settings"
+/** Whether a change adds a history entry, as a new page does, or replaces the current one. */
+export type HistoryMode = "push" | "replace"
 /** The Settings tabs, in order; Administration is for Installation Administrators only. */
 export const SETTINGS_TABS = ["account", "connections", "administration"] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
