@@ -97,7 +97,7 @@ describe("startRefusal", () => {
 })
 
 describe("previewedStartRefusal", () => {
-  const previewed = { state: "dry_run_validated", keeps_place: false }
+  const previewed = { state: "dry_run_validated" as const, keeps_place: false }
   const atFamilyLimit: OwnPlan = { ...family, rules_counted: 5 }
   const refusal = "Your plan lets 5 rules sync. Pause or remove one to start this rule."
 

@@ -212,7 +212,7 @@ describe("RulePreviewView", () => {
   })
 
   it("offers the chooser for a finite Plan and Your plan Retry after a failed read", async () => {
-    const held = { ...previewedRule, state: "degraded", stop_cause: "plan_hold" as const }
+    const held: RuleDetail = { ...previewedRule, state: "degraded", stop_cause: "plan_hold" }
     const plan: Partial<OwnPlan> = { basis: "plan", limits: { rules: 1, connected_accounts: 2, integration_tokens: 0, sync_interval: "5_minutes" }, held_rules: 1 }
     mockFetch({ status: 200, body: preview }, held, { status: 200, body: plan })
     await renderPreview(testI18n())

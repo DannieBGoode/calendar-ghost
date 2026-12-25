@@ -8,8 +8,8 @@ import type {
   PlanSummary,
   Registration,
   RuleDetail,
-  RuleSummary,
 } from "@/lib/api"
+import type { RuleDisplayState } from "@/lib/rule-change"
 
 /**
  * Whether Your plan shows: only when a Plan limits the User, or for an administrator while other
@@ -46,7 +46,7 @@ export function startRefusal(
 export function previewedStartRefusal(
   i18n: I18n,
   plan: OwnPlan | undefined,
-  { state, keeps_place }: Pick<RuleSummary, "state" | "keeps_place">,
+  { state, keeps_place }: { state: RuleDisplayState; keeps_place: boolean },
 ): string | null {
   const limit = plan?.limits?.rules
   if (state !== "dry_run_validated" || keeps_place || plan === undefined || typeof limit !== "number") return null

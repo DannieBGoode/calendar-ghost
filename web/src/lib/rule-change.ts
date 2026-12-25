@@ -16,6 +16,9 @@ export function policyChanged(current: RulePolicyPayload, next: RulePolicyPayloa
   )
 }
 
+/** The state a page shows: the service's own, or removing while the rule's removal is under way. */
+export type RuleDisplayState = RuleSummary["state"] | "removing"
+
 const STATE_CONSEQUENCES: Record<string, MessageKey> = {
   enabled: "ruleDetails.change.state.enabled",
   paused: "ruleDetails.change.state.paused",
