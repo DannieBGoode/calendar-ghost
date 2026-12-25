@@ -5,7 +5,7 @@ from pathlib import Path
 
 from calendar_sync.application.operations.restoration import OfflineRestore, RestoreFailure
 from calendar_sync.infrastructure.clock import SystemClock
-from calendar_sync.infrastructure.persistence.restoration import SqliteRestoreStore
+from calendar_sync.infrastructure.persistence.restore_preparation import SqliteRestoreStore
 from calendar_sync.infrastructure.security import (
     CredentialCipher,
     InvalidMasterKey,

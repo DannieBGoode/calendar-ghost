@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from calendar_sync.application.identity.administration import (
     AcceptInvitation,
@@ -35,11 +34,9 @@ from calendar_sync.application.identity.sign_in import (
     SetUpInstallation,
     SignIn,
 )
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.shared import UserServices
 from calendar_sync.domain.access import UserId
-
-if TYPE_CHECKING:
-    from calendar_sync.bootstrap.container import Adapters
 
 
 @dataclass(frozen=True, slots=True)

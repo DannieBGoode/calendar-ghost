@@ -1,6 +1,8 @@
 """Public provider sign-in: browser-bound flows and fixed redirect targets only."""
 
-from fastapi import APIRouter, Request, Response
+from typing import Annotated, Protocol
+
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 
 from calendar_sync.application.identity.provider_sign_in_ports import (
@@ -10,7 +12,7 @@ from calendar_sync.application.identity.provider_sign_in_ports import (
     ProviderSignInRefused,
     ProviderSignInResult,
 )
-from calendar_sync.interfaces.api.dependencies import set_session_cookie
+from calendar_sync.interfaces.api.dependencies import app_services, set_session_cookie
 from calendar_sync.interfaces.api.oidc_schemas import (
     AvailableProvidersResponse,
     ConfirmProviderRequest,
@@ -20,7 +22,7 @@ from calendar_sync.interfaces.api.oidc_schemas import (
     ProviderStartResponse,
 )
 from calendar_sync.interfaces.api.provider_boundary import (
-    Services,
+    ProviderApiServices,
     browser_proof,
     client,
     provider_errors,
@@ -30,6 +32,7 @@ from calendar_sync.interfaces.api.provider_boundary import (
     runtime,
     set_proof,
 )
+from calendar_sync.interfaces.api.routes.registration import Registrations
 from calendar_sync.interfaces.api.routes.session import signed_in
 from calendar_sync.interfaces.api.schemas.identity import SessionResponse
 from calendar_sync.interfaces.api.sign_in_cookies import (
@@ -38,6 +41,13 @@ from calendar_sync.interfaces.api.sign_in_cookies import (
     cookie_proof,
 )
 
+
+class SignInServices(ProviderApiServices, Protocol):
+    @property
+    def registrations(self) -> Registrations: ...
+
+
+Services = Annotated[SignInServices, Depends(app_services)]
 router = APIRouter()
 FAILED = "/sign-in?provider_result=unavailable"
 

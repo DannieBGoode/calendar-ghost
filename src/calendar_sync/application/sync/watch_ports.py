@@ -11,10 +11,11 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 
 from calendar_sync.application.shared.errors import ApplicationError
 from calendar_sync.application.sync.errors import ProviderFailure
+from calendar_sync.application.sync.plan_ports import Allowances
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.cadence import DEFAULT_CADENCE, SyncCadence
@@ -27,10 +28,6 @@ from calendar_sync.domain.watches import (
     WatchRegistrationId,
     WatchScope,
 )
-
-if TYPE_CHECKING:
-    # ports.py imports this module, so the Allowances port is named here for type checking only.
-    from calendar_sync.application.sync.plan_ports import Allowances
 
 logger = logging.getLogger(__name__)
 

@@ -39,7 +39,6 @@ from calendar_sync.application.identity.sign_in_methods import (
 from calendar_sync.domain.errors import DomainValidationError
 from calendar_sync.interfaces.api.dependencies import SESSION_COOKIE, app_services
 from calendar_sync.interfaces.api.problems import ApiProblem, problem, problem_from
-from calendar_sync.interfaces.api.routes.registration import Registrations
 from calendar_sync.interfaces.api.sign_in_cookies import (
     BROWSER_COOKIE,
     cookie_proof,
@@ -86,8 +85,6 @@ class ProviderServices(Protocol):
 class ProviderApiServices(Protocol):
     @property
     def provider_sign_in(self) -> ProviderServices: ...
-    @property
-    def registrations(self) -> Registrations: ...
 
 
 Services = Annotated[ProviderApiServices, Depends(app_services)]

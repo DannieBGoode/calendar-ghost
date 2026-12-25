@@ -1456,7 +1456,9 @@ def test_each_rule_runs_with_its_owners_services() -> None:
 
         return ScheduledServices(cast(SyncRuns, OwnersRuns()), cast(RunHealth, RecordingHealth()))
 
-    asyncio.run(_running(database.installation(), services_for).run_once())
+    asyncio.run(
+        _running(InMemoryInstallationUnitOfWorkFactory(database.database), services_for).run_once()
+    )
 
     assert sorted(ran, key=lambda item: item[1]) == [(USER, "rule-1"), (OTHER_USER, "rule-2")]
 
@@ -1514,7 +1516,11 @@ def test_a_queued_rule_does_not_run_once_its_user_is_disabled() -> None:
         runs = their_runs if owner == OTHER_USER else DisablingTheOtherUser()
         return ScheduledServices(cast(SyncRuns, runs), cast(RunHealth, health))
 
-    asyncio.run(_running(database.installation(), services_for, concurrency=1).run_once())
+    asyncio.run(
+        _running(
+            InMemoryInstallationUnitOfWorkFactory(database.database), services_for, concurrency=1
+        ).run_once()
+    )
 
     assert calendars.writes == []
     assert health.failures == []
@@ -1573,7 +1579,7 @@ def test_the_installation_hears_once_when_the_scheduler_stalls_and_again_after_i
 def test_the_scheduler_says_when_its_next_pass_begins(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = FixedClock()
     scheduler = _running(
-        InMemoryUnitOfWorkFactory().installation(),
+        InMemoryInstallationUnitOfWorkFactory(MemoryDatabase()),
         lambda _owner: cast(ScheduledServices, None),
         interval_seconds=300,
         clock=clock,

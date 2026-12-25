@@ -10,7 +10,7 @@ from pathlib import Path
 
 from calendar_sync.application.operations.restoration import RestoreFailure
 from calendar_sync.infrastructure.persistence.connections import open_connection
-from calendar_sync.infrastructure.persistence.restoration import SqliteRestoreStore
+from calendar_sync.infrastructure.persistence.restoration import inspect_database
 from calendar_sync.infrastructure.security import CredentialCipher
 
 
@@ -42,7 +42,7 @@ def publish_backup(source: sqlite3.Connection, target: Path, cipher: CredentialC
         _copy_database(source, temporary)
         with temporary.open("rb") as copy:
             os.fsync(copy.fileno())
-        SqliteRestoreStore(temporary, cipher).inspect()
+        inspect_database(temporary, cipher)
         os.link(temporary, target)
         published = True
         temporary.unlink()

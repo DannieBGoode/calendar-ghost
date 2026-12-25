@@ -1,5 +1,6 @@
 """Concrete email-change delivery and bounded maintenance for the identity worker."""
 
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -46,8 +47,6 @@ class EmailChangeMaintenance:
 
     def purge(self, before: datetime, limit: int) -> int:
         # Attempt both independent stores even when one has a transient storage fault.
-        from contextlib import suppress
-
         removed = 0
         with suppress(Exception):
             removed = self.proofs.purge(before, limit)

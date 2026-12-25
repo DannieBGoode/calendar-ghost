@@ -109,6 +109,20 @@ layers = ["operations", "identity", "sync", "shared"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
+# Imports inside functions and `TYPE_CHECKING` blocks count: they hide a cycle, not remove it.
+# `interfaces` itself is not listed: the FastAPI factory mounts `mcp`, which answers with `api`'s
+# status payload.
+name = "Sibling modules and packages never import each other in a circle"
+type = "acyclic_siblings"
+ancestors = [
+  "calendar_sync.application",
+  "calendar_sync.bootstrap",
+  "calendar_sync.domain",
+  "calendar_sync.infrastructure",
+  "calendar_sync.interfaces.*",
+]
+
+[[tool.importlinter.contracts]]
 name = "Domain and application stay free of frameworks, providers, and storage"
 type = "forbidden"
 source_modules = ["calendar_sync.domain", "calendar_sync.application"]

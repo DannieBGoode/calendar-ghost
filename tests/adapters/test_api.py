@@ -39,9 +39,9 @@ from calendar_sync.application.sync.reconciliation import ReconcileNow, Reconcil
 from calendar_sync.application.sync.removal import RemoveSyncRule
 from calendar_sync.application.sync.synchronization import ExecuteSyncRule, SyncRunResult
 from calendar_sync.application.sync.watch_ports import PlanCadence
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.container import (
-    Adapters,
     Container,
     build_adapters,
     build_container,

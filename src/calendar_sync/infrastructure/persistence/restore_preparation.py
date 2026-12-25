@@ -8,6 +8,7 @@ from pathlib import Path
 from calendar_sync.application.operations.restoration import (
     RestoreFailure,
     RestoreFailureCode,
+    RestoreInspection,
     RestorePreparation,
 )
 from calendar_sync.domain.access import RegistrationPolicy, Role, User, UserId, UserState
@@ -15,10 +16,10 @@ from calendar_sync.domain.errors import DomainValidationError
 from calendar_sync.domain.restoration import RestoreAuthority, RestoreDecision, decide_restoration
 from calendar_sync.infrastructure.persistence.connections import open_connection
 from calendar_sync.infrastructure.persistence.restoration import (
-    SqliteRestoreStore,
     _check_integrity,
     _check_schema,
     _require_regular_file,
+    inspect_database,
 )
 from calendar_sync.infrastructure.persistence.restore_backup import (
     publish_backup,
@@ -56,6 +57,22 @@ _REVOKE = {
 }
 
 
+class SqliteRestoreStore:
+    def __init__(self, database_path: Path, cipher: CredentialCipher) -> None:
+        self._database_path = database_path
+        self._cipher = cipher
+
+    def inspect(self) -> RestoreInspection:
+        return inspect_database(self._database_path, self._cipher)
+
+    def prepare(
+        self, backup_path: Path, administrator_id: str, password_hash: str, at: datetime
+    ) -> RestorePreparation:
+        return prepare_restored_database(
+            self._database_path, self._cipher, backup_path, administrator_id, password_hash, at
+        )
+
+
 def prepare_restored_database(
     database_path: Path,
     cipher: CredentialCipher,
@@ -64,7 +81,7 @@ def prepare_restored_database(
     password_hash: str,
     at: datetime,
 ) -> RestorePreparation:
-    SqliteRestoreStore(database_path, cipher).inspect()
+    inspect_database(database_path, cipher)
     require_backup_path(database_path, backup_path)
     identity = database_path.stat()
     empty_credentials = cipher.encrypt("{}")

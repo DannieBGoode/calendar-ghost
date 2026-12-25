@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
 
 from calendar_sync.application.identity.integration_tokens import IssueIntegrationToken
 from calendar_sync.application.operations.activity import (
@@ -51,6 +50,7 @@ from calendar_sync.application.sync.rules import (
     ReplaceSyncRuleCalendars,
 )
 from calendar_sync.application.sync.synchronization import ExecuteSyncRule, SyncNow
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.shared import UserServices
 from calendar_sync.domain.access import UserId
@@ -68,9 +68,6 @@ from calendar_sync.infrastructure.microsoft.oauth import MicrosoftClient
 from calendar_sync.infrastructure.oauth import OAuthClientConfig
 from calendar_sync.infrastructure.persistence.accounts import SqliteConnectedAccountStore
 from calendar_sync.infrastructure.persistence.authorization_states import SqliteAuthorizationStates
-
-if TYPE_CHECKING:
-    from calendar_sync.bootstrap.container import Adapters
 
 
 def calendar_providers(

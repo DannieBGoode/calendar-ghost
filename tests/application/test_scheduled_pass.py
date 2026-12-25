@@ -760,7 +760,7 @@ def test_later_user_transaction_failure_rolls_back_only_that_user(
         return PlanHolds(factory, owner, plans, locks, settle_locks, FixedClock())
 
     step = ScheduledPlanHolds(plans, holds_for, FixedClock())
-    with database.installation()() as installation:
+    with InMemoryInstallationUnitOfWorkFactory(database.database)() as installation:
         standings = installation.plan_standings()
     notices = step.settle(standings)
     assert [owner for owner, notice in notices] == [USER]

@@ -81,7 +81,8 @@ The domain imports only Python's standard library and provider-neutral domain mo
 Web API routes only parse input, call one use case or port, and map its result or application
 error to HTTP. `bootstrap/container.py` composes in two steps: `build_adapters` makes the SQLite and
 provider adapters from Settings, and `compose` wires the use cases from them into the `Container`
-the routes call. The root retains `Container`, `Adapters`, and those factory functions;
+the routes call. The root retains `Container` and those factory functions;
+`bootstrap/adapters.py` declares `Adapters`, which every composition module reads;
 `bootstrap/sync.py` composes provider descriptors and each User's synchronization services,
 `bootstrap/identity.py` composes identity and administration, `bootstrap/operations.py` composes
 Plans and the scheduled and Instant Sync loops, and `bootstrap/shared.py` holds `UserServices`

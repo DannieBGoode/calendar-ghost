@@ -5,7 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 from types import TracebackType
-from typing import TYPE_CHECKING, Self
+from typing import Self
 
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.account_ports import (
@@ -71,11 +71,6 @@ from calendar_sync.domain.watches import (
     WatchRegistrationId,
 )
 from calendar_sync.infrastructure.clock import SystemClock
-
-if TYPE_CHECKING:
-    from calendar_sync.infrastructure.persistence.memory_installation import (
-        InMemoryInstallationUnitOfWorkFactory,
-    )
 
 
 @dataclass(slots=True)
@@ -1067,14 +1062,6 @@ class InMemoryUnitOfWorkFactory:
 
     def for_user(self, user_id: UserId) -> InMemoryUserUnitOfWorkFactory:
         return InMemoryUserUnitOfWorkFactory(self.database, user_id, self.clock)
-
-    def installation(self) -> InMemoryInstallationUnitOfWorkFactory:
-        # Imported here, since that module builds on this one's database.
-        from calendar_sync.infrastructure.persistence.memory_installation import (
-            InMemoryInstallationUnitOfWorkFactory,
-        )
-
-        return InMemoryInstallationUnitOfWorkFactory(self.database)
 
 
 @dataclass(frozen=True, slots=True)

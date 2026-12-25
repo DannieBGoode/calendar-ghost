@@ -12,7 +12,7 @@ from calendar_sync.application.operations.restoration import OfflineRestore, Res
 from calendar_sync.infrastructure.clock import SystemClock
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
-from calendar_sync.infrastructure.persistence.restoration import SqliteRestoreStore
+from calendar_sync.infrastructure.persistence.restore_preparation import SqliteRestoreStore
 from calendar_sync.infrastructure.security import CredentialCipher, ScryptPasswords
 from tests.adapters.test_user_migration import LATEST_VERSION
 from tests.helpers import NOW
@@ -594,14 +594,12 @@ def _inject_backup_failure(monkeypatch: pytest.MonkeyPatch, boundary: str, fail:
     if boundary == "copy":
         monkeypatch.setattr(restore_backup, "_copy_database", fail)
     elif boundary == "validation":
-        original = SqliteRestoreStore.inspect
 
-        def inspect(store: SqliteRestoreStore) -> object:
-            if store._database_path.name.startswith(".calendar-ghost-restore-"):
-                raise RestoreFailure("integrity_failed")
-            return original(store)
+        def inspect(copy: Path, _cipher: CredentialCipher) -> None:
+            assert copy.name.startswith(".calendar-ghost-restore-")
+            raise RestoreFailure("integrity_failed")
 
-        monkeypatch.setattr(SqliteRestoreStore, "inspect", inspect)
+        monkeypatch.setattr(restore_backup, "inspect_database", inspect)
     elif boundary == "file-fsync":
         monkeypatch.setattr(os, "fsync", fail)
     elif boundary == "link":

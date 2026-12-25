@@ -18,6 +18,9 @@ from calendar_sync.infrastructure.persistence.memory import (
     InMemoryUnitOfWorkFactory,
     raise_instant_request,
 )
+from calendar_sync.infrastructure.persistence.memory_installation import (
+    InMemoryInstallationUnitOfWorkFactory,
+)
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.sqlite.unit_of_work import SqliteUnitOfWorkFactory
 from calendar_sync.infrastructure.security import CredentialCipher, HistoryCipher
@@ -64,7 +67,7 @@ class TestInMemoryUnitOfWork(PersistenceContract):
             connect=connect,
             disconnect=disconnect,
             disable=database.database.disabled.add,
-            installation=database.installation(),
+            installation=InMemoryInstallationUnitOfWorkFactory(database.database),
             incidents=lambda user: InMemoryIncidentRepository(database.database, user),
             request_run=request_run,
             prefer=prefer,

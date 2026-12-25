@@ -71,7 +71,10 @@ TRIPS = endpoint("personal-account", "trips-calendar")
 
 def _statuses(units: InMemoryUnitOfWorkFactory) -> UserStatuses:
     return UserStatuses(
-        units.installation(), RuleLocks(), FixedClock(), RecentSchedulerHeartbeat(FixedClock())
+        InMemoryInstallationUnitOfWorkFactory(units.database),
+        RuleLocks(),
+        FixedClock(),
+        RecentSchedulerHeartbeat(FixedClock()),
     )
 
 
@@ -161,10 +164,11 @@ def _installation() -> OperatorOverview:
         uow.commit()
     clock = FixedClock()
     plans = MemoryPlans(users=users)
+    installation = InMemoryInstallationUnitOfWorkFactory(units.database)
     return OperatorOverview(
         users,
-        UserStatuses(units.installation(), RuleLocks(), clock, RecentSchedulerHeartbeat(clock)),
-        units.installation(),
+        UserStatuses(installation, RuleLocks(), clock, RecentSchedulerHeartbeat(clock)),
+        installation,
         clock,
         plans,
         plans,

@@ -30,6 +30,9 @@ from calendar_sync.domain.plans import (
     SyncInterval,
 )
 from calendar_sync.infrastructure.persistence.memory import InMemoryUnitOfWorkFactory
+from calendar_sync.infrastructure.persistence.memory_installation import (
+    InMemoryInstallationUnitOfWorkFactory,
+)
 from tests.helpers import NOW
 from tests.identity_fakes import MemoryPlans, MemoryUsers
 from tests.plans import FAMILY, FREE, as_new, plans_on
@@ -93,10 +96,11 @@ def _installation(store: type[MemoryPlans] = MemoryPlans) -> Installation:
     plans = store(users=users)
     plans_on(plans, FAMILY, FREE)
     clock = FixedClock()
+    installation = InMemoryInstallationUnitOfWorkFactory(units.database)
     overview = OperatorOverview(
         users,
-        UserStatuses(units.installation(), RuleLocks(), clock, None),
-        units.installation(),
+        UserStatuses(installation, RuleLocks(), clock, None),
+        installation,
         clock,
         plans,
         plans,

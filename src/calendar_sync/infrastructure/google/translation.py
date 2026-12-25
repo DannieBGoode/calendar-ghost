@@ -9,6 +9,8 @@ from calendar_sync.domain.model import (
     AllDayRange,
     CalendarEndpoint,
     CalendarEvent,
+    CalendarId,
+    ConnectedAccountId,
     EventId,
     EventProjection,
     EventRef,
@@ -246,8 +248,6 @@ def _managed_origin(payload: Mapping[str, Any]) -> ManagedOrigin | None:
     assert isinstance(account, str)
     assert isinstance(calendar, str)
     assert isinstance(event, str)
-    from calendar_sync.domain.model import CalendarId, ConnectedAccountId
-
     source_endpoint = CalendarEndpoint(ConnectedAccountId(account), CalendarId(calendar))
     return ManagedOrigin(SyncRuleId(rule), EventRef(source_endpoint, EventId(event)))
 

@@ -118,6 +118,9 @@ web/ and interfaces/  ->  application/  ->  domain/
 - `lint-imports` enforces these boundaries through the contracts in `pyproject.toml`. Its
   only `ignore_imports` entry lets the FastAPI factory in `interfaces/api/app.py` build the
   container, because it is the process entry point. Never add one to make a change pass.
+- `lint-imports` also fails when sibling modules or packages import each other in a circle, even
+  through an import inside a function or a `TYPE_CHECKING` block. Move the shared piece below both
+  sides; never hide the import.
 - Ruff bounds function complexity and argument count. Split code instead of suppressing the
   rule: `tests/test_architecture.py` fails on a `noqa` for `C901`, `PLR0912`, `PLR0913`, or
   `PLR0915` in `src/`, and on an application dataclass with behavior whose constructor takes more

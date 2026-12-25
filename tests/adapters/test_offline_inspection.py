@@ -10,7 +10,7 @@ import pytest
 from calendar_sync.application.operations.restoration import RestoreFailure
 from calendar_sync.infrastructure.persistence.connections import open_connection, transaction
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
-from calendar_sync.infrastructure.persistence.restoration import SqliteRestoreStore
+from calendar_sync.infrastructure.persistence.restore_preparation import SqliteRestoreStore
 from calendar_sync.infrastructure.security import CredentialCipher
 from tests.adapters.test_user_migration import LATEST_VERSION
 from tests.users import add_account, add_user

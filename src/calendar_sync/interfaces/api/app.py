@@ -21,7 +21,6 @@ from calendar_sync.bootstrap.container import Container, service_container
 from calendar_sync.domain.access import UserId
 from calendar_sync.interfaces.api.identity_boundary import IdentityBoundary
 from calendar_sync.interfaces.api.problems import install_problem_handlers, problem
-from calendar_sync.interfaces.api.provider_boundary import ProviderApiServices
 from calendar_sync.interfaces.api.routes import (
     account,
     accounts,
@@ -99,7 +98,7 @@ class ApiIdentityEmail(
 
 
 class ApiServices(
-    ProviderApiServices,
+    provider_sign_in.SignInServices,
     session.SessionServices,
     users.AdministrationServices,
     registration.RegistrationApiServices,

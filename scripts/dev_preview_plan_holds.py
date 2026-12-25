@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from calendar_sync.bootstrap.container import Adapters
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.model import SyncRuleId, SyncRuleState
 from calendar_sync.domain.plan_hold import PlanGrace

@@ -9,8 +9,9 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from calendar_sync.application.identity.identity_email import IdentityEmailSetup
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
-from calendar_sync.bootstrap.container import Adapters, Container, build_adapters, compose
+from calendar_sync.bootstrap.container import Container, build_adapters, compose
 from calendar_sync.domain.access import UserId, UserState
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.interfaces.api.app import create_app

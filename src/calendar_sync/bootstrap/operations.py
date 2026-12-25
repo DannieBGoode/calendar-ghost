@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from calendar_sync.application.identity.plans import (
     ChangePlan,
@@ -33,6 +32,7 @@ from calendar_sync.application.sync.watch_ports import (
     NoticeReader,
     SyncCadencePolicy,
 )
+from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.shared import UserServices
 from calendar_sync.domain.access import UserId
@@ -48,9 +48,6 @@ from calendar_sync.infrastructure.scheduling import (
     InstantSyncDispatcher,
     WatchKeeper,
 )
-
-if TYPE_CHECKING:
-    from calendar_sync.bootstrap.container import Adapters
 
 
 @dataclass(frozen=True, slots=True)
