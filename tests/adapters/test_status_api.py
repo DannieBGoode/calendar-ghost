@@ -46,7 +46,6 @@ from tests.users import (
     sign_in,
 )
 
-PASSWORD = {"password": "correct horse battery staple"}
 SECRETS = {
     "account": "acct-secret-7f3a",
     "email": "secret.person@example.test",

@@ -196,7 +196,7 @@ def test_reset_racing_confirmed_credential_change_requires_sign_in_again(
 ) -> None:
     database = tmp_path / "test.db"
     container = build_container(Settings(database))
-    passwords = container.identity.set_own_email.passwords
+    passwords = container.identity.change_own_password.passwords
     with TestClient(create_app(container), raise_server_exceptions=False) as client:
         client.post("/api/v1/setup/admin", json={"email": EMAIL, "password": PASSWORD})
         reset, expected_hash = _prepared_reset(container, database)
@@ -261,7 +261,7 @@ def test_reset_racing_the_upgraded_initial_add_email_requires_sign_in_again(
     with TestClient(create_app(container), raise_server_exceptions=False) as client:
         client.post("/api/v1/session", json={"password": PASSWORD})
         reset, expected_hash = _prepared_reset(container, database)
-        credentials = container.identity.set_own_email.credentials
+        credentials = container.identity.change_own_password.credentials
         original_change = credentials.change_email
 
         def change_during_reset(expected: CredentialSnapshot, email: str) -> bool:

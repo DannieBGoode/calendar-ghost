@@ -76,7 +76,7 @@ def test_response_reads_use_bounded_connections_and_plans_still_fail_open(
     assert timeouts["delivery_evidence"] == {0.1}
     assert timeouts["connected_accounts"] == {0.1}
     timeouts.clear()
-    ordinary = SqliteUserDirectory(path).by_email(EMAIL)
+    ordinary = SqliteUserDirectory(path).get(UserId(response.json()["user"]["id"]))
     assert ordinary
     assert timeouts["users"] == {5.0}
     timeouts.clear()

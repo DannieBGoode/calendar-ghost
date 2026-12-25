@@ -54,16 +54,16 @@ def test_signing_in_again_removes_expired_sessions(tmp_path: Path) -> None:
     assert sessions.user_of(expired) is None
 
 
-def test_ending_a_users_sessions_keeps_the_one_asked_for_and_other_users(tmp_path: Path) -> None:
+def test_ending_a_users_sessions_keeps_those_of_other_users(tmp_path: Path) -> None:
     sessions, _, first, database = _signed_in(tmp_path)
-    kept = _start(sessions, USER)
+    second = _start(sessions, USER)
     add_user(database, OTHER_USER)
     theirs = _start(sessions, OTHER_USER)
 
-    sessions.end_all(USER, keep=kept.token)
+    sessions.end_all(USER)
 
     assert sessions.user_of(first) is None
-    assert sessions.user_of(kept.token) == USER
+    assert sessions.user_of(second.token) is None
     assert sessions.user_of(theirs.token) == OTHER_USER
 
 

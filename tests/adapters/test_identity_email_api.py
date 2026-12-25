@@ -159,7 +159,9 @@ def test_test_recipient_cannot_be_overridden(tmp_path: Path) -> None:
         setup = client.post("/api/v1/setup/admin", json=ADMIN)
         actor = UserId(setup.json()["user"]["id"])
         adapters.users.set_notification_email(actor, False)
-        adapters.users.set_email(actor, "current@example.test")
+        credential = adapters.credential_changes.current(actor)
+        assert credential
+        assert adapters.credential_changes.change_email(credential, "current@example.test")
         result = client.post(
             "/api/v1/identity-email/test", json={"recipient": "other@example.test"}
         )

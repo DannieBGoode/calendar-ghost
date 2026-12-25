@@ -63,7 +63,6 @@ ADDRESS = "https://ghost.example.test"
 MOVED = "https://moved.example.test"
 PERSONAL = ConnectedAccountId("personal-account")
 OTHER = ConnectedAccountId("other-account")
-THIRD = ConnectedAccountId("third-account")
 SOURCE = endpoint("personal-account", "personal-calendar")
 SCOPE = WatchScope.calendar(CalendarId("personal-calendar"))
 LIFETIME = timedelta(days=6)

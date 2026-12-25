@@ -22,7 +22,7 @@ from calendar_sync.application.shared.ports import Clock, IdGenerator
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.plans import LimitedResource, require_room
 from calendar_sync.infrastructure.persistence.connections import transaction
-from calendar_sync.infrastructure.persistence.sqlite.shared import optional_time
+from calendar_sync.infrastructure.persistence.stored_times import optional_time
 from calendar_sync.infrastructure.security import token_hash
 
 logger = logging.getLogger(__name__)

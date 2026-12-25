@@ -71,14 +71,6 @@ def calendar_numbers(rules: Iterable[SyncRule]) -> dict[CalendarEndpoint, int]:
     return numbers
 
 
-def calendar_labels(rules: Iterable[SyncRule]) -> dict[CalendarEndpoint, str]:
-    """The neutral label, "Calendar 1", that stands in for each calendar's name."""
-    return {
-        endpoint: CALENDAR_LABEL.format(number=number)
-        for endpoint, number in calendar_numbers(rules).items()
-    }
-
-
 @dataclass(slots=True)
 class UserStatuses:
     """Each User's Installation Status, as `GetInstallationStatus` computes it for them, with

@@ -42,7 +42,7 @@ from calendar_sync.domain.incidents import AccountAuthorization, IncidentCategor
 from calendar_sync.domain.model import ConnectedAccountId, SyncAction, SyncReason
 from calendar_sync.infrastructure.persistence.connections import open_connection
 from calendar_sync.infrastructure.persistence.source_changes import open_change_values
-from calendar_sync.infrastructure.persistence.sqlite.shared import optional_time
+from calendar_sync.infrastructure.persistence.stored_times import optional_time
 from calendar_sync.infrastructure.security import HistoryCipher
 
 # A synchronization block. Recurring exclusions were recorded as conflicts before reason codes

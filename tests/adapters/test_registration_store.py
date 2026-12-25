@@ -124,7 +124,10 @@ def test_existing_disabled_and_raced_email_unchanged(tmp_path: Path) -> None:
     assert proofs.issue(SECOND.email or "", None, "current") is None
     pending = proofs.issue("new@example.test", None, "current")
     assert pending
-    users.set_email(SECOND.id, pending.recipient)
+    with transaction(database) as connection:
+        connection.execute(
+            "UPDATE users SET email = ? WHERE id = ?", (pending.recipient, SECOND.id.value)
+        )
     assert proofs.complete(pending.link.token, "replacement", "current") is None
     assert users.password_hash(SECOND.id) == "disabled-hash"
     assert unchanged(database) == (2, 0)

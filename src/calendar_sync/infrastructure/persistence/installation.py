@@ -31,12 +31,12 @@ from calendar_sync.domain.plans import PlanUse
 from calendar_sync.domain.watches import CalendarWatch, WatchRegistration
 from calendar_sync.infrastructure.persistence.activity_queries import operations_of
 from calendar_sync.infrastructure.persistence.connections import open_connection, user_batches
-from calendar_sync.infrastructure.persistence.sqlite.shared import optional_time
 from calendar_sync.infrastructure.persistence.sqlite.sync.records import outcome_from_row
 from calendar_sync.infrastructure.persistence.sqlite.sync.rules import (
     preview_from_row,
     rule_from_row,
 )
+from calendar_sync.infrastructure.persistence.stored_times import optional_time
 from calendar_sync.infrastructure.persistence.watches import (
     registration_from_row,
     request_from_row,

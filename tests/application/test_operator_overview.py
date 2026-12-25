@@ -15,7 +15,7 @@ from calendar_sync.application.operations.operator_overview import (
     OverviewQuery,
     PersonPlan,
     UserStatuses,
-    calendar_labels,
+    calendar_numbers,
 )
 from calendar_sync.application.operations.ports import (
     InstallationUnitOfWork,
@@ -78,11 +78,7 @@ def test_calendars_are_numbered_in_the_order_their_rules_were_created() -> None:
     first = replace(rule(), id=SyncRuleId("rule-z"), source=FAMILY, destination=WORK)
     second = replace(rule(), id=SyncRuleId("rule-a"), source=WORK, destination=TRIPS)
 
-    assert calendar_labels([first, second]) == {
-        FAMILY: "Calendar 1",
-        WORK: "Calendar 2",
-        TRIPS: "Calendar 3",
-    }
+    assert calendar_numbers([first, second]) == {FAMILY: 1, WORK: 2, TRIPS: 3}
 
 
 def test_each_users_status_names_calendars_only_by_their_labels() -> None:

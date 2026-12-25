@@ -1293,7 +1293,6 @@ def _refuse_code_exchange(google: GoogleOAuthService, monkeypatch: pytest.Monkey
 
 CALLBACK = "/api/v1/oauth/google/callback?state=synthetic-state&code=synthetic-code"
 AUTHORIZATION_FAILED = "/settings/connections?oauth=authorization_failed&provider=google"
-PERMISSION_REQUIRED = "/settings/connections?oauth=calendar_permission_required&provider=google"
 
 
 def test_google_oauth_callback_without_a_session_exchanges_nothing(
@@ -1653,9 +1652,6 @@ def test_enabled_rule_can_be_paused_through_api(tmp_path: Path) -> None:
     assert paused.status_code == 200
     assert paused.json()["state"] == "paused"
     assert repeated.status_code == 409
-
-
-PASSWORD = {"password": "correct horse battery staple"}
 
 
 def _reconcile_now(container: Container) -> ReconcileNow:

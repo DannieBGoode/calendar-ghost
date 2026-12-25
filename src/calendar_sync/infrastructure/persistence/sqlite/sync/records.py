@@ -19,7 +19,8 @@ from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.runs import RuleRunOutcome, RunKind
 from calendar_sync.infrastructure.persistence.refusals import refusals
 from calendar_sync.infrastructure.persistence.source_changes import change_columns
-from calendar_sync.infrastructure.persistence.sqlite.shared import _require_own, optional_time
+from calendar_sync.infrastructure.persistence.sqlite.shared import _require_own
+from calendar_sync.infrastructure.persistence.stored_times import optional_time
 from calendar_sync.infrastructure.security import HistoryCipher
 
 

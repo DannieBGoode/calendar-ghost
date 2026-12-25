@@ -33,7 +33,6 @@ class Incidents:
 
     def __init__(self) -> None:
         self.open_ones: dict[str, IncidentReport] = {}
-        self.notified: list[IncidentReport] = []
 
     def open(self, incident: IncidentReport, at: datetime, *, refresh: bool = True) -> bool:
         opened = incident.key not in self.open_ones

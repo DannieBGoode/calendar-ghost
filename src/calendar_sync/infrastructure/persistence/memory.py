@@ -823,7 +823,6 @@ class InMemoryUnitOfWork:
         self._clock = clock
         self._working: MemoryState | None = None
         self._incidents = IncidentWrites()
-        self._committed = False
 
     def __enter__(self) -> Self:
         working = deepcopy(self._database.state_of(self._user))
@@ -868,7 +867,6 @@ class InMemoryUnitOfWork:
         for each in fields(MemoryState):
             setattr(target, each.name, deepcopy(getattr(self._working, each.name)))
         self._incidents.apply(self._database.incidents_of(self._user))
-        self._committed = True
 
     def user_active(self) -> bool:
         return self._user not in self._database.disabled

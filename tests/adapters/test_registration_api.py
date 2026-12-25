@@ -68,7 +68,7 @@ def test_generic_requests_match_without_lookup_or_delivery_wait(
     client, container = ready(path)
     add_user(path, OTHER_USER, email="disabled@example.test", role="user", state="disabled")
     lookup = Mock(side_effect=AssertionError("anonymous account lookup"))
-    monkeypatch.setattr(container.identity.users, "by_email", lookup)
+    monkeypatch.setattr(container.identity.users, "sign_in_credentials", lookup)
     worker = container.identity_mail_worker
     assert worker
     submit = Mock(

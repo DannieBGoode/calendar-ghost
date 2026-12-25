@@ -41,7 +41,7 @@ def test_requests_are_generic_and_never_read_users_or_send_mail(
     add_user(path, UserId("active"), email="active@example.test", role="user")
     add_user(path, UserId("disabled"), email="disabled@example.test", role="user", state="disabled")
     lookup = Mock(side_effect=AssertionError("anonymous account lookup"))
-    monkeypatch.setattr(container.identity.users, "by_email", lookup)
+    monkeypatch.setattr(container.identity.users, "sign_in_credentials", lookup)
     worker = container.identity_mail_worker
     assert worker is not None
     submit = Mock(

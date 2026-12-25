@@ -125,10 +125,6 @@ def _outlook_native(installation: Installation, title: str = "Planning") -> str:
     )
 
 
-def _utc(moment: Any) -> dict[str, str]:
-    return {"dateTime": moment.strftime("%Y-%m-%dT%H:%M:%S"), "timeZone": "UTC"}
-
-
 def _origin(event: Any) -> ManagedOrigin | None:
     from calendar_sync.infrastructure.microsoft.translation import to_domain_event
 

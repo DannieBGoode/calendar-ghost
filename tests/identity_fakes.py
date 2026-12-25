@@ -336,7 +336,7 @@ class MemoryInvitations:
             creator is None
             or not creator.administers
             or creator.state is not UserState.ACTIVE
-            or not self.registration.policy().lets_people_join
+            or self.registration.policy() is RegistrationPolicy.ONLY_ME
         ):
             return None
         link = _Link(f"invitation-{len(self.links) + 1}", f"token-{len(self.links) + 1}", at)
@@ -381,7 +381,6 @@ class MemoryInvitations:
 class _ResetLink:
     id: str
     token: str = field(repr=False)
-    issued_at: datetime
     owner: UserId
     revision: int
     expires_at: datetime
@@ -408,7 +407,7 @@ class MemoryResetLinks:
         if user is None or user.state is not UserState.ACTIVE:
             raise UserDisabled("the User is no longer active")
         self._revoke(user_id, at)
-        return self._insert(user_id, at, link_expiry(at))
+        return self._insert(user_id, link_expiry(at))
 
     def issue_for_email(self, email: str) -> PreparedPasswordReset | None:
         self.users._concurrently()
@@ -416,13 +415,12 @@ class MemoryResetLinks:
         user = self.users.by_email(email)
         if user is None or user.state is not UserState.ACTIVE:
             return None
-        return PreparedPasswordReset(email, self._insert(user.id, at, at + timedelta(hours=1)))
+        return PreparedPasswordReset(email, self._insert(user.id, at + timedelta(hours=1)))
 
-    def _insert(self, user_id: UserId, at: datetime, expires: datetime) -> IssuedLink:
+    def _insert(self, user_id: UserId, expires: datetime) -> IssuedLink:
         link = _ResetLink(
             f"reset-{len(self.links) + 1}",
             f"reset-token-{len(self.links) + 1}",
-            at,
             user_id,
             self.users.revisions[user_id],
             expires,

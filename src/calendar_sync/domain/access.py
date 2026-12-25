@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
@@ -86,9 +86,6 @@ class User:
         administer. A disabled User adds nothing, so no Plan counts them (ADR 0038)."""
         return self.state is UserState.ACTIVE and not self.administers
 
-    def with_email(self, email: str) -> User:
-        return replace(self, email=email_address(email))
-
 
 class RegistrationPolicy(StrEnum):
     """Who may become a User (ADR 0030, ADR 0040)."""
@@ -100,10 +97,6 @@ class RegistrationPolicy(StrEnum):
     @classmethod
     def default(cls) -> RegistrationPolicy:
         return cls.ONLY_ME
-
-    @property
-    def lets_people_join(self) -> bool:
-        return self is not RegistrationPolicy.ONLY_ME
 
 
 class OnlyMeNeedsOneUser(DomainValidationError):

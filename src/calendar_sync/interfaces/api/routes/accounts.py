@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated, Literal, Protocol, get_args
+from typing import Annotated, Literal, Protocol
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, status
@@ -63,7 +63,6 @@ OAuthOutcome = Literal[
 ]
 """How a provider's connection flow ended, as Settings reads it from `?oauth=`. The Web UI's
 `OAuthOutcome` names the same values (`tests/adapters/test_oauth_outcomes.py`)."""
-OAUTH_OUTCOMES: tuple[str, ...] = get_args(OAuthOutcome)
 
 
 class AccountServices(Protocol):

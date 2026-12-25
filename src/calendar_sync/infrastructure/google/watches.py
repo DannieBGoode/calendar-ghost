@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -47,8 +47,6 @@ from calendar_sync.infrastructure.watch_failures import (
     watch_failure,
 )
 
-# How a watch scope names one calendar (domain/watches.py).
-CALENDAR_SCOPE = "calendar:"
 # Reasons Google gives when it will not deliver to the notice address: the address is not https,
 # or Google does not accept its certificate or domain. Only the installation's administrator can
 # fix them, so the address counts as unreachable, never as a refusal of the account.
@@ -90,12 +88,9 @@ class GoogleCalendarWatcher:
         self,
         service_for: GoogleServiceFactory,
         clock: Clock,
-        timer: Callable[[], float] = time.monotonic,
     ) -> None:
         self._service_for = service_for
         self._clock = clock
-        # Seconds from an arbitrary start, for timing calls; the clock tells wall time.
-        self._timer = timer
 
     def scope(self, calendar: CalendarEndpoint) -> WatchScope | None:
         # Google watches any calendar the account can read, one channel each.
@@ -123,7 +118,7 @@ class GoogleCalendarWatcher:
             request = (
                 self._service_for(account).events().watch(calendarId=calendar.value, body=body)
             )
-            answer = send("events.watch", request, self._timer)
+            answer = send("events.watch", request, time.monotonic)
         except ACCOUNT_UNAVAILABLE:
             raise account_unavailable() from None
         except Exception as error:
@@ -162,7 +157,7 @@ class GoogleCalendarWatcher:
                 .channels()
                 .stop(body={"id": handle.channel, "resourceId": handle.resource})
             )
-            send("channels.stop", request, self._timer)
+            send("channels.stop", request, time.monotonic)
         except ACCOUNT_UNAVAILABLE:
             raise account_unavailable() from None
         except Exception as error:
@@ -219,13 +214,12 @@ class GoogleNoticeReader:
 
 def _calendar_of(scope: WatchScope) -> CalendarId:
     """The one calendar a scope names; Google watches nothing wider."""
-    calendar = scope.key.removeprefix(CALENDAR_SCOPE)
-    if calendar == scope.key or not calendar:
+    if scope.calendar_id is None:
         raise WatchFailure(
             kind=WatchFailureKind.UNSUPPORTED,
             detail="Google Calendar watches one calendar at a time",
         )
-    return CalendarId(calendar)
+    return scope.calendar_id
 
 
 def _receipt(

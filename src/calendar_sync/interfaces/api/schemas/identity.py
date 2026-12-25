@@ -79,12 +79,6 @@ class SessionResponse(ApiResponse):
     """Whether Incident Notifications can also reach a User by email."""
 
 
-class SetEmailRequest(BaseModel):
-    email: str = Field(max_length=320)
-    password: str | None = Field(default=None, max_length=1024)
-    """The current password, needed to change an email but not to add the first one."""
-
-
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(max_length=1024)
     new_password: str = Field(max_length=256)

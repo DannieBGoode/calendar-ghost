@@ -21,7 +21,7 @@ from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.model import SyncRuleState
 from calendar_sync.domain.watches import DeliveryEvidence, RegistrationState, token_hash
 from calendar_sync.infrastructure.persistence.connections import BUSY_TIMEOUT_SECONDS, transaction
-from calendar_sync.infrastructure.persistence.sqlite.shared import optional_time
+from calendar_sync.infrastructure.persistence.stored_times import optional_time
 from calendar_sync.infrastructure.persistence.watches import stored_time
 
 INBOX_LOCK_WAIT_SECONDS = 1.0

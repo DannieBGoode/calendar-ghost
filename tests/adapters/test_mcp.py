@@ -20,7 +20,6 @@ from calendar_sync.interfaces.mcp.server import McpEndpoint, McpServices
 from tests.helpers import rule
 from tests.users import USER, administrator, sign_in
 
-PASSWORD = {"password": "correct horse battery staple"}
 PROTOCOL = "2025-06-18"
 JSON_HEADERS = {
     "Accept": "application/json, text/event-stream",

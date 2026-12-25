@@ -184,12 +184,6 @@ def projection_payload(
     return body
 
 
-def private_properties(payload: Mapping[str, Any]) -> Mapping[str, Any]:
-    """Return Google private metadata without exposing provider dictionaries inward."""
-    extended = payload.get("extendedProperties", {})
-    return extended.get("private", {}) if isinstance(extended, Mapping) else {}
-
-
 def _parse_time(payload: Mapping[str, Any], *, allow_missing: bool = False) -> EventTime | None:
     start = payload.get("start")
     end = payload.get("end")

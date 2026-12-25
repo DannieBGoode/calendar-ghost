@@ -105,7 +105,6 @@ class ScheduledPass:
     """Each User's Sync Cadence, read once per pass: a Plan's interval longer than a pass makes
     its rules due once per window of it (ADR 0038)."""
     plan_holds: ScheduledPlanHolds | None = None
-    _notices: dict[UserId, PlanNotice] = field(default_factory=dict, init=False)
     _checked: dict[UserId, datetime] = field(default_factory=dict, init=False)
     """When each User's accounts an administrator's Cause stopped were last checked again."""
     _due: tuple[UserId, ...] = field(default=(), init=False)
@@ -131,7 +130,7 @@ class ScheduledPass:
         run, or awaits reprojection (`scheduled_run_due`)."""
         # The scheduler supplies a collector owned by this invocation. A cancelled worker may
         # finish later, but its notices cannot enter a subsequent pass or lifecycle.
-        notices = self._notices if notices is None else notices
+        notices = {} if notices is None else notices
         now = self.clock.now()
         today = now.astimezone(UTC).date()
         with self.installation() as installation:
@@ -215,12 +214,6 @@ class ScheduledPass:
                 "Reading Plan standings or settling failed; skipping holds (%s)",
                 type(error).__name__,
             )
-
-    def plan_notices_due(self) -> tuple[tuple[UserId, PlanNotice], ...]:
-        """Drain newly decided notices once; delivery is independent of rule execution."""
-        notices = tuple(self._notices.items())
-        self._notices.clear()
-        return notices
 
     def send_plan_notice(self, owner: UserId, notice: PlanNotice) -> None:
         try:

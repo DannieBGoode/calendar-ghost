@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -127,7 +127,6 @@ class GraphHttp:
     """Sends Graph requests for an account, tallying each one by its operation name alone."""
 
     http: httpx.Client
-    timer: Callable[[], float] = time.monotonic
 
     def request(
         self,
@@ -141,7 +140,7 @@ class GraphHttp:
         headers: Mapping[str, str] | None = None,
     ) -> Json:
         """One Graph request; its JSON answer, empty for 204, or a GraphRefusal."""
-        started = self.timer()
+        started = time.monotonic()
         status: int | None = None
         try:
             response = self.http.request(
@@ -164,7 +163,7 @@ class GraphHttp:
                 ProviderKind.OUTLOOK,
                 operation,
                 status,
-                self.timer() - started,
+                time.monotonic() - started,
                 rate_limited=status == 429,
             )
         if status >= 400:

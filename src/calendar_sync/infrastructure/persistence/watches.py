@@ -24,7 +24,7 @@ from calendar_sync.domain.watches import (
     WatchScope,
 )
 from calendar_sync.infrastructure.persistence.refusals import refusals
-from calendar_sync.infrastructure.persistence.sqlite.shared import optional_time
+from calendar_sync.infrastructure.persistence.stored_times import optional_time
 
 
 def stored_time(value: datetime) -> str:

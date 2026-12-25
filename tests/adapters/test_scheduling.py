@@ -138,10 +138,6 @@ def _installation_of(units: object) -> InstallationUnitOfWorkFactory:
     return cast(InstallationUnitOfWorkFactory, units)
 
 
-def _scheduled(rule_: SyncRule) -> ScheduledRule:
-    return ScheduledRule(USER, rule_, None)
-
-
 def _rule_health(
     database: Path,
     unit_of_work: UnitOfWorkFactory,

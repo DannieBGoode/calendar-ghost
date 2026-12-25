@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from calendar_sync.application.sync.errors import ProviderFailure, UnsupportedProjection
+from calendar_sync.application.sync.errors import UnsupportedProjection
 from calendar_sync.domain.model import (
     EventId,
     EventProjection,
@@ -26,7 +26,6 @@ from calendar_sync.domain.model import (
     SyncRuleId,
     TimedInterval,
 )
-from calendar_sync.domain.providers import ProviderFailureKind
 from tests.adapters.microsoft.test_calendar_provider_contract import outlook
 from tests.fake_microsoft_graph_api import FakeMicrosoftGraph
 from tests.helpers import endpoint
@@ -62,12 +61,6 @@ def _created(provider: object, recurrence: Recurrence | None = None) -> tuple[Ev
         DESTINATION, source, RULE, projection, "key-1"
     )
     return created.destination_event.reference, source
-
-
-def _refused_for_now(write: Callable[[], object]) -> None:
-    with pytest.raises(ProviderFailure) as failed:
-        write()
-    assert failed.value.kind is ProviderFailureKind.TEMPORARY
 
 
 def _blocked_for_guests(write: Callable[[], object]) -> None:

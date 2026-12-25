@@ -10,7 +10,6 @@ give its exceptions, including occurrences Outlook cancelled, which it no longer
 from __future__ import annotations
 
 import json
-import time
 from collections import deque
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -145,10 +144,9 @@ class OutlookCalendarProvider:
         tokens: AccessTokens,
         graph: GraphHttp,
         clock: Clock,
-        timer: Callable[[], float] = time.monotonic,
     ) -> None:
         self._tokens = tokens
-        self._graph = replace(graph, timer=timer)
+        self._graph = graph
         self._clock = clock
         self._credentials_read = CredentialReads()
 

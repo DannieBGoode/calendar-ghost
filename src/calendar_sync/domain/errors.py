@@ -15,7 +15,3 @@ class InvalidStateTransition(DomainError):
 
 class OwnershipNotEstablished(DomainError):
     """A destructive operation was requested without a managed-event mapping."""
-
-
-class MappingInvariantViolation(DomainError):
-    """An event mapping would violate uniqueness or relationship ownership."""

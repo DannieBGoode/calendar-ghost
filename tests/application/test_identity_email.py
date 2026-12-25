@@ -23,6 +23,7 @@ from calendar_sync.application.identity.ports import UserDirectory
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.container import build_adapters
 from calendar_sync.domain.access import Role, UserState
+from calendar_sync.infrastructure.persistence.credentials import SqliteCredentialChanges
 from tests.adapters.test_users_store import FIRST
 from tests.fake_calendar import FixedClock
 from tests.helpers import NOW
@@ -122,7 +123,10 @@ def test_dispatch_rechecks_actor_and_configuration(tmp_path: Path) -> None:
     assert delivery.prepare(test) is None
     delivery = replace(delivery, setup=IdentityEmailSetup("current", None))
     assert delivery.prepare(test) is not None
-    users.set_email(FIRST.id, "new@example.test")
+    changes = SqliteCredentialChanges(tmp_path / "identity.db", clock)
+    credential = changes.current(FIRST.id)
+    assert credential is not None
+    assert changes.change_email(credential, "new@example.test")
     prepared = delivery.prepare(test)
     assert prepared is not None
     assert prepared.recipient == "new@example.test"

@@ -13,7 +13,7 @@ from typing import Protocol
 
 import pytest
 
-from calendar_sync.application.identity.credentials import CredentialChanges
+from calendar_sync.application.identity.credentials import CredentialChanges, CredentialSnapshot
 from calendar_sync.application.identity.errors import EmailTaken, UserDisabled
 from calendar_sync.application.identity.password_reset import SelfServicePasswordResets
 from calendar_sync.application.identity.ports import (
@@ -2628,6 +2628,14 @@ class CredentialPersistenceHarness:
     changes: "CredentialChanges"
     clock: "MutableCredentialClock"
 
+    def current(self, user_id: UserId) -> CredentialSnapshot:
+        current = self.changes.current(user_id)
+        assert current is not None
+        return current
+
+    def change_email(self, user_id: UserId, email: str) -> None:
+        assert self.changes.change_email(self.current(user_id), email)
+
 
 class MutableCredentialClock(Protocol):
     moment: datetime
@@ -2674,10 +2682,10 @@ class CredentialPersistenceContract:
         facts = h.users.sign_in_credentials(second.email)
         assert facts is not None
         assert facts.user == second
-        h.users.set_email(second.id, "away@example.test")
+        h.change_email(second.id, "away@example.test")
         assert h.sessions.start(second.id, "other-hash", second.email, 0) is None
         assert h.sessions.start(second.id, "other-hash", "away@example.test", 1) is not None
-        h.users.set_email(second.id, second.email or "")
+        h.change_email(second.id, second.email or "")
         assert h.sessions.start(second.id, "other-hash", second.email, 0) is None
         assert h.sessions.start(second.id, "other-hash", second.email, 2) is not None
         assert h.users.sign_in_credentials("unknown@example.test") is None
@@ -2695,7 +2703,7 @@ class CredentialPersistenceContract:
         assert facts is not None
         assert facts.user == upgraded
         assert h.sessions.start(upgraded.id, "upgraded-hash", None, 0) is not None
-        h.users.set_email(upgraded.id, "added@example.test")
+        h.change_email(upgraded.id, "added@example.test")
         assert h.sessions.start(upgraded.id, "upgraded-hash", None, 0) is None
         assert h.sessions.start(upgraded.id, "upgraded-hash", "added@example.test", 1) is not None
 
@@ -2747,10 +2755,10 @@ class CredentialPersistenceContract:
         elif change == "deleted":
             h.users.delete(second.id)
         elif change == "email":
-            h.users.set_email(second.id, "away@example.test")
-            h.users.set_email(second.id, second.email or "")
+            h.change_email(second.id, "away@example.test")
+            h.change_email(second.id, second.email or "")
         else:
-            h.users.set_password_hash(second.id, "changed-hash")
+            assert h.changes.change_password(h.current(second.id), "changed-hash", None)
         before = h.users.password_hash(second.id)
         assert h.links.owner(link.token, h.clock.now()) is None
         assert h.links.reset(link.token, "forbidden") is None

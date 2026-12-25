@@ -1,14 +1,9 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
 
 from calendar_sync.application.sync.errors import MissingReference
 from calendar_sync.domain.model import SyncRuleId
-
-
-def optional_time(value: object) -> datetime | None:
-    return None if value is None else datetime.fromisoformat(str(value))
 
 
 def _require_own(cursor: sqlite3.Cursor, rule_id: SyncRuleId) -> None:

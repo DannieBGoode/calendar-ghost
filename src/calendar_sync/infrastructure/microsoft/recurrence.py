@@ -16,7 +16,6 @@ from typing import Any
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 """Graph's day names, at their `date.weekday()` positions."""
 ICAL_DAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
-INDEXES = ("first", "second", "third", "fourth", "last")
 POSITIONS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "last": -1}
 # A day of the month from 29 on is moved, by Outlook, to a shorter month's last day.
 LAST_FIXED_DAY = 28

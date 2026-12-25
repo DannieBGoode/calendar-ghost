@@ -169,13 +169,7 @@ class ProviderFlows(Protocol):
         """Claim exactly once before exchange, bound to the actual current browser and owner."""
         ...
 
-    def defer(self, flow: ProviderFlow, claims: ProviderClaims) -> PendingLink:
-        """Issue a fresh proof, invalidating any older pending proof for this browser."""
-        ...
-
     def pending(self, browser: BrowserProof, token: str) -> PendingLink | None: ...
-
-    def cancel(self, browser: BrowserProof) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)

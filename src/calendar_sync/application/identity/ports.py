@@ -79,10 +79,6 @@ class UserDirectory(Protocol):
 
     def get(self, user_id: UserId) -> User | None: ...
 
-    def by_email(self, email: str) -> User | None:
-        """The User who signs in with `email`, already in its normal form."""
-        ...
-
     def without_email(self) -> User | None:
         """The upgraded first User, while they have not added an email."""
         ...
@@ -95,11 +91,6 @@ class UserDirectory(Protocol):
         """Add a User; raises EmailTaken when another User has the email."""
         ...
 
-    def set_email(self, user_id: UserId, email: str) -> None:
-        """Change only a User's email, already in its normal form; raises EmailTaken. Never
-        writes their role or state, so it cannot undo an administrator's change."""
-        ...
-
     def set_notification_email(self, user_id: UserId, notify_by_email: bool) -> None:
         """Change only whether a User's Incident Notifications also come by email."""
         ...
@@ -109,8 +100,6 @@ class UserDirectory(Protocol):
         ...
 
     def password_hash(self, user_id: UserId) -> str | None: ...
-
-    def set_password_hash(self, user_id: UserId, password_hash: str) -> None: ...
 
     def record_sign_in(self, user_id: UserId, at: datetime) -> None:
         """Record the most recent sign-in; raises SignInStorageUnavailable if writing fails."""
@@ -249,8 +238,8 @@ class Sessions(Protocol):
 
     def end(self, token: str | None) -> None: ...
 
-    def end_all(self, user_id: UserId, *, keep: str | None = None) -> None:
-        """End every session of a User, except `keep`."""
+    def end_all(self, user_id: UserId) -> None:
+        """End every session of a User."""
         ...
 
 

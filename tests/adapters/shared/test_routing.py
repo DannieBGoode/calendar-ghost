@@ -24,6 +24,7 @@ from calendar_sync.application.sync.provider_descriptors import (
     ProviderGuide,
 )
 from calendar_sync.application.sync.watch_ports import CalendarWatcher, NoticeReader
+from calendar_sync.bootstrap.operations import _notice_readers
 from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.model import ConnectedAccountId
 from calendar_sync.domain.providers import ProviderFailureKind
@@ -221,15 +222,15 @@ def test_an_account_that_does_not_exist_has_no_watcher() -> None:
 
 
 def test_notices_reach_only_a_provider_that_reads_them() -> None:
-    reading = ProviderDescriptor(GUIDE, notice_reader=cast(NoticeReader, Mock()))
+    reader = cast(NoticeReader, Mock())
+    reading = ProviderDescriptor(GUIDE, notice_reader=reader)
     silent = ProviderDescriptor(
         ProviderGuide(ProviderKind.OUTLOOK, "other", "Other", "Other Calendar", {})
     )
-    directory = ProviderDirectory((reading, silent))
 
-    assert directory.watching("example") is reading
-    assert directory.watching("other") is None
-    assert directory.watching("unknown") is None
+    readers = _notice_readers(ProviderDirectory((reading, silent)))
+
+    assert readers == {"example": (ProviderKind.GOOGLE, reader)}
 
 
 def test_a_providers_slug_names_where_its_notices_arrive() -> None:

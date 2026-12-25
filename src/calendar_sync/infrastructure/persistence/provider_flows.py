@@ -24,7 +24,6 @@ from calendar_sync.domain.access import email_address
 from calendar_sync.domain.provider_identity import ProviderClaims
 from calendar_sync.infrastructure.persistence.provider_flow_records import (
     cancel_browser,
-    cancel_flows,
     claim_flow,
     context_json,
     flow_transaction,
@@ -192,13 +191,6 @@ class SqliteProviderFlows:
         ):
             return None
         return pending
-
-    def cancel(self, browser: BrowserProof) -> None:
-        if not proof_valid(browser.value):
-            return
-        with flow_transaction(self._database) as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            cancel_flows(connection, token_hash(browser.value))
 
     def purge(self, before: datetime, limit: int) -> int:
         remaining = min(max(0, limit), 250)

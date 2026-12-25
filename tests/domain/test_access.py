@@ -68,12 +68,6 @@ def test_only_the_installation_administrator_role_administers() -> None:
     assert not _user(role=Role.USER).administers
 
 
-def test_a_user_who_adds_an_email_keeps_everything_else() -> None:
-    added = _user(email=None).with_email("person@example.test")
-
-    assert added == _user()
-
-
 def test_a_user_has_the_default_plan_until_one_of_their_own_is_assigned() -> None:
     assert _user().plan is None
     assert replace(_user(), plan=PlanKey("family")).plan == PlanKey("family")
@@ -107,11 +101,6 @@ def test_only_me_may_be_chosen_again_only_while_no_other_user_exists() -> None:
 
     with pytest.raises(OnlyMeNeedsOneUser):
         require_registration_change(RegistrationPolicy.ONLY_ME, 2)
-
-
-def test_only_invitation_only_lets_people_join() -> None:
-    assert RegistrationPolicy.INVITATION_ONLY.lets_people_join
-    assert not RegistrationPolicy.ONLY_ME.lets_people_join
 
 
 def test_a_link_lasts_seven_days() -> None:

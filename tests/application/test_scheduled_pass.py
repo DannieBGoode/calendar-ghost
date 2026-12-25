@@ -561,10 +561,10 @@ def test_plan_settlement_follows_lapses_and_precedes_listing() -> None:
         FixedClock(),
         plan_holds=step,
     )
-    scheduled.begin()
+    notices: dict[UserId, PlanNotice] = {}
+    scheduled.begin(notices=notices)
     assert order == ["lapses", "list"]
-    assert len(scheduled.plan_notices_due()) == 1
-    assert scheduled.plan_notices_due() == ()
+    assert list(notices) == [USER]
 
 
 def test_plan_settlement_rotates_failures_and_unchanged_users_cost_no_slot(
@@ -682,11 +682,12 @@ def test_released_hold_can_run_in_the_same_pass() -> None:
         FixedClock(),
         plan_holds=ScheduledPlanHolds(plans, lambda owner: holds, FixedClock()),
     )
-    (run,) = scheduled.begin()
+    notices: dict[UserId, PlanNotice] = {}
+    (run,) = scheduled.begin(notices=notices)
     assert run.scheduled.rule.synchronizes
     assert scheduled.run(run)
     assert execute.calls == 1
-    assert scheduled.plan_notices_due() == ()
+    assert notices == {}
 
 
 def test_a_malformed_prefilter_skips_only_its_user(caplog: pytest.LogCaptureFixture) -> None:

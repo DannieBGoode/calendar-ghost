@@ -51,7 +51,6 @@ from calendar_sync.domain.model import (
     CalendarEvent,
     EventRef,
     EventStatus,
-    ProjectionFingerprint,
     SyncAction,
     SyncDecision,
     SyncReason,
@@ -564,11 +563,6 @@ class ExecuteSyncRule:
                 return
             run.uow.mappings.save(mapping.confirm_revision(source_series.revision))
             run.uow.commit()
-
-
-def stored_fingerprint(value: str) -> ProjectionFingerprint:
-    """Reconstitute a persisted fingerprint without exposing event content."""
-    return ProjectionFingerprint(value)
 
 
 @dataclass(slots=True)
