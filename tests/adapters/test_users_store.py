@@ -49,6 +49,7 @@ from tests.adapters.test_user_migration import (
 from tests.helpers import MovableClock
 from tests.identity_fakes import MemoryPlans, MemoryRegistration, MemoryUsers
 from tests.plans import FAMILY, FREE, as_new, plans_on
+from tests.users import change_email
 
 NOW = datetime(2026, 10, 9, 9, 0, tzinfo=UTC)
 FIRST = User(
@@ -63,13 +64,6 @@ def _users(tmp_path: Path) -> SqliteUserDirectory:
     database = tmp_path / "test.db"
     initialize_database(database)
     return SqliteUserDirectory(database)
-
-
-def _change_email(tmp_path: Path, user_id: UserId, email: str) -> None:
-    changes = SqliteCredentialChanges(tmp_path / "test.db", MovableClock(NOW))
-    current = changes.current(user_id)
-    assert current is not None
-    assert changes.change_email(current, email)
 
 
 def test_only_the_first_user_is_added_as_the_first(tmp_path: Path) -> None:
@@ -211,14 +205,15 @@ def test_a_users_email_and_incident_emails_change_without_touching_role_or_state
     with sqlite3.connect(tmp_path / "test.db") as connection:
         connection.execute("UPDATE users SET role = 'user' WHERE id = ?", (SECOND.id.value,))
 
-    _change_email(tmp_path, SECOND.id, "renamed@example.test")
+    changes = SqliteCredentialChanges(tmp_path / "test.db", MovableClock(NOW))
+    change_email(changes, SECOND.id, "renamed@example.test")
     users.set_notification_email(SECOND.id, False)
 
     assert users.get(SECOND.id) == replace(
         SECOND, email="renamed@example.test", notify_by_email=False
     )
     with pytest.raises(EmailTaken):
-        _change_email(tmp_path, SECOND.id, "first@example.test")
+        change_email(changes, SECOND.id, "first@example.test")
 
 
 @pytest.fixture(params=["sqlite", "memory"])
@@ -351,8 +346,9 @@ def test_one_email_signs_in_one_user_whatever_its_case(tmp_path: Path) -> None:
     with pytest.raises(EmailTaken):
         users.add(replace(SECOND, email="FIRST@example.test"), "hash-2")
     users.add(SECOND, "hash-2")
+    changes = SqliteCredentialChanges(tmp_path / "test.db", MovableClock(NOW))
     with pytest.raises(EmailTaken):
-        _change_email(tmp_path, SECOND.id, "first@example.test")
+        change_email(changes, SECOND.id, "first@example.test")
     assert users.get(SECOND.id) == SECOND
 
 

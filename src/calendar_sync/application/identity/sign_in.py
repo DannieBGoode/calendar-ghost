@@ -126,18 +126,14 @@ def start_session(
     password_hash: str,
     email: str | None,
     revision: int,
-    browser: SignInBrowser | None = None,
+    browser: SignInBrowser | None,
 ) -> Session:
     """A session for the User whose password was just checked against `password_hash`.
 
     Checking a password is slow, so an email or password change, reset, or disabling can land in
     between; the session starts only if none did, atomically with its start.
     """
-    session = (
-        sessions.start(user_id, password_hash, email, revision, browser)
-        if browser is not None
-        else sessions.start(user_id, password_hash, email, revision)
-    )
+    session = sessions.start(user_id, password_hash, email, revision, browser)
     if session is None:
         raise IncorrectCredentials(
             "the credentials changed or the User was disabled; sign in again"

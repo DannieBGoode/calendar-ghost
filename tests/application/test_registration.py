@@ -14,7 +14,7 @@ from calendar_sync.application.identity.errors import (
     PasswordPolicyViolation,
     SignInStorageUnavailable,
 )
-from calendar_sync.application.identity.ports import Session
+from calendar_sync.application.identity.ports import Session, SignInBrowser
 from calendar_sync.application.identity.registration import (
     CheckRegistration,
     CompleteRegistration,
@@ -110,13 +110,17 @@ def test_completion_gates_before_hash_and_starts_session_after_commit(tmp_path: 
     original = use_case.sessions.start
 
     def start(
-        user_id: UserId, password_hash: str, email: str | None, revision: int
+        user_id: UserId,
+        password_hash: str,
+        email: str | None,
+        revision: int,
+        browser: SignInBrowser | None,
     ) -> Session | None:
         order.append("session")
         # A separate connection observes the committed User and consumed proof.
         assert use_case.users.sign_in_credentials("new@example.test")
         assert use_case.proofs.check(token, "current") is None
-        return original(user_id, password_hash, email, revision)
+        return original(user_id, password_hash, email, revision, browser)
 
     with patch.object(use_case.sessions, "start", side_effect=start):
         session = use_case.execute(token, "long-password", "network")

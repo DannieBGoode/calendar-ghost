@@ -25,6 +25,7 @@ from calendar_sync.infrastructure.security import CredentialCipher
 from tests.adapters.test_identity_mail_worker import checkpoint, stop, worker_services
 from tests.adapters.test_registration_store import registration
 from tests.adapters.test_users_store import FIRST
+from tests.users import change_email
 
 
 def test_three_lanes_are_fair_and_signup_cannot_exhaust_reset(tmp_path: Path) -> None:
@@ -111,10 +112,7 @@ def test_prepare_rechecks_eligibility(tmp_path: Path, change: str) -> None:
     elif change == "parent":
         invitations.revoke(invitation.id, clock.now())
     elif change == "email":
-        changes = SqliteCredentialChanges(database, clock)
-        credential = changes.current(FIRST.id)
-        assert credential
-        assert changes.change_email(credential, "new@example.test")
+        change_email(SqliteCredentialChanges(database, clock), FIRST.id, "new@example.test")
     request = RegistrationEmailRequest(
         "new@example.test", "stale" if change == "fingerprint" else "current", invitation.token
     )

@@ -339,7 +339,7 @@ Only a Provider Kind names a provider in the domain, application, and interfaces
 outside a provider's package names a Provider Kind member: `tests/test_provider_neutrality.py`
 fails otherwise. Its one exception is `interfaces/api/routes/compatibility.py`, which keeps
 `GET /api/v1/google/configuration` for earlier clients. Import-linter (`pyproject.toml`) enforces
-the rest, with no `ignore_imports` for any provider:
+the rest, with no `ignored_imports` for any provider:
 
 - the domain and application import no provider package, SDK, or HTTP client;
 - the neutral infrastructure (`oauth`, `providers`, `provider_calls`, `retry_after`, persistence)

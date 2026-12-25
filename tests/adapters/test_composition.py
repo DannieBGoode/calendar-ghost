@@ -15,6 +15,8 @@ from calendar_sync.application.identity.ports import PlanListing
 from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.container import build_adapters, compose
+from calendar_sync.domain.access import UserId
+from calendar_sync.domain.plan_hold import PlanNotice
 from calendar_sync.domain.plans import Allowance, AllowanceBasis
 from calendar_sync.infrastructure.security import CredentialCipher
 from tests.plans import FAMILY, as_new
@@ -131,7 +133,6 @@ def test_production_composition_starts_grace_holds_and_releases(
     from dataclasses import replace
     from datetime import timedelta
 
-    from calendar_sync.domain.access import UserId
     from calendar_sync.domain.model import (
         EventMapping,
         EventMappingId,
@@ -139,7 +140,7 @@ def test_production_composition_starts_grace_holds_and_releases(
         ProjectionFingerprint,
         SyncRuleId,
     )
-    from calendar_sync.domain.plan_hold import PlanGrace, PlanNotice, PlanNoticeKind
+    from calendar_sync.domain.plan_hold import PlanGrace, PlanNoticeKind
     from tests.adapters.test_notifications import RecordingSmtp
     from tests.fake_calendar import FakeCalendars, FixedClock
     from tests.helpers import NOW, endpoint, event, rule
@@ -204,10 +205,10 @@ def test_production_composition_starts_grace_holds_and_releases(
         assert uow.plan_grace.get() == grace
     monkeypatch.setattr(clock, "now", lambda: NOW + timedelta(days=7) - timedelta(seconds=1))
     notices: dict[UserId, PlanNotice] = {}
-    assert len(production.begin(notices=notices)) == 2
+    assert len(production.begin(notices)) == 2
     assert notices == {}
     monkeypatch.setattr(clock, "now", lambda: NOW + timedelta(days=7))
-    assert [run.scheduled.rule.id for run in production.begin(notices=notices)] == [rule().id]
+    assert [run.scheduled.rule.id for run in production.begin(notices)] == [rule().id]
     ((owner, notice),) = notices.items()
     assert owner == member
     assert notice.kind is PlanNoticeKind.RULES_HELD
@@ -223,15 +224,15 @@ def test_production_composition_starts_grace_holds_and_releases(
         assert uow.mappings.for_source(second.id, mapping.source) == mapping
         uow.rules.save(rule().pause())
         uow.commit()
-    later: dict[UserId, PlanNotice] = {}
-    assert [run.scheduled.rule.id for run in production.begin(notices=later)] == [second.id]
+    notices = {}
+    assert [run.scheduled.rule.id for run in production.begin(notices)] == [second.id]
     with units() as uow:
         released = uow.rules.get(second.id)
         assert released is not None
         assert released.synchronizes
         assert uow.mappings.for_source(second.id, mapping.source) == mapping
     assert provider.events == {projection.reference: projection}
-    assert later == {}
+    assert notices == {}
     from calendar_sync.infrastructure.persistence.connections import transaction
 
     with transaction(settings.database_path) as connection:
@@ -246,9 +247,9 @@ def test_production_release_is_authorization_aware_and_exempts_off_and_admin(
     from dataclasses import replace
     from datetime import timedelta
 
-    from calendar_sync.domain.access import Role, UserId
+    from calendar_sync.domain.access import Role
     from calendar_sync.domain.model import SyncRuleId
-    from calendar_sync.domain.plan_hold import PlanGrace, PlanNotice
+    from calendar_sync.domain.plan_hold import PlanGrace
     from calendar_sync.infrastructure.persistence.connections import transaction
     from tests.fake_calendar import FakeCalendars, FixedClock
     from tests.helpers import NOW, endpoint, rule
@@ -278,7 +279,7 @@ def test_production_release_is_authorization_aware_and_exempts_off_and_admin(
     assert container.scheduler is not None
     production = container.scheduler._pass
     notices: dict[UserId, PlanNotice] = {}
-    assert production.begin(notices=notices) == ()
+    assert production.begin(notices) == ()
     with units() as uow:
         first = uow.rules.get(rule().id)
         held = uow.rules.get(second.id)
@@ -292,7 +293,7 @@ def test_production_release_is_authorization_aware_and_exempts_off_and_admin(
         container.plans.set_plans_setting.execute(admin, False, FREE.key)
     else:
         adapters.users.set_role(member, Role.INSTALLATION_ADMINISTRATOR)
-    assert production.begin(notices=notices) == ()
+    assert production.begin(notices) == ()
     with units() as uow:
         assert all(each.awaiting_reauthorization for each in uow.rules.list())
         assert uow.plan_grace.get() is None

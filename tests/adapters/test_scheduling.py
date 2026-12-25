@@ -1597,9 +1597,8 @@ class PlanMailPass(ScheduledPass):
         self.listings = 0
         self.runs = 0
 
-    def begin(self, *, notices: dict[UserId, PlanNotice] | None = None) -> tuple[ScheduledRun, ...]:
-        if notices is not None:
-            notices.update(self.plan_notices_due())
+    def begin(self, notices: dict[UserId, PlanNotice]) -> tuple[ScheduledRun, ...]:
+        notices.update(self.plan_notices_due())
         self.listings += 1
         return (ScheduledRun(ScheduledRule(USER, rule(), None), False),)
 

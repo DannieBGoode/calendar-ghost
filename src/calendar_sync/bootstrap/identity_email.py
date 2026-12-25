@@ -233,7 +233,7 @@ class IdentityMailAdapters(Protocol):
 
 def compose_identity_mail(
     adapters: IdentityMailAdapters,
-    provider_stores: tuple[ProviderFlowMaintenance, ...] = (),
+    provider_stores: tuple[ProviderFlowMaintenance, ...],
 ) -> tuple[IdentityEmailServices, IdentityMailWorker]:
     return compose_identity_email(
         replace(adapters.identity_email, provider_stores=provider_stores),

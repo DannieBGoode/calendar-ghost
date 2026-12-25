@@ -392,7 +392,7 @@ class OwnedRules:
 
     unit_of_work: UnitOfWorkFactory
     removal: RemoveSyncRule
-    stop_watches: Callable[[], None] = lambda: None
+    stop_watches: Callable[[], None]
     """Stops the User's watches, best effort; their rows go with the User."""
 
 

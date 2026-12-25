@@ -114,23 +114,23 @@ class ScheduledPass:
 
     def prepare(self) -> ScheduledPreparation:
         """Give the scheduler invocation-scoped work without exposing Plan policy or content."""
+        # This invocation owns its collector. A cancelled worker may finish later, but its notices
+        # cannot enter a subsequent pass or lifecycle.
         notices: dict[UserId, PlanNotice] = {}
         return ScheduledPreparation(
-            partial(self.begin, notices=notices),
+            partial(self.begin, notices),
             lambda: tuple(
                 PlanNoticeDelivery(owner.value, partial(self.send_plan_notice, owner, notice))
                 for owner, notice in notices.items()
             ),
         )
 
-    def begin(self, *, notices: dict[UserId, PlanNotice] | None = None) -> tuple[ScheduledRun, ...]:
+    def begin(self, notices: dict[UserId, PlanNotice]) -> tuple[ScheduledRun, ...]:
         """Prepare a pass, then list its runs: the enabled rules due at it of every User who is
         not disabled, taking turns between Users. A rule is due once per window of its Plan's
         interval, and at every pass while it never ran, is failing, was previewed since its last
-        run, or awaits reprojection (`scheduled_run_due`)."""
-        # The scheduler supplies a collector owned by this invocation. A cancelled worker may
-        # finish later, but its notices cannot enter a subsequent pass or lifecycle.
-        notices = {} if notices is None else notices
+        run, or awaits reprojection (`scheduled_run_due`). Newly decided Plan notices go into
+        `notices`."""
         now = self.clock.now()
         today = now.astimezone(UTC).date()
         with self.installation() as installation:

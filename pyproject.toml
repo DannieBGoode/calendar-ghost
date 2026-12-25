@@ -35,7 +35,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-  "import-linter>=2.15,<3",
+  "import-linter>=2.18,<3",
   "mypy>=1.15,<2",
   "pytest>=8.3,<9",
   "pytest-cov>=6,<8",
@@ -94,7 +94,7 @@ layers = [
   "application",
   "domain",
 ]
-ignore_imports = [
+ignored_imports = [
   # The FastAPI factory is the process entry point and builds the container.
   "calendar_sync.interfaces.api.app -> calendar_sync.bootstrap.container",
 ]

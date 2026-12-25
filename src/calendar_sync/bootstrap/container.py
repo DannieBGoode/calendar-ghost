@@ -132,7 +132,7 @@ class Container:
     identity: IdentityServices
     identity_email: IdentityEmailServices
     registrations: RegistrationServices
-    identity_mail_worker: IdentityMailWorker | None
+    identity_mail_worker: IdentityMailWorker
     reset_admission: ResetAdmission
     reset_client_network: Callable[[str], str]
     administration: AdministrationServices

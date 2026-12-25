@@ -165,7 +165,7 @@ def test_a_pass_lists_a_full_run_only_for_rules_whose_daily_pass_is_due() -> Non
     )
     installation = InMemoryInstallationUnitOfWorkFactory(units.database)
 
-    runs = ScheduledPass(installation, lambda _owner: services, clock).begin()
+    runs = ScheduledPass(installation, lambda _owner: services, clock).begin({})
 
     # rule-1 completed today's full pass; rule-2 never did, so only it lists everything.
     assert [(run.scheduled.rule.id.value, run.full) for run in runs] == [
@@ -260,7 +260,7 @@ def _checking(
 
 def _pass_with_checks(scheduled: ScheduledPass) -> tuple[ScheduledRun, ...]:
     """A pass as the scheduler runs it: its rules, and beside them the checks it chose."""
-    runs = scheduled.begin()
+    runs = scheduled.begin({})
     for owner in scheduled.checks_due():
         scheduled.check_administrator_fixes(owner)
     return runs
@@ -355,7 +355,7 @@ def _scheduling(
 def _begin(scheduled: ScheduledPass, clock: SteppingClock, begins: datetime) -> list[str]:
     """The rules the pass that begins at `begins` lists, in order."""
     clock.current = begins
-    return [run.scheduled.rule.id.value for run in scheduled.begin()]
+    return [run.scheduled.rule.id.value for run in scheduled.begin({})]
 
 
 def _every_five_minutes(hours: int, start: datetime = NOW) -> list[datetime]:
@@ -459,7 +459,7 @@ def test_a_restart_never_starves_the_daily_full_pass() -> None:
         hourly = _enabled(USER, "hourly", ran=begins - timedelta(minutes=1), full=MIDNIGHT - HOUR)
         clock = SteppingClock()
         clock.current = begins
-        runs = _scheduling(Installation(rules=[hourly]), clock, Plans()).begin()
+        runs = _scheduling(Installation(rules=[hourly]), clock, Plans()).begin({})
         listed.extend((begins, run.full) for run in runs)
 
     # Its phase falls in the first hour after midnight, so from then on every pass lists its
@@ -561,10 +561,11 @@ def test_plan_settlement_follows_lapses_and_precedes_listing() -> None:
         FixedClock(),
         plan_holds=step,
     )
-    notices: dict[UserId, PlanNotice] = {}
-    scheduled.begin(notices=notices)
+    preparation = scheduled.prepare()
+    preparation.begin()
     assert order == ["lapses", "list"]
-    assert list(notices) == [USER]
+    assert len(preparation.notices_due()) == 1
+    assert scheduled.prepare().notices_due() == ()
 
 
 def test_plan_settlement_rotates_failures_and_unchanged_users_cost_no_slot(
@@ -641,7 +642,7 @@ def test_unreadable_plan_standings_never_stop_rule_listing(
     scheduled.plan_holds = ScheduledPlanHolds(
         _plans(), lambda owner: pytest.fail("no settle"), FixedClock()
     )
-    assert [item.scheduled.rule.id.value for item in scheduled.begin()] == ["running"]
+    assert [item.scheduled.rule.id.value for item in scheduled.begin({})] == ["running"]
     assert "ValueError" in caplog.text
     assert "private stored grace content" not in caplog.text
 
@@ -683,7 +684,7 @@ def test_released_hold_can_run_in_the_same_pass() -> None:
         plan_holds=ScheduledPlanHolds(plans, lambda owner: holds, FixedClock()),
     )
     notices: dict[UserId, PlanNotice] = {}
-    (run,) = scheduled.begin(notices=notices)
+    (run,) = scheduled.begin(notices)
     assert run.scheduled.rule.synchronizes
     assert scheduled.run(run)
     assert execute.calls == 1

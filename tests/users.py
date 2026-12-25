@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from calendar_sync.application.identity.credentials import CredentialChanges
 from calendar_sync.application.identity.ports import PasswordHasher, Sessions, UserDirectory
 from calendar_sync.application.identity.sign_in import SetUpInstallation
 from calendar_sync.application.shared.ports import Clock, IdGenerator
@@ -51,6 +52,13 @@ def add_user(
             (user.value, email or f"{user.value}@example.test", role, state, NOW.isoformat()),
         )
     return user
+
+
+def change_email(changes: CredentialChanges, user: UserId, email: str) -> None:
+    """Change an active User's email, as Settings does without email verification."""
+    expected = changes.current(user)
+    assert expected is not None
+    assert changes.change_email(expected, email)
 
 
 def limited_user(

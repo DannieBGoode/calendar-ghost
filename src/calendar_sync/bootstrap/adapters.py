@@ -105,12 +105,12 @@ class Adapters:
     plan_catalog: PlanCatalog
     plan_assignments: PlanAssignments
     """The one way a User's own Plan changes: administrators now, billing later."""
-    notifications: Callable[[UserId], IncidentNotifications | None] = lambda _owner: None
+    notifications: Callable[[UserId], IncidentNotifications | None]
     """Each User's own Incident Notifications, by email when the installation sends it."""
-    plan_notices: Callable[[UserId], PlanNotices | None] = lambda _owner: None
-    installation_notifications: InstallationNotifications | None = None
+    plan_notices: Callable[[UserId], PlanNotices | None]
+    installation_notifications: InstallationNotifications | None
     """The installation's SMTP recipient and webhook, which hear only installation incidents."""
-    sends_email: bool = False
+    sends_email: bool
     accounts: Callable[[UserId], ConnectedAccountRepository] | None = None
     providers: ProviderDirectory = field(default_factory=ProviderDirectory)
     """Each calendar provider's descriptor: its names, troubleshooting sections, connection flow,
