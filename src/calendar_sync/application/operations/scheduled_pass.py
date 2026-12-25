@@ -216,12 +216,10 @@ class ScheduledPass:
             )
 
     def send_plan_notice(self, owner: UserId, notice: PlanNotice) -> None:
-        try:
-            notifier = self.services_for(owner).plan_notices
-            if notifier is not None:
-                notifier.plan_changed(notice)
-        except Exception as error:
-            logger.error("Plan notice delivery failed (%s)", type(error).__name__)
+        """Send one notice; the scheduler, which sends them apart from the runs, logs a failure."""
+        notifier = self.services_for(owner).plan_notices
+        if notifier is not None:
+            notifier.plan_changed(notice)
 
     def checks_due(self) -> tuple[UserId, ...]:
         """The Users whose accounts an administrator's Cause stopped this pass checks again, once;

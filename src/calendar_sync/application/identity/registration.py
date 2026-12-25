@@ -1,6 +1,5 @@
 """Verified joining keeps anonymous admission separate from proof issuance and delivery."""
 
-from contextlib import suppress
 from dataclasses import dataclass
 
 from calendar_sync.application.identity.administration import LinkUnusable
@@ -29,6 +28,7 @@ from calendar_sync.application.identity.registration_ports import (
     RegistrationUnavailable,
 )
 from calendar_sync.application.identity.sign_in import require_password, start_session
+from calendar_sync.application.shared.best_effort import best_effort
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import email_address
 
@@ -52,7 +52,7 @@ class RequestRegistration:
         if not self.readiness.public_available() or self.fingerprint is None:
             raise RegistrationUnavailable("Open registration is temporarily unavailable")
         if self.admission.admit_durable(normalized, client):
-            with suppress(Exception):
+            with best_effort("Queueing a registration email"):
                 self.queue.submit_registration(
                     RegistrationEmailRequest(normalized, self.fingerprint, invitation_token)
                 )

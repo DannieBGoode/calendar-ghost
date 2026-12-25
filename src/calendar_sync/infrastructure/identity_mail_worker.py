@@ -25,6 +25,7 @@ from calendar_sync.application.identity.password_reset import (
 )
 from calendar_sync.application.identity.registration_ports import RegistrationEmailRequest
 from calendar_sync.application.identity.reset_admission import ResetAdmission
+from calendar_sync.application.shared.best_effort import best_effort
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import UserId
 from calendar_sync.infrastructure.identity_email_changes import EmailChangeMaintenance
@@ -169,7 +170,7 @@ class IdentityMailWorker:
             # A cancelled lifespan's SMTP call can still be running. Rewrap its concurrent
             # future on this loop; never reuse an asyncio Future belonging to the old loop.
             if self._send is not None:
-                with suppress(Exception):
+                with best_effort("Finishing the previous identity email"):
                     await asyncio.shield(asyncio.wrap_future(self._send))
             while self.running:
                 more_cleanup = await self._purge()
@@ -327,7 +328,7 @@ class IdentityMailWorker:
         # One bounded reset batch per fair mail turn; failures retry next hour.
         self._reset_cleanup_at = None
         if cutoff is not None and self._reset_admission is not None and self.running:
-            with suppress(Exception):
+            with best_effort("Password reset cleanup"):
                 removed = await asyncio.to_thread(self._reset_admission.purge, cutoff, 500)
                 if removed == 500:
                     self._reset_cleanup_at = cutoff
@@ -347,7 +348,7 @@ class IdentityMailWorker:
     async def _purge_changes(self) -> None:
         cutoff, self._change_cleanup_at = self._change_cleanup_at, None
         if cutoff is not None and self._email_changes is not None and self.running:
-            with suppress(Exception):
+            with best_effort("Email change cleanup"):
                 removed = await asyncio.to_thread(self._email_changes.purge, cutoff, 500)
                 if removed == 500:
                     self._change_cleanup_at = cutoff
@@ -355,7 +356,7 @@ class IdentityMailWorker:
     async def _purge_tests(self) -> None:
         cutoff, self._test_cleanup_at = self._test_cleanup_at, None
         if cutoff is not None and self.running:
-            with suppress(Exception):
+            with best_effort("Identity email test cleanup"):
                 removed = await asyncio.to_thread(self._tests.purge, cutoff, 500)
                 if removed == 500:
                     self._test_cleanup_at = cutoff
@@ -363,7 +364,7 @@ class IdentityMailWorker:
     async def _purge_registrations(self) -> None:
         cutoff, self._registration_cleanup_at = self._registration_cleanup_at, None
         if cutoff is not None and self._registrations is not None and self.running:
-            with suppress(Exception):
+            with best_effort("Registration cleanup"):
                 more = await asyncio.to_thread(self._registrations.purge, cutoff, 500)
                 if more:
                     self._registration_cleanup_at = cutoff

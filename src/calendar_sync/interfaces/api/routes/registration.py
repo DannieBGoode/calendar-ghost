@@ -24,7 +24,7 @@ from calendar_sync.application.identity.registration_ports import (
     RegistrationStorageUnavailable,
     RegistrationUnavailable,
 )
-from calendar_sync.domain.access import InvalidEmail, User, UserId
+from calendar_sync.domain.access import User, UserId
 from calendar_sync.interfaces.api.dependencies import (
     Identity,
     app_services,
@@ -100,8 +100,6 @@ def request_registration(
         raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
     except (RegistrationUnavailable, RegistrationStorageUnavailable) as error:
         raise unavailable() from error
-    except InvalidEmail as error:
-        raise problem_from(status.HTTP_422_UNPROCESSABLE_CONTENT, error) from error
     return SignUpAcceptedResponse()
 
 

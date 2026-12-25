@@ -9,6 +9,7 @@ from calendar_sync.application.identity.identity_email import (
 )
 from calendar_sync.application.identity.ports import IssuedLink
 from calendar_sync.application.identity.reset_admission import ResetAdmission
+from calendar_sync.application.shared.best_effort import best_effort
 from calendar_sync.domain.access import email_address
 
 
@@ -53,11 +54,9 @@ class RequestPasswordReset:
         if self.setup.fingerprint is None:
             raise IdentityEmailNotConfigured
         if self.admission.admit(normalized, client):
-            try:
+            # A volatile queue failure reveals nothing about eligibility or delivery.
+            with best_effort("Queueing a password reset email"):
                 self.queue.submit_reset(ResetEmailRequest(normalized, self.setup.fingerprint))
-            except Exception:
-                # A volatile queue failure reveals nothing about eligibility or delivery.
-                return
 
 
 @dataclass(frozen=True, slots=True)

@@ -8,6 +8,7 @@ from pathlib import Path
 from calendar_sync.application.identity.provider_sign_in_ports import (
     ProviderSignInBoundary,
     ProviderSignInThrottled,
+    ProviderSignInUnavailable,
 )
 from calendar_sync.application.identity.reset_admission import ResetBoundary, ResetNetworkThrottled
 from calendar_sync.application.shared.ports import Clock
@@ -60,7 +61,7 @@ class SqliteProviderSignInLimits:
                 "admitted_at) VALUES (?, ?, ?)",
                 (boundary, digest, now),
             )
-        with suppress(Exception):
+        with suppress(ProviderSignInUnavailable):
             self.purge(self._clock.now(), 250)
 
     def purge(self, before: datetime, limit: int) -> int:

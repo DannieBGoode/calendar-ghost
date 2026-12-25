@@ -370,7 +370,7 @@ class ReconcileNow:
 
     synchronize: ExecuteSyncRule
     reconcile: ReconcileSyncRule
-    full_passes: FullPassRecords | None = None
+    full_passes: FullPassRecords
     incidents: RecoveryIncidents | None = None
 
     def execute(self, rule_id: SyncRuleId) -> ReconcileNowResult:
@@ -401,8 +401,6 @@ class ReconcileNow:
         return ReconcileNowResult(result, report)
 
     def _audit_floor(self) -> int | None:
-        if self.full_passes is None:
-            return None
         try:
             return self.full_passes.audit_floor()
         except Exception:
@@ -410,7 +408,6 @@ class ReconcileNow:
             return None
 
     def _record_full_pass(self, rule_id: SyncRuleId, floor: int, run_id: str | None) -> None:
-        assert self.full_passes is not None
         try:
             self.full_passes.record_full_pass(rule_id, floor, run_id)
         except Exception:

@@ -2119,7 +2119,9 @@ def test_reconcile_now_reports_conflicts_apart_from_drift_and_lists_them_as_bloc
         )
     )
     reconcile = reconcile_use_case(_units(adapters), calendars, adapters.locks)
-    container = _with_services(container, reconcile_now=ReconcileNow(synchronize, reconcile))
+    container = _with_services(
+        container, reconcile_now=ReconcileNow(synchronize, reconcile, Mock())
+    )
 
     with TestClient(create_app(container)) as client:
         sign_in(client)

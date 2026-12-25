@@ -654,7 +654,7 @@ def _lifetime(
     starts, whether Outlook counts its length in the zone's clock time or in elapsed time; an
     endless series to the year its zone's rules repeat unchanged, or two years after it starts if
     that is later."""
-    first = start if isinstance(start, date) and not isinstance(start, datetime) else start.date()
+    first = start.date() if isinstance(start, datetime) else start
     last: date | None = None
     if rule.range.end is not None or rule.range.count:
         # The last occurrence, which may fall well before the date its range ends.

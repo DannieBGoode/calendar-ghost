@@ -112,10 +112,7 @@ class OwnerNotifier:
         if recipient is None:
             return
         link = self._public_url + "/settings/account#your-plan" if self._public_url else None
-        try:
-            self._server.send_plan(recipient, notice, link)
-        except Exception as error:
-            logger.error("Plan notice delivery failed (%s)", type(error).__name__)
+        self._server.send_plan(recipient, notice, link)
 
     def _recipient(self) -> str | None:
         """The owner's address, while they are active and want email."""

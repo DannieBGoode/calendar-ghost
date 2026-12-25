@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from contextlib import nullcontext, suppress
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from calendar_sync.application.shared.best_effort import best_effort
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.change_feeds import ChangeFeedCursors
 from calendar_sync.application.sync.errors import (
@@ -182,7 +183,8 @@ class ExecuteSyncRule:
         provider: ProviderKind | None = None,
     ) -> None:
         # Recording evidence must never replace the failure the scheduler classifies.
-        with suppress(Exception), self.unit_of_work() as uow:
+        work = f"Recording the failed run of rule {rule_id.value}"
+        with best_effort(work), self.unit_of_work() as uow:
             if uow.rules.get(rule_id) is not None:
                 uow.run_outcomes.record(
                     RuleRunOutcome(

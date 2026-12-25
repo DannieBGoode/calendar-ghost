@@ -112,7 +112,7 @@ class GoogleOAuthService:
         except Exception as error:
             raise AuthorizationFailed("Google authorization could not be completed") from error
         credentials = flow.credentials
-        granted_scopes = set(getattr(credentials, "granted_scopes", None) or ())
+        granted_scopes = set(credentials.granted_scopes or ())
         if not set(CALENDAR_SCOPES).issubset(granted_scopes):
             raise CalendarPermissionRequired(
                 "Google Calendar permission is required to connect this account"
@@ -134,7 +134,7 @@ class GoogleOAuthService:
         email = str(primary.get("id") or "")
         if not email:
             raise AuthorizationFailed("Google primary calendar did not expose an identity")
-        profile = id_token_claims(getattr(credentials, "id_token", None))
+        profile = id_token_claims(credentials.id_token)
         display_name = _optional_text(profile.get("name")) or str(primary.get("summary") or email)
         return connect_account(
             self._accounts,

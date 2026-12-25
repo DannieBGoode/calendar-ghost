@@ -19,7 +19,7 @@ class InvalidMasterKey(ValueError):
 def _master_key_bytes(encoded_key: str) -> bytes:
     try:
         key = base64.urlsafe_b64decode(encoded_key.encode())
-    except Exception as error:
+    except ValueError as error:
         raise InvalidMasterKey("master key must be URL-safe base64") from error
     if len(key) != 32:
         raise InvalidMasterKey("master key must decode to exactly 32 bytes")

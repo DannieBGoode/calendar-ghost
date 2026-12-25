@@ -34,7 +34,7 @@ from calendar_sync.application.sync.errors import (
     RemovalRequiresAuthorization,
     RemovalRequiresProvider,
 )
-from calendar_sync.domain.access import InvalidEmail, LastAdministrator, User
+from calendar_sync.domain.access import LastAdministrator, User
 from calendar_sync.domain.model import ProjectionHandling
 from calendar_sync.interfaces.api.dependencies import (
     SESSION_COOKIE,
@@ -100,8 +100,6 @@ def set_email(
         changed = services.identity_email.email_changes.direct.execute(
             user.id, payload.email, payload.password
         )
-    except InvalidEmail as error:
-        raise problem_from(status.HTTP_422_UNPROCESSABLE_CONTENT, error) from error
     except IncorrectCredentials as error:
         raise problem_from(status.HTTP_401_UNAUTHORIZED, error) from error
     except IncorrectPassword as error:

@@ -1,6 +1,5 @@
 """Concrete email-change delivery and bounded maintenance for the identity worker."""
 
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -13,6 +12,7 @@ from calendar_sync.application.identity.email_changes import (
     PreparedEmailChange,
 )
 from calendar_sync.application.identity.identity_email import IdentityEmailSetup
+from calendar_sync.application.shared.best_effort import best_effort
 
 
 class IdentityChangeSender(Protocol):
@@ -48,8 +48,8 @@ class EmailChangeMaintenance:
     def purge(self, before: datetime, limit: int) -> int:
         # Attempt both independent stores even when one has a transient storage fault.
         removed = 0
-        with suppress(Exception):
+        with best_effort("Email change proof cleanup"):
             removed = self.proofs.purge(before, limit)
-        with suppress(Exception):
+        with best_effort("Email change admission cleanup"):
             removed = max(removed, self.admission.purge(before, limit))
         return removed

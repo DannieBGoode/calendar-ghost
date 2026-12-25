@@ -2,7 +2,7 @@
 
 import sqlite3
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -12,6 +12,7 @@ from calendar_sync.application.identity.registration_admission import (
 )
 from calendar_sync.application.identity.registration_ports import RegistrationStorageUnavailable
 from calendar_sync.application.identity.reset_admission import ResetBoundary, ResetNetworkThrottled
+from calendar_sync.application.shared.best_effort import best_effort
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import email_address
 from calendar_sync.infrastructure.identity_front_gate import MemoryIdentityFrontGate, client_network
@@ -135,9 +136,9 @@ class SqliteRegistrationAdmission:
     def _maintain(self) -> None:
         # Admission is already committed; independent half-batches cannot reject it.
         now = self._clock.now()
-        with suppress(Exception):
+        with best_effort("Registration proof cleanup"):
             purge_registration_proofs(self._database, self._clock, now, 250)
-        with suppress(Exception):
+        with best_effort("Registration admission cleanup"):
             self.purge(now, 250)
 
 

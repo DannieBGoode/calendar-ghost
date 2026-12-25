@@ -28,6 +28,7 @@ from calendar_sync.interfaces.api.oidc_schemas import (
 from calendar_sync.interfaces.api.provider_boundary import (
     ProviderApiServices,
     browser_proof,
+    log_unexpected,
     provider_errors,
     require_anonymous,
     require_origin,
@@ -125,8 +126,9 @@ def callback(slug: str, request: Request, services: Services) -> RedirectRespons
     try:
         result = _callback(request, slug, services)
         response = _completed(result, services)
-    except Exception:
+    except Exception as error:
         # Do not reflect arbitrary provider errors, query parameters or exception text.
+        log_unexpected(error)
         return RedirectResponse(_failure_target(request, services), status_code=303)
     return response
 

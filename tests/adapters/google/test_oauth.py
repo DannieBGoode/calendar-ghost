@@ -156,6 +156,7 @@ def test_oauth_completion_exchanges_explicit_code_without_parsing_callback_url(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class StubCredentials:
+        id_token = None
         granted_scopes = CALENDAR_SCOPES
 
         def to_json(self) -> str:

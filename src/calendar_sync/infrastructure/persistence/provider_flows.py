@@ -18,6 +18,7 @@ from calendar_sync.application.identity.provider_sign_in_ports import (
     ProviderCallback,
     ProviderFlow,
     ProviderSignInRefused,
+    ProviderSignInUnavailable,
 )
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import email_address
@@ -214,7 +215,7 @@ class SqliteProviderFlows:
         return removed
 
     def _maintain(self) -> None:
-        with suppress(Exception):
+        with suppress(ProviderSignInUnavailable):
             self.purge(self._clock.now(), 250)
 
 

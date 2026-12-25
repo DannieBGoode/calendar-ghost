@@ -247,5 +247,5 @@ def _instant(value: object) -> datetime | None:
     """Google's expiry: milliseconds since the epoch, as a string."""
     try:
         return datetime.fromtimestamp(int(str(value)) / 1000, UTC)
-    except (TypeError, ValueError, OverflowError, OSError):
+    except (ValueError, OverflowError, OSError):
         return None

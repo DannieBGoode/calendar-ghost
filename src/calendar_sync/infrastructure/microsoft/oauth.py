@@ -31,8 +31,6 @@ from calendar_sync.application.sync.errors import (
     AuthorizationFailed,
     AuthorizationNotConfigured,
     CalendarPermissionRequired,
-    ConnectedAccountDisconnected,
-    ConnectedAccountNotFound,
 )
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.accounts import ProviderKind
@@ -158,7 +156,7 @@ class MicrosoftOAuthService:
             raise CalendarPermissionRequired(
                 "Outlook calendar permission is required to connect this account"
             )
-        access = str(tokens.get("access_token") or "")
+        access = str(tokens["access_token"])
         try:
             me = self._graph.request("me.get", "GET", "/me", access)
             self._calendar_items(access)
@@ -215,8 +213,6 @@ class MicrosoftOAuthService:
                     params={"$top": "1", "$select": "id"},
                 )
             )
-        except (AccountAccessCheckFailed, ConnectedAccountDisconnected, ConnectedAccountNotFound):
-            raise
         except TokenRefusal as error:
             raise _refused_check(_token_failure_kind(error), cause_of(error)) from error
         except GraphRefusal as error:
@@ -232,8 +228,8 @@ class MicrosoftOAuthService:
         with self._refresh_locks.of(account_id):
             stored = self._accounts.credential_json(account_id)
             credentials = json.loads(stored)
-            expires_at = _instant(credentials.get("expires_at"))
-            if expires_at is not None and expires_at - self._clock.now() > REFRESH_MARGIN:
+            expires_at = datetime.fromisoformat(credentials["expires_at"])
+            if expires_at - self._clock.now() > REFRESH_MARGIN:
                 return str(credentials["access_token"])
             tokens = self._token_request(
                 {
@@ -368,15 +364,6 @@ _CHECK_DETAILS = {
 
 def _refused_check(kind: ProviderFailureKind, cause: Cause) -> AccountAccessCheckFailed:
     return AccountAccessCheckFailed(_CHECK_DETAILS[kind], kind, cause)
-
-
-def _instant(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        return datetime.fromisoformat(value)
-    except ValueError:
-        return None
 
 
 def _text(value: object) -> str | None:

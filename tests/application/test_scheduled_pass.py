@@ -773,29 +773,6 @@ def test_later_user_transaction_failure_rolls_back_only_that_user(
     assert "private event content" not in caplog.text
 
 
-def test_plan_delivery_failure_does_not_escape_the_scheduled_pass(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    from calendar_sync.domain.plan_hold import PlanNotice, PlanNoticeKind
-
-    class BrokenDelivery:
-        def plan_changed(self, notice: PlanNotice) -> None:
-            raise RuntimeError("private SMTP password and owner@example.test")
-
-    services = ScheduledServices(
-        cast(SyncRuns, RecordingExecuteRule([])),
-        cast(RunHealth, RecordingHealth()),
-        plan_notices=BrokenDelivery(),
-    )
-    scheduled = ScheduledPass(
-        cast(InstallationUnitOfWorkFactory, None), lambda owner: services, FixedClock()
-    )
-    scheduled.send_plan_notice(USER, PlanNotice(PlanNoticeKind.RULES_HELD, 2, 1, 1, NOW))
-    assert "RuntimeError" in caplog.text
-    assert "private SMTP password" not in caplog.text
-    assert "owner@example.test" not in caplog.text
-
-
 def test_selected_user_reads_allowance_again_inside_settlement() -> None:
     from calendar_sync.application.operations.scheduled_plan_holds import ScheduledPlanHolds
     from calendar_sync.application.sync.locking import RuleLocks

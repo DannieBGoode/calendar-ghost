@@ -35,6 +35,7 @@ from calendar_sync.domain.services import (
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
 from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
+from tests.application.test_reconcile_now import RecordingFullPasses
 from tests.application.test_recurring_sync import _FailingExceptionListing
 from tests.fake_calendar import (
     FakeCalendars,
@@ -159,7 +160,7 @@ def _reconcile_now(
     factory: InMemoryUserUnitOfWorkFactory, calendars: FakeCalendars
 ) -> ReconcileNow:
     reconcile = reconcile_use_case(factory, calendars)
-    return ReconcileNow(sync_use_case(factory, calendars), reconcile)
+    return ReconcileNow(sync_use_case(factory, calendars), reconcile, RecordingFullPasses())
 
 
 def test_reconcile_now_names_its_pass_and_its_own_entries() -> None:

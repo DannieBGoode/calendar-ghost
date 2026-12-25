@@ -241,7 +241,7 @@ def _watched_reconcile_now(
         calendars.locks,
     )
 
-    return ReconcileNow(synchronize, reconcile, full_passes)
+    return ReconcileNow(synchronize, reconcile, full_passes or RecordingFullPasses())
 
 
 def test_reconcile_now_reports_one_reconciliation_from_its_start_naming_each_stage() -> None:
