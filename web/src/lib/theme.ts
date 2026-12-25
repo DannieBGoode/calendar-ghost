@@ -89,10 +89,8 @@ export function themeColor(theme: ResolvedTheme, palette: DarkPalette): string {
 export function applyTheme(
   theme: ResolvedTheme,
   palette: DarkPalette,
-  targetDocument: Document | undefined = typeof document === "undefined" ? undefined : document,
+  targetDocument: Document = document,
 ): void {
-  if (!targetDocument) return
-
   const root = targetDocument.documentElement
   root.dataset.theme = theme
   // Stylesheets apply the palette only under the dark theme.

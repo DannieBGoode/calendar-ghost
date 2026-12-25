@@ -12,13 +12,12 @@ import type { Catalog } from "./types"
 const I18nContext = createContext<I18n | null>(null)
 
 function browserLanguages(): readonly string[] {
-  if (typeof navigator === "undefined") return []
   // Some browsers report an empty list; `navigator.language` still names the UI language.
   if (navigator.languages.length) return navigator.languages
   return navigator.language ? [navigator.language] : []
 }
 
-const pseudoRequested = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("locale") === PSEUDO_LOCALE
+const pseudoRequested = () => new URLSearchParams(window.location.search).get("locale") === PSEUDO_LOCALE
 
 export function I18nProvider({ children, locales = LOCALES }: { children: ReactNode; locales?: readonly LocaleEntry[] }) {
   const tags = useMemo(() => locales.map((entry) => entry.tag), [locales])

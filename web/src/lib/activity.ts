@@ -7,12 +7,6 @@ import { capitalized, named, unnamed, type RuleNames } from "@/lib/activity-name
 import { ACTION_FALLBACK, REASONS, RULE_ACTIONS, type CopyKeys, type ReasonCopy } from "@/lib/activity-reasons"
 import { ApiError, type ActivityCategory, type AuditEntry, type RecordedEvent } from "@/lib/api"
 
-export type { RuleNames } from "@/lib/activity-names"
-export { changeListing } from "@/lib/activity-fields"
-export { eventCell, type EventCell } from "@/lib/activity-events"
-export { activityDayGroups, activityRows, groupRuns, type ActivityDayGroup } from "@/lib/activity-runs"
-export { formatClockTime, formatDay, formatEventTime, formatRunTime } from "@/lib/activity-time"
-
 // Decisions a source change can explain: an update, or a check that found nothing to write.
 const SOURCE_CHANGE_REASONS = new Set(["source_changed", "occurrence_changed", "projection_current", "occurrence_current"])
 

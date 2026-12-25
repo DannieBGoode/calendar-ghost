@@ -18,7 +18,8 @@ import {
   scopeSummary,
   tokenUsage,
 } from "@/lib/integrations"
-import { useIntegrationTokens, type CopyState, type IntegrationTokens } from "@/lib/use-integration-tokens"
+import type { CopyState } from "@/lib/use-copy-state"
+import { useIntegrationTokens, type IntegrationTokens } from "@/lib/use-integration-tokens"
 import { useNow } from "@/lib/use-now"
 import { useTokenLimitReason } from "@/lib/use-own-plan"
 

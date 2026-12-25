@@ -39,9 +39,6 @@ import { RegistrationSection } from "@/features/settings-registration"
 import { StorageSection } from "@/features/settings-storage"
 import { SettingsTabs } from "@/features/settings-tabs"
 
-export { OAuthReturnHelp } from "@/features/settings-oauth-return"
-export { IntegrationsSection } from "@/features/settings-integrations"
-
 /** Settings at one tab. Every tab waits for the calendar providers and the session. */
 export function SettingsPage({
   tab,

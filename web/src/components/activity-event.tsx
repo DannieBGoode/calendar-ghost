@@ -3,7 +3,8 @@ import { ArrowRight, Repeat } from "lucide-react"
 import { ChangeSign } from "@/components/change-sign"
 import { useI18n } from "@/i18n/provider"
 import type { MessageKey } from "@/i18n/types"
-import type { EventCell, Happened } from "@/lib/activity"
+import type { Happened } from "@/lib/activity"
+import type { EventCell } from "@/lib/activity-events"
 
 const SCOPE_LABELS: Record<"series" | "occurrence", MessageKey> = {
   series: "activity.event.scope.series",

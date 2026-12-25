@@ -41,8 +41,6 @@ import { usePreviewedStartRefusal, useRuleLimitNote } from "@/lib/use-own-plan"
 import { useRuleCommands, type RuleFeedback } from "@/lib/use-rule-commands"
 import { useRuleEndpoints, type RuleEndpoints } from "@/lib/use-rule-endpoints"
 
-export { RuleBuilder }
-
 const POLICY_SUMMARY_KEYS: Record<RulePolicyPayload["privacy_policy"], Record<"allDay" | "timedOnly", MessageKey>> = {
   busy_only: {
     allDay: "rules.list.policySummary.busyOnlyAllDay",

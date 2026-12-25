@@ -21,7 +21,8 @@ import { integrationExamples } from "@/lib/integrations"
 import type { OpenSettingsTab, SettingsTab } from "@/lib/navigation"
 import { click, jsonResponse, openAt, settle, typeInto } from "@/lib/page-testing"
 
-import { IntegrationsSection, SettingsPage } from "./settings"
+import { SettingsPage } from "./settings"
+import { IntegrationsSection } from "./settings-integrations"
 
 const REDIRECT_URI = "http://localhost:18000/api/v1/oauth/google/callback"
 

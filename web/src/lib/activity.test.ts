@@ -7,19 +7,11 @@ import { createI18n, type I18n } from "@/i18n/translator"
 import type { Catalog } from "@/i18n/types"
 
 import { ApiError } from "./api"
-import {
-  changeMark,
-  describeEntry,
-  entryInspection,
-  eventLookupFailure,
-  changeListing,
-  formatEventTime,
-  formatRunTime,
-  groupRuns,
-  whatHappened,
-  type RuleNames,
-} from "./activity"
-import { fieldChangeLines, fieldLabel } from "./activity-fields"
+import { changeMark, describeEntry, entryInspection, eventLookupFailure, whatHappened } from "./activity"
+import { changeListing, fieldChangeLines, fieldLabel } from "./activity-fields"
+import type { RuleNames } from "./activity-names"
+import { groupRuns } from "./activity-runs"
+import { formatEventTime, formatRunTime } from "./activity-time"
 import { activityStateFromSearch } from "./activity-location"
 import type { AuditEntry } from "./api"
 

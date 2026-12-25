@@ -65,9 +65,7 @@ export function recordAuthorizationStart(
   } catch {
     // Without storage the page just offers its quiet help instead of the pending step.
   }
-  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-    window.dispatchEvent(new Event(AUTHORIZATION_STARTED_EVENT))
-  }
+  window.dispatchEvent(new Event(AUTHORIZATION_STARTED_EVENT))
 }
 
 /** Calls `listener` each time a connection starts in this tab; returns how to stop. */

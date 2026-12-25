@@ -15,8 +15,6 @@ import {
   type SharedProblem,
 } from "@/lib/operator-overview"
 
-export type { OwnPage }
-
 type Status = UserOverview["status"]
 type StatusRule = Status["rules"][number]
 

@@ -7,13 +7,9 @@ import { ChangeSign } from "@/components/change-sign"
 import { RuleStatusBadge } from "@/components/rule-commands"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useI18n } from "@/i18n/provider"
-import {
-  eventCell,
-  formatClockTime,
-  formatRunTime,
-  whatHappened,
-  type Happened,
-} from "@/lib/activity"
+import { whatHappened, type Happened } from "@/lib/activity"
+import { eventCell } from "@/lib/activity-events"
+import { formatClockTime, formatRunTime } from "@/lib/activity-time"
 import { activitySearch } from "@/lib/activity-location"
 import { api, type RecentChange, type RuleSummary } from "@/lib/api"
 import {

@@ -7,8 +7,6 @@ import { tokenScopes } from "@/lib/integrations"
 import { useCopyState } from "@/lib/use-copy-state"
 import { OWN_PLAN_QUERY } from "@/lib/use-own-plan"
 
-export type { CopyState } from "@/lib/use-copy-state"
-
 /** The Integration Tokens list, the token issued this visit, and the commands that issue or revoke one. */
 export function useIntegrationTokens() {
   const { t } = useI18n()
