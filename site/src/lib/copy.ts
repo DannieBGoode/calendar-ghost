@@ -4,7 +4,7 @@ export type CopyResult = "copied" | "selected"
 
 export async function copyOrSelect(element: Element): Promise<CopyResult> {
   try {
-    await navigator.clipboard.writeText(element.textContent ?? "")
+    await navigator.clipboard.writeText(element.textContent)
     return "copied"
   } catch {
     const range = document.createRange()

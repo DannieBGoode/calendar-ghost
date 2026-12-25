@@ -12,7 +12,7 @@ const LOOP = /^hc-/
 /** Starts the diagram's loop over from the top of a cycle. Only the clock moves: whether it plays
  * stays with CSS (`data-playing`, `data-offscreen`). */
 export function replayLoop(figure: Element): void {
-  for (const animation of figure.getAnimations?.({ subtree: true }) ?? []) {
+  for (const animation of figure.getAnimations({ subtree: true })) {
     if (LOOP.test((animation as CSSAnimation).animationName ?? "")) animation.currentTime = 0
   }
 }
@@ -48,7 +48,6 @@ export function HubControls({ m }: Props) {
     const root = figure()
     if (!root) return
     root.toggleAttribute("data-enhanced", true)
-    if (typeof IntersectionObserver === "undefined") return
     const observer = new IntersectionObserver(([entry]) => setOffscreen(!entry?.isIntersecting))
     observer.observe(root)
     return () => observer.disconnect()

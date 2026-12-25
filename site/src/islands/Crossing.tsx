@@ -157,7 +157,7 @@ export function Crossing({
 
   useLayoutEffect(() => {
     // Read directly: the hook reports false until its own effect has run.
-    if (typeof matchMedia === "function" && matchMedia(REDUCED_MOTION_QUERY).matches) setRun("rested")
+    if (matchMedia(REDUCED_MOTION_QUERY).matches) setRun("rested")
     else setRun("ready")
   }, [])
   useEffect(() => {
