@@ -57,6 +57,7 @@ UNANSWERED = (
     IncompleteRead(b""),
     httplib2.ServerNotFoundError("unable to find the server"),
     httplib2.FailedToDecompressContent("not gzip", GoogleResponse(200, {}), b""),
+    UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
 )
 
 

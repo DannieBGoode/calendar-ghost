@@ -343,11 +343,9 @@ def _account_address(me: Mapping[str, object], id_token: object) -> str | None:
 def _token_failure_kind(error: TokenRefusal) -> ProviderFailureKind:
     """A refresh Microsoft could not answer, or throttled, is temporary; any other refusal
     needs reauthorization."""
-    if error.status is None or error.status >= 500 or error.status == 429:
-        return ProviderFailureKind.TEMPORARY
-    if error.error == "temporarily_unavailable":
-        return ProviderFailureKind.TEMPORARY
-    return ProviderFailureKind.AUTHENTICATION
+    if error.ends_access:
+        return ProviderFailureKind.AUTHENTICATION
+    return ProviderFailureKind.TEMPORARY
 
 
 def _graph_failure_kind(error: GraphRefusal) -> ProviderFailureKind:

@@ -282,7 +282,11 @@ class FakeGraphEvents:
         # Outlook changes the master when one of its occurrences changes (ADR 0034, item 2).
         self._touch(series)
         self._changed(mailbox, calendar, event_id, series=series.id)
-        return httpx.Response(200, json=self._instance(series, day, expand=False))
+        # The answer to a write selects nothing, and Graph then leaves the original start out, as
+        # the recorded `instances` answer shows.
+        answer = self._instance(series, day, expand=False)
+        del answer["originalStart"]
+        return httpx.Response(200, json=answer)
 
     def _delete(self, mailbox: str, calendar: str, event_id: str) -> httpx.Response:
         event = self._event(mailbox, calendar, event_id)

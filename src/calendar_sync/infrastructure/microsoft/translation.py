@@ -320,8 +320,8 @@ def _occurrence(item: Mapping[str, object], series_zone: str | None) -> Occurren
     series = item.get("seriesMasterId")
     original = item.get("originalStart")
     if not isinstance(series, str) or not isinstance(original, str):
-        # Its series would miss it and read it as cancelled, though it takes place.
-        raise GraphTranslationError("Graph occurrence is missing its series or original start")
+        # Graph leaves the original start out of an answer nothing was selected for, as to a write.
+        return None
     moment = _moment(original)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)

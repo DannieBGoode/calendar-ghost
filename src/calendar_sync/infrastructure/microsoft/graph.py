@@ -67,6 +67,14 @@ class TokenRefusal(Exception):
     retry_after: str | None = None
     """How long a throttled request should wait, as Microsoft's `Retry-After` header says."""
 
+    @property
+    def ends_access(self) -> bool:
+        """Whether only a person can restore the access. An answer that names no OAuth error, as a
+        proxy's page or an outage's, refused nothing, and "temporarily_unavailable" asks to retry
+        the request."""
+        answered = self.status is not None and self.status < 500 and self.status != 429
+        return answered and self.error not in {None, "temporarily_unavailable"}
+
     def __str__(self) -> str:
         return f"Microsoft refused the token request: {self.error or self.status or 'no answer'}"
 

@@ -102,9 +102,6 @@ UNREADABLE = "private-marker"
         {"end": {"dateTime": UNREADABLE, "timeZone": "UTC"}},
         {"isAllDay": True, "start": {"dateTime": UNREADABLE, "timeZone": "UTC"}},
         {"type": "occurrence", "seriesMasterId": "series-1", "originalStart": UNREADABLE},
-        # Without these, its series would infer that a live occurrence was cancelled.
-        {"type": "occurrence", "seriesMasterId": "series-1"},
-        {"type": "exception", "originalStart": "2026-10-12T09:00:00Z"},
         {"type": "seriesMaster", "recurrence": weekly(startDate=UNREADABLE)},
         {"type": "seriesMaster", "recurrence": weekly(startDate=None)},
         {"type": "seriesMaster", "recurrence": weekly(type="endDate", endDate=UNREADABLE)},
@@ -120,8 +117,6 @@ UNREADABLE = "private-marker"
         "end",
         "all-day",
         "original start",
-        "no original start",
-        "no series",
         "series start",
         "no series start",
         "series end",

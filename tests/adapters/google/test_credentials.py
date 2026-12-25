@@ -280,6 +280,9 @@ TRY_AGAIN = (ProviderFailureKind.TEMPORARY, Cause.TEMPORARY)
         # Google's front end answers for a token endpoint that is down.
         (502, b"<html>Bad gateway</html>", TRY_AGAIN),
         (502, b"", TRY_AGAIN),
+        # Text whose first word could be taken for a code.
+        (502, b"Error: Server Error", TRY_AGAIN),
+        (403, b"Forbidden", TRY_AGAIN),
         (502, b'{"error": {"code": 502, "status": "UNAVAILABLE"}}', TRY_AGAIN),
         (200, b"<html>Sign in to the network</html>", TRY_AGAIN),
         (200, b"[]", TRY_AGAIN),

@@ -106,6 +106,8 @@ RESYNC_CODES = frozenset({"syncStateNotFound", "resyncRequired"})
 CROSSING_NEIGHBOURS = "ErrorOccurrenceCrossingBoundary"
 # A conditional write refused because the event changed since it was read.
 PRECONDITION_FAILED = 412
+# What a listed occurrence must say of itself, so its series can tell which of its own it is.
+NAMES_AN_OCCURRENCE = ("type", "seriesMasterId", "originalStart")
 
 
 class AccessTokens(Protocol):
@@ -659,6 +661,9 @@ class OutlookCalendarProvider:
             )
             for count, page in enumerate(pages, start=1):
                 for each in items_of(page):
+                    if not all(isinstance(each.get(name), str) for name in NAMES_AN_OCCURRENCE):
+                        # Its series would miss it and read it as cancelled, though it takes place.
+                        raise GraphTranslationError("Graph listed an occurrence it did not name")
                     # An occurrence across two windows' boundary is listed by both.
                     event = to_domain_event(each, series.calendar, series_zone=zone)
                     found[event.reference] = event
@@ -871,8 +876,7 @@ def _kind(error: GraphRefusal | TokenRefusal) -> ProviderFailureKind:
         if error.status == 429:
             # Throttled; the grant still holds.
             return ProviderFailureKind.RATE_LIMIT
-        temporary = error.status is None or error.status >= 500
-        if temporary or error.error == "temporarily_unavailable":
+        if not error.ends_access:
             return ProviderFailureKind.TEMPORARY
         return ProviderFailureKind.AUTHENTICATION
     status = error.status

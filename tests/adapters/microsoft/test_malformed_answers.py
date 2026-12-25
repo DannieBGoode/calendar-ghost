@@ -124,6 +124,33 @@ def test_occurrences_answered_without_a_list_never_prove_one_cancelled(
     assert failed.value.kind is ProviderFailureKind.TEMPORARY
 
 
+@pytest.mark.parametrize("missing", ["type", "seriesMasterId", "originalStart"])
+def test_an_occurrence_listed_without_its_name_never_reads_as_cancelled(missing: str) -> None:
+    """Its series would find none at that start, though the occurrence takes place."""
+    provider, graph = outlook()
+    series = _weekly_series(graph)
+    serve = graph.handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        answer = serve(request)
+        if not request.url.path.endswith("/instances"):
+            return answer
+        page = answer.json()
+        for each in page["value"]:
+            del each[missing]
+        return httpx.Response(200, json=page)
+
+    graph.handle = handle  # type: ignore[method-assign]
+
+    for read in (
+        lambda: provider.get_occurrence(series, MONDAY),
+        lambda: provider.changes(SOURCE, None, NOW),
+    ):
+        with pytest.raises(ProviderFailure) as failed:
+            read()
+        assert _unreadable(failed.value)
+
+
 def test_an_event_answered_without_a_json_body_fails_for_now() -> None:
     provider, graph = outlook()
     series = _weekly_series(graph)

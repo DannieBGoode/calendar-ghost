@@ -2,6 +2,7 @@
 found by the pattern, changes followed incrementally, writes that email nobody, and refusals
 translated without Microsoft's words (ADR 0034)."""
 
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -536,22 +537,45 @@ def test_a_rate_limit_waits_as_long_as_microsoft_asks() -> None:
     assert (raised.value.retryable, raised.value.retry_after_seconds) == (True, 7)
 
 
-class ThrottledTokens:
-    """The token endpoint throttles every refresh, as Microsoft's identity platform may."""
+@dataclass
+class RefusedTokens:
+    """The token endpoint gives every refresh the same answer."""
+
+    answer: httpx.Response
 
     def access_token(self, account_id: object) -> str:
-        raise token_refusal(httpx.Response(429, headers={"Retry-After": "7"}, json={}))
+        raise token_refusal(self.answer)
 
 
-def test_a_throttled_token_refresh_waits_and_never_asks_to_reauthorize() -> None:
+@pytest.mark.parametrize(
+    ("answer", "kind", "retry_after"),
+    [
+        # Throttled, as Microsoft's identity platform may.
+        (
+            httpx.Response(429, headers={"Retry-After": "7"}, json={}),
+            ProviderFailureKind.RATE_LIMIT,
+            7,
+        ),
+        # A proxy's page, which names no OAuth error.
+        (
+            httpx.Response(403, content=b"<html>Forbidden</html>"),
+            ProviderFailureKind.TEMPORARY,
+            None,
+        ),
+    ],
+)
+def test_a_token_refresh_microsoft_did_not_refuse_waits_and_never_asks_to_reauthorize(
+    answer: httpx.Response, kind: ProviderFailureKind, retry_after: int | None
+) -> None:
     graph = FakeMicrosoftGraph()
-    provider = OutlookCalendarProvider(ThrottledTokens(), GraphHttp(graph.client()), SystemClock())
+    tokens = RefusedTokens(answer)
+    provider = OutlookCalendarProvider(tokens, GraphHttp(graph.client()), SystemClock())
 
     with pytest.raises(ProviderFailure) as raised:
         provider.get_event(_ref("anything"))
 
-    assert raised.value.kind is ProviderFailureKind.RATE_LIMIT
-    assert raised.value.retry_after_seconds == 7
+    assert raised.value.kind is kind
+    assert raised.value.retry_after_seconds == retry_after
 
 
 def test_every_call_is_tallied_for_outlook_by_its_operation_alone() -> None:

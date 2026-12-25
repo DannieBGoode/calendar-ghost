@@ -91,6 +91,14 @@ def test_no_answer_at_all_is_temporary() -> None:
     assert cause_of(TokenRefusal(None)) is Cause.TEMPORARY
 
 
+@pytest.mark.parametrize("status", [302, 403, 404, 408, 502])
+def test_a_token_answer_that_names_no_oauth_error_refused_nothing(status: int) -> None:
+    refusal = TokenRefusal(status)
+
+    assert cause_of(refusal) is Cause.TEMPORARY
+    assert not refusal.ends_access
+
+
 def test_a_throttled_token_request_is_a_rate_limit() -> None:
     assert cause_of(TokenRefusal(429)) is Cause.RATE_LIMITED
 

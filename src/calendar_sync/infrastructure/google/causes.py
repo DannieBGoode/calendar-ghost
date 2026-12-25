@@ -65,8 +65,9 @@ class UnusableAnswer(Exception):
 
 
 # How httplib2 ends a request that got no whole answer: a timeout, a dropped or refused connection,
-# a TLS failure, a name that does not resolve, or an answer cut short or that does not decompress.
-_UNANSWERED = (OSError, HTTPException, HttpLib2Error, UnusableAnswer)
+# a TLS failure, a name that does not resolve, or an answer cut short, that does not decompress, or
+# that is no text.
+_UNANSWERED = (OSError, HTTPException, HttpLib2Error, UnicodeDecodeError, UnusableAnswer)
 
 
 def unanswered(error: Exception) -> bool:
@@ -162,8 +163,9 @@ def _refresh_cause(error: RefreshError) -> Cause:
 
 
 def _token_error(error: RefreshError) -> str | None:
-    """The token endpoint's `error` field. google-auth passes its answer as the second argument,
-    or only "error: description" as the first, so the code is the text before any colon."""
+    """The token endpoint's `error` field. google-auth passes its answer as the second argument.
+    A lone first argument is google-auth's own sentence or a body that is no JSON, whose first word
+    can look like a code, so only a code known to end the access counts there."""
     answer = error.args[1] if len(error.args) > 1 else None
     if isinstance(answer, Mapping) and isinstance(answer.get("error"), str):
         return str(answer["error"])
@@ -173,7 +175,7 @@ def _token_error(error: RefreshError) -> str | None:
     if first.startswith(_REAUTHENTICATION):
         return "invalid_grant"
     code = first.split(":", 1)[0].strip()
-    return code if _LOGGABLE_REASON.fullmatch(code) else None
+    return code if code in REVOKED_GRANT_ERRORS | CLIENT_ERRORS else None
 
 
 def _log_unrecognized(reason: str | None, status: int | None) -> None:

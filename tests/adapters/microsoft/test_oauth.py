@@ -442,6 +442,8 @@ def test_an_access_check_counts_calendars_and_writable_ones(installation: Instal
         (token_error("temporarily_unavailable", 0, status=503), ProviderFailureKind.TEMPORARY),
         # Throttled: the grant still holds, so the check is only retried later.
         (Refusal(429, {}, {"Retry-After": "7"}), ProviderFailureKind.TEMPORARY),
+        # No OAuth error, so it is not Microsoft's refusal of the grant.
+        (Refusal(403, {}, {}), ProviderFailureKind.TEMPORARY),
     ],
 )
 def test_an_access_check_whose_refresh_is_refused_says_how(

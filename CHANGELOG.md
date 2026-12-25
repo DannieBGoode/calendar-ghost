@@ -178,8 +178,9 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
   Logs that earlier releases wrote can still hold them, so purge the log files in **Settings →
   Administration → Storage** and recreate the container after updating.
 - A Google sign-in server outage, a rate limit, a used-up quota, or one calendar an account may not
-  read no longer counts as that account's lost access. Before, each could stop all of its rules and
-  ask its owner to reauthorize. An answer that is no JSON is retried instead of stopping the rule.
+  read no longer counts as that account's lost access, nor does an answer from Microsoft's that
+  names no reason. Before, each could stop all of the account's rules and ask its owner to
+  reauthorize. An answer that is no JSON is retried instead of stopping the rule.
 - Connecting a Google account while the Calendar API is disabled or limiting requests no longer says
   that the person refused the calendar permission.
 - An error inside Calendar Ghost, such as a locked database, reads "Local synchronization
