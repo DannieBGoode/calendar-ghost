@@ -50,6 +50,16 @@ class RecentSchedulerHeartbeat:
         )
 
 
+@dataclass
+class MovableClock:
+    """A clock that stands still until the test moves it."""
+
+    moment: datetime = NOW
+
+    def now(self) -> datetime:
+        return self.moment
+
+
 def endpoint(account: str, calendar: str) -> CalendarEndpoint:
     return CalendarEndpoint(ConnectedAccountId(account), CalendarId(calendar))
 

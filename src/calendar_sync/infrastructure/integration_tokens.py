@@ -22,6 +22,7 @@ from calendar_sync.application.shared.ports import Clock, IdGenerator
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.plans import LimitedResource, require_room
 from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.sqlite.shared import optional_time
 from calendar_sync.infrastructure.security import token_hash
 
 logger = logging.getLogger(__name__)
@@ -176,11 +177,7 @@ def _summary(row: sqlite3.Row) -> IntegrationTokenSummary:
         name=str(row["name"]),
         scopes=frozenset(IntegrationTokenScope(scope) for scope in str(row["scopes"]).split()),
         created_at=datetime.fromisoformat(str(row["created_at"])),
-        last_used_at=_time(row["last_used_at"]),
-        revoked_at=_time(row["revoked_at"]),
+        last_used_at=optional_time(row["last_used_at"]),
+        revoked_at=optional_time(row["revoked_at"]),
         owner=UserId(str(row["user_id"])),
     )
-
-
-def _time(value: object) -> datetime | None:
-    return datetime.fromisoformat(str(value)) if value is not None else None

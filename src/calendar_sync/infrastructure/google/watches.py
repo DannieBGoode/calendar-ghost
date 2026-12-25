@@ -35,12 +35,11 @@ from calendar_sync.application.sync.watch_ports import (
 from calendar_sync.domain.model import CalendarEndpoint, CalendarId, ConnectedAccountId
 from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.watches import WatchRegistration, WatchRegistrationId, WatchScope
-from calendar_sync.infrastructure.google.causes import http_reasons
+from calendar_sync.infrastructure.google.causes import http_reasons, status_code
 from calendar_sync.infrastructure.google.provider import (
     GoogleServiceFactory,
     google_failure,
     send,
-    status_code,
 )
 from calendar_sync.infrastructure.watch_failures import (
     ACCOUNT_UNAVAILABLE,

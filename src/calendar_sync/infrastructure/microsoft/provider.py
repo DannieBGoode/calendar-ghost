@@ -10,7 +10,6 @@ give its exceptions, including occurrences Outlook cancelled, which it no longer
 from __future__ import annotations
 
 import json
-import threading
 import time
 from collections import deque
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
@@ -76,6 +75,7 @@ from calendar_sync.infrastructure.microsoft.translation import (
     transaction_id,
     unchanged_since,
 )
+from calendar_sync.infrastructure.provider_calls import CredentialReads
 from calendar_sync.infrastructure.retry_after import retry_after_seconds
 
 # A delta round only tells what changed; its window is kept small, since changes outside it still
@@ -150,8 +150,7 @@ class OutlookCalendarProvider:
         self._tokens = tokens
         self._graph = replace(graph, timer=timer)
         self._clock = clock
-        # When this thread last read each account's credentials, for the failures they meet.
-        self._credentials_read = threading.local()
+        self._credentials_read = CredentialReads()
 
     # Change feeds ---------------------------------------------------------------------------
 
@@ -337,16 +336,9 @@ class OutlookCalendarProvider:
         event carrying the key is never told apart."""
         with self._refusals(destination.connected_account_id):
             query = {"$filter": property_filter(OPERATION_PROPERTY, operation_key), "$top": "2"}
-            token = self._token(destination.connected_account_id)
             found = [
                 item
-                for page in self._graph.pages(
-                    "events.list",
-                    f"{_calendar_path(destination)}/events",
-                    token,
-                    params={"$select": SELECT, "$expand": EXPAND, **query},
-                )
-                for item in items_of(page)
+                for item in self._events(destination, query)
                 if item.get("isCancelled") is not True
             ]
             if len(found) > 1:
@@ -399,11 +391,7 @@ class OutlookCalendarProvider:
         def read() -> tuple[CalendarEvent, Json]:
             existing = self.get_event(destination)
             if existing is None or not _owned(existing.managed_origin, rule_id, source):
-                raise ProjectionOwnershipMismatch(
-                    "Outlook event does not carry compatible ownership metadata",
-                    provider=ProviderKind.OUTLOOK,
-                    provider_label=MICROSOFT.calendar_name,
-                )
+                raise _mismatch("Outlook event does not carry compatible ownership metadata")
             _refuse_guests(existing)
             self._refuse_exception_guests(existing)
             body = projection_body(projection, rule_id, source, operation_key)
@@ -426,11 +414,7 @@ class OutlookCalendarProvider:
         if existing is None or existing.status is EventStatus.CANCELLED:
             return
         if not _owned(existing.managed_origin, rule_id, source):
-            raise ProjectionOwnershipMismatch(
-                "Outlook event does not carry compatible ownership metadata",
-                provider=ProviderKind.OUTLOOK,
-                provider_label=MICROSOFT.calendar_name,
-            )
+            raise _mismatch("Outlook event does not carry compatible ownership metadata")
         _refuse_guests(existing)
         self._refuse_exception_guests(existing)
         self._delete(existing)
@@ -805,10 +789,7 @@ class OutlookCalendarProvider:
     def _token(self, account: ConnectedAccountId) -> str:
         """The account's access token, as it is now; when it was read names which credentials
         a refusal refused."""
-        read: dict[ConnectedAccountId, datetime] = self._credentials_read.__dict__.setdefault(
-            "at", {}
-        )
-        read[account] = self._clock.now()
+        self._credentials_read.record(account, self._clock.now())
         return self._tokens.access_token(account)
 
     def _refusals(self, account: ConnectedAccountId, *, event_scoped: bool = False) -> _Refusals:
@@ -823,9 +804,9 @@ class OutlookCalendarProvider:
         event_scoped: bool,
     ) -> ProviderFailure:
         now = self._clock.now()
-        read: dict[ConnectedAccountId, datetime] = self._credentials_read.__dict__.get("at", {})
+        attempted_at = self._credentials_read.last(account, default=now)
         return refusal_failure(
-            error, account, attempted_at=read.get(account, now), now=now, event_scoped=event_scoped
+            error, account, attempted_at=attempted_at, now=now, event_scoped=event_scoped
         )
 
     @staticmethod

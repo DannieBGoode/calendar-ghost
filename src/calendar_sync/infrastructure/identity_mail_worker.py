@@ -4,6 +4,7 @@ import asyncio
 import logging
 import threading
 from collections import OrderedDict, deque
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import suppress
 from datetime import datetime, timedelta
@@ -87,9 +88,7 @@ class IdentityMailWorker:
             self._pending.append(test)
             self._active[test.actor] = EmailTestState.QUEUED
             self._finished.pop(test.actor, None)
-            assert self._loop is not None
-            assert self._wake is not None
-            self._loop.call_soon_threadsafe(self._wake.set)
+            self._wake_worker()
             return True
 
     def state(self, actor: UserId) -> EmailTestState:
@@ -105,9 +104,7 @@ class IdentityMailWorker:
             if not self._running or self._reset_delivery is None or len(self._resets) >= 50:
                 return False
             self._resets.append(request)
-            assert self._loop is not None
-            assert self._wake is not None
-            self._loop.call_soon_threadsafe(self._wake.set)
+            self._wake_worker()
             return True
 
     def submit_registration(self, request: RegistrationEmailRequest) -> bool:
@@ -120,9 +117,7 @@ class IdentityMailWorker:
             ):
                 return False
             self._registrations_pending.append(request)
-            assert self._loop is not None
-            assert self._wake is not None
-            self._loop.call_soon_threadsafe(self._wake.set)
+            self._wake_worker()
             return True
 
     def submit_change(self, request: EmailChangeMailRequest) -> bool:
@@ -141,10 +136,14 @@ class IdentityMailWorker:
             ):
                 return False
             self._pending.append(request)
-            assert self._loop is not None
-            assert self._wake is not None
-            self._loop.call_soon_threadsafe(self._wake.set)
+            self._wake_worker()
             return True
+
+    def _wake_worker(self) -> None:
+        """Called with the lock held, once a request is queued for the running worker."""
+        assert self._loop is not None
+        assert self._wake is not None
+        self._loop.call_soon_threadsafe(self._wake.set)
 
     def stop(self) -> None:
         """Close admission before cancellation; in-flight SMTP has no persistence authority."""
@@ -182,13 +181,19 @@ class IdentityMailWorker:
                         with suppress(TimeoutError):
                             await asyncio.wait_for(wake.wait(), timeout=3600)
                 elif isinstance(request, ResetEmailRequest):
-                    await self._deliver_reset(request)
+                    await self._deliver_with(
+                        self._send_reset, request, "Identity password reset email failed"
+                    )
                 elif isinstance(request, RegistrationEmailRequest):
-                    await self._deliver_registration(request)
+                    await self._deliver_with(
+                        self._send_registration, request, "Identity registration email failed"
+                    )
                 elif isinstance(request, EmailTest):
                     await self._deliver(request)
                 else:
-                    await self._deliver_change(request)
+                    await self._deliver_with(
+                        self._send_change, request, "Identity email change delivery failed"
+                    )
         finally:
             self.stop()
             with self._lock:
@@ -243,62 +248,46 @@ class IdentityMailWorker:
                 self._finished[test.actor] = (state, self._clock.now())
                 self._expire()
 
-    async def _deliver_reset(self, request: ResetEmailRequest) -> None:
+    async def _deliver_with[R](
+        self, send: Callable[[R, int], None], request: R, failure: str
+    ) -> None:
+        """Send `request` on the mail thread. `failure` is the whole log line, so diagnostics stay
+        independent of recipients, credentials, and exception text."""
         with self._lock:
             if not self._running:
                 return
-            generation = self._generation
-            self._send = self._executor.submit(self._send_reset, request, generation)
+            self._send = self._executor.submit(send, request, self._generation)
         try:
             await asyncio.shield(asyncio.wrap_future(self._send))
         except Exception:
-            logger.warning("Identity password reset email failed")
+            logger.warning(failure)
+
+    def _current(self, generation: int) -> bool:
+        """Whether the worker still runs as it did when a send of `generation` was admitted."""
+        with self._lock:
+            return self._running and self._generation == generation
 
     def _send_reset(self, request: ResetEmailRequest, generation: int) -> None:
         assert self._reset_delivery is not None
-        with self._lock:
-            if not self._running or self._generation != generation:
-                return
+        if not self._current(generation):
+            return
         prepared = self._reset_delivery.prepare(request)
-        with self._lock:
-            if not self._running or self._generation != generation:
-                return
+        if not self._current(generation):
+            return
         if prepared is not None:
             self._reset_delivery.send(prepared)
-
-    async def _deliver_registration(self, request: RegistrationEmailRequest) -> None:
-        with self._lock:
-            if not self._running:
-                return
-            self._send = self._executor.submit(self._send_registration, request, self._generation)
-        try:
-            await asyncio.shield(asyncio.wrap_future(self._send))
-        except Exception:
-            logger.warning("Identity registration email failed")
 
     def _send_registration(self, request: RegistrationEmailRequest, generation: int) -> None:
         assert self._registrations is not None
         assert self._registrations.delivery is not None
         delivery = self._registrations.delivery
-        with self._lock:
-            if not self._running or self._generation != generation:
-                return
+        if not self._current(generation):
+            return
         prepared = delivery.prepare(request)
-        with self._lock:
-            if not self._running or self._generation != generation:
-                return
+        if not self._current(generation):
+            return
         if prepared is not None:
             delivery.send(prepared)
-
-    async def _deliver_change(self, request: EmailChangeMailRequest | EmailChangedNotice) -> None:
-        with self._lock:
-            if not self._running:
-                return
-            self._send = self._executor.submit(self._send_change, request, self._generation)
-        try:
-            await asyncio.shield(asyncio.wrap_future(self._send))
-        except Exception:
-            logger.warning("Identity email change delivery failed")
 
     def _send_change(
         self, request: EmailChangeMailRequest | EmailChangedNotice, generation: int
@@ -306,15 +295,13 @@ class IdentityMailWorker:
         assert self._email_changes is not None
         assert self._email_changes.delivery is not None
         delivery = self._email_changes.delivery
-        with self._lock:
-            if not self._running or self._generation != generation:
-                return
+        if not self._current(generation):
+            return
         prepared = (
             delivery.prepare(request) if isinstance(request, EmailChangeMailRequest) else None
         )
-        with self._lock:
-            if not self._running or self._generation != generation:
-                return
+        if not self._current(generation):
+            return
         if isinstance(request, EmailChangedNotice):
             delivery.notice(request)
         elif prepared is not None:

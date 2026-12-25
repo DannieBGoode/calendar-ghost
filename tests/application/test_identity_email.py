@@ -1,7 +1,6 @@
 """Identity email admission and delivery never confuse queuing with readiness."""
 
 from dataclasses import replace
-from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -25,13 +24,9 @@ from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.container import build_adapters
 from calendar_sync.domain.access import Role, UserState
 from tests.adapters.test_users_store import FIRST
+from tests.fake_calendar import FixedClock
 from tests.helpers import NOW
 from tests.identity_email_fakes import MemoryIdentityEmailTests
-
-
-class FixedClock:
-    def now(self) -> datetime:
-        return NOW
 
 
 class Queue:

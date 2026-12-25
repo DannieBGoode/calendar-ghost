@@ -66,6 +66,13 @@ def unanswered(error: Exception) -> bool:
     return isinstance(error, _UNANSWERED)
 
 
+def status_code(error: Exception) -> int | None:
+    """The HTTP status of a Calendar API answer; none when Google never answered."""
+    response = getattr(error, "resp", None)
+    status = getattr(response, "status", None)
+    return int(status) if isinstance(status, int) else None
+
+
 def http_reasons(error: Exception) -> frozenset[str]:
     """The reason codes of a Calendar API answer; none when its body is not Google's JSON."""
     payload = _json(getattr(error, "content", b""))

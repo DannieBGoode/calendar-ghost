@@ -5,10 +5,10 @@ import sqlite3
 from typing import Literal
 
 from calendar_sync.application.identity.reset_admission import ResetBoundary
+from calendar_sync.infrastructure.identity_front_gate import LIMITS
 
 HOUR = 3600
 QUARTER_HOUR = 900
-LIMITS: dict[ResetBoundary, int] = {"request": 20, "invalid-token": 20, "completion": 10}
 Table = Literal["reset_request_attempts", "registration_request_attempts"]
 Query = Literal["global", "email", "pair", "network"]
 _ALLOWANCE_QUERIES: dict[Query, str] = {
@@ -36,7 +36,12 @@ def allowance_wait(
         _ALLOWANCE_QUERIES[query].replace("reset_request_attempts", table),
         (*keys, now - window, limit - 1),
     ).fetchone()
-    return max(1, math.ceil(float(row[0]) + window - now)) if row else 0
+    return window_wait(row, now, window)
+
+
+def window_wait(oldest: sqlite3.Row | None, now: float, window: int) -> int:
+    """Whole seconds until the attempt that fills an allowance leaves its window; 0 without one."""
+    return max(1, math.ceil(float(oldest[0]) + window - now)) if oldest else 0
 
 
 def network_wait(

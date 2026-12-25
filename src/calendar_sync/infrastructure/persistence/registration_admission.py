@@ -15,7 +15,10 @@ from calendar_sync.application.identity.reset_admission import ResetBoundary, Re
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import email_address
 from calendar_sync.infrastructure.identity_front_gate import MemoryIdentityFrontGate, client_network
-from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    sqlite_failures_as,
+    transaction,
+)
 from calendar_sync.infrastructure.persistence.identity_admission_counters import (
     HOUR,
     allowance_wait,
@@ -110,11 +113,11 @@ class SqliteRegistrationAdmission:
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
-        try:
-            with transaction(self._database, timeout=0.1) as connection:
-                yield connection
-        except sqlite3.Error:
-            raise RegistrationStorageUnavailable from None
+        with (
+            sqlite_failures_as(RegistrationStorageUnavailable),
+            transaction(self._database, timeout=0.1) as connection,
+        ):
+            yield connection
 
     def purge(self, before: datetime, limit: int) -> int:
         if limit <= 0:

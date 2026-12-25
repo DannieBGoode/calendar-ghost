@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import base64
 import hashlib
 import json
@@ -10,7 +12,11 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from oauthlib.oauth2 import WebApplicationClient  # type: ignore[import-untyped]
 
-from calendar_sync.application.sync.account_ports import CalendarAccess, DiscoveredCalendar
+from calendar_sync.application.sync.account_ports import (
+    AccountAccess,
+    CalendarAccess,
+    DiscoveredCalendar,
+)
 from calendar_sync.application.sync.errors import (
     AccountAccessCheckFailed,
     AuthorizationFailed,
@@ -36,6 +42,7 @@ from tests.users import OTHER_USER, USER, add_user
 
 DEFAULT_REDIRECT_URI = "http://localhost:8000/api/v1/oauth/google/callback"
 UNCONFIGURED_CLIENT = OAuthClientConfig("", "", DEFAULT_REDIRECT_URI)
+PERSONAL = {"id": "person@example.test", "summary": "Personal", "primary": True}
 
 
 def _oauth(
@@ -48,13 +55,54 @@ def _oauth(
     return GoogleOAuthService(client, store, SqliteAuthorizationStates(database), master_key)
 
 
-def test_oauth_completion_refuses_a_user_who_did_not_begin_the_flow(tmp_path: Path) -> None:
+def _installed(tmp_path: Path) -> tuple[Path, SqliteConnectedAccountStore, GoogleOAuthService]:
+    """An installation with one User, no Connected Account, and Google's OAuth service."""
     database = tmp_path / "test.db"
     initialize_database(database)
     store = SqliteConnectedAccountStore(database, CredentialCipher(CredentialCipher.generate_key()))
     add_user(database)
+    return database, store, _oauth(database, store)
+
+
+class StubGoogleCalendar:
+    """Google Calendar, answering its calendar list with `items` or with `refusal`."""
+
+    def __init__(self, *items: dict[str, Any], refusal: Exception | None = None) -> None:
+        self._items = items
+        self._refusal = refusal
+
+    def calendarList(self) -> StubGoogleCalendar:
+        return self
+
+    def list(self, *, pageToken: str | None = None) -> StubGoogleCalendar:
+        assert pageToken is None
+        return self
+
+    def execute(self) -> dict[str, Any]:
+        if self._refusal is not None:
+            raise self._refusal
+        return {"items": list(self._items)}
+
+
+def _google_is(monkeypatch: pytest.MonkeyPatch, google: StubGoogleCalendar) -> None:
+    monkeypatch.setattr(
+        "calendar_sync.infrastructure.google.oauth.build", lambda *args, **kwargs: google
+    )
+
+
+def _access_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, google: StubGoogleCalendar
+) -> AccountAccess:
+    """Verify the access of an account whose credentials Google still accepts."""
+    _, _, oauth = _installed(tmp_path)
+    monkeypatch.setattr(oauth, "_credentials", lambda _: object())
+    _google_is(monkeypatch, google)
+    return oauth.verify_access(ConnectedAccountId("account-1"))
+
+
+def test_oauth_completion_refuses_a_user_who_did_not_begin_the_flow(tmp_path: Path) -> None:
+    database, store, oauth = _installed(tmp_path)
     add_user(database, OTHER_USER, role="user")
-    oauth = _oauth(database, store)
     SqliteAuthorizationStates(database).store("synthetic-state", USER, ProviderKind.GOOGLE)
 
     def no_exchange(state: str) -> None:
@@ -121,32 +169,7 @@ def test_oauth_completion_exchanges_explicit_code_without_parsing_callback_url(
         def fetch_token(self, **kwargs: Any) -> None:
             self.fetch_token_calls.append(kwargs)
 
-    class StubCalendarRequest:
-        def execute(self) -> dict[str, Any]:
-            return {
-                "items": [
-                    {
-                        "id": "person@example.test",
-                        "summary": "Personal",
-                        "primary": True,
-                    }
-                ]
-            }
-
-    class StubCalendarList:
-        def list(self, *, pageToken: str | None = None) -> StubCalendarRequest:
-            assert pageToken is None
-            return StubCalendarRequest()
-
-    class StubCalendarService:
-        def calendarList(self) -> StubCalendarList:
-            return StubCalendarList()
-
-    database = tmp_path / "test.db"
-    initialize_database(database)
-    store = SqliteConnectedAccountStore(database, CredentialCipher(CredentialCipher.generate_key()))
-    add_user(database)
-    oauth = _oauth(database, store)
+    database, _, oauth = _installed(tmp_path)
     SqliteAuthorizationStates(database).store("synthetic-state", USER, ProviderKind.GOOGLE)
     flow = StubFlow()
 
@@ -154,11 +177,11 @@ def test_oauth_completion_exchanges_explicit_code_without_parsing_callback_url(
         assert state == "synthetic-state"
         return flow
 
-    def fake_build(*args: Any, **kwargs: Any) -> StubCalendarService:
+    def fake_build(*args: Any, **kwargs: Any) -> StubGoogleCalendar:
         assert args == ("calendar", "v3")
         assert kwargs["credentials"] is flow.credentials
         assert kwargs["cache_discovery"] is False
-        return StubCalendarService()
+        return StubGoogleCalendar(PERSONAL)
 
     monkeypatch.setattr(oauth, "_flow", fake_flow)
     monkeypatch.setattr("calendar_sync.infrastructure.google.oauth.build", fake_build)
@@ -198,27 +221,10 @@ def _complete_with_identity(
         def fetch_token(self, **kwargs: Any) -> None:
             assert kwargs == {"code": "synthetic-code"}
 
-    class StubCalendarRequest:
-        def execute(self) -> dict[str, Any]:
-            return {
-                "items": [{"id": "person@example.test", "summary": "Personal", "primary": True}]
-            }
-
-    class StubCalendarService:
-        def calendarList(self) -> Any:
-            return SimpleNamespace(list=lambda pageToken=None: StubCalendarRequest())
-
-    database = tmp_path / "test.db"
-    initialize_database(database)
-    store = SqliteConnectedAccountStore(database, CredentialCipher(CredentialCipher.generate_key()))
-    add_user(database)
-    oauth = _oauth(database, store)
+    database, _, oauth = _installed(tmp_path)
     SqliteAuthorizationStates(database).store("synthetic-state", USER, ProviderKind.GOOGLE)
     monkeypatch.setattr(oauth, "_flow", lambda _: StubFlow())
-    monkeypatch.setattr(
-        "calendar_sync.infrastructure.google.oauth.build",
-        lambda *args, **kwargs: StubCalendarService(),
-    )
+    _google_is(monkeypatch, StubGoogleCalendar(PERSONAL))
     return oauth.complete("synthetic-state", "synthetic-code", USER).account
 
 
@@ -309,11 +315,7 @@ def test_oauth_completion_rejects_a_grant_without_all_calendar_scopes(
         def fetch_token(self, **kwargs: Any) -> None:
             assert kwargs == {"code": "synthetic-code"}
 
-    database = tmp_path / "test.db"
-    initialize_database(database)
-    store = SqliteConnectedAccountStore(database, CredentialCipher(CredentialCipher.generate_key()))
-    add_user(database)
-    oauth = _oauth(database, store)
+    database, store, oauth = _installed(tmp_path)
     SqliteAuthorizationStates(database).store("synthetic-state", USER, ProviderKind.GOOGLE)
     monkeypatch.setattr(oauth, "_flow", lambda _: StubFlow())
 
@@ -326,20 +328,6 @@ def test_oauth_completion_rejects_a_grant_without_all_calendar_scopes(
 def test_access_check_verifies_calendar_list_and_event_permissions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    class StubCalendarRequest:
-        def execute(self) -> dict[str, Any]:
-            return {
-                "items": [
-                    {"id": "primary@example.test", "primary": True, "accessRole": "owner"},
-                    {"id": "shared@example.test", "accessRole": "reader"},
-                ]
-            }
-
-    class StubCalendarList:
-        def list(self, *, pageToken: str | None = None) -> StubCalendarRequest:
-            assert pageToken is None
-            return StubCalendarRequest()
-
     class StubEventRequest:
         def execute(self) -> dict[str, Any]:
             return {"items": [{"id": "synthetic-event-id"}]}
@@ -355,25 +343,16 @@ def test_access_check_verifies_calendar_list_and_event_permissions(
             }
             return StubEventRequest()
 
-    class StubCalendarService:
-        def calendarList(self) -> StubCalendarList:
-            return StubCalendarList()
-
+    class GoogleWithEvents(StubGoogleCalendar):
         def events(self) -> StubEvents:
             return StubEvents()
 
-    database = tmp_path / "test.db"
-    initialize_database(database)
-    store = SqliteConnectedAccountStore(database, CredentialCipher(CredentialCipher.generate_key()))
-    add_user(database)
-    oauth = _oauth(database, store)
-    monkeypatch.setattr(oauth, "_credentials", lambda _: object())
-    monkeypatch.setattr(
-        "calendar_sync.infrastructure.google.oauth.build",
-        lambda *args, **kwargs: StubCalendarService(),
+    google = GoogleWithEvents(
+        {"id": "primary@example.test", "primary": True, "accessRole": "owner"},
+        {"id": "shared@example.test", "accessRole": "reader"},
     )
 
-    access = oauth.verify_access(ConnectedAccountId("account-1"))
+    access = _access_check(tmp_path, monkeypatch, google)
 
     assert access.calendars_visible == 2
     assert access.writable_calendars == 1
@@ -385,31 +364,10 @@ def test_access_check_explains_calendar_api_permission_failure(
     class PermissionDenied(Exception):
         resp = SimpleNamespace(status=403)
 
-    class StubCalendarRequest:
-        def execute(self) -> dict[str, Any]:
-            raise PermissionDenied
-
-    class StubCalendarList:
-        def list(self, *, pageToken: str | None = None) -> StubCalendarRequest:
-            return StubCalendarRequest()
-
-    class StubCalendarService:
-        def calendarList(self) -> StubCalendarList:
-            return StubCalendarList()
-
-    database = tmp_path / "test.db"
-    initialize_database(database)
-    store = SqliteConnectedAccountStore(database, CredentialCipher(CredentialCipher.generate_key()))
-    add_user(database)
-    oauth = _oauth(database, store)
-    monkeypatch.setattr(oauth, "_credentials", lambda _: object())
-    monkeypatch.setattr(
-        "calendar_sync.infrastructure.google.oauth.build",
-        lambda *args, **kwargs: StubCalendarService(),
-    )
+    google = StubGoogleCalendar(refusal=PermissionDenied())
 
     with pytest.raises(AccountAccessCheckFailed, match="Calendar API is enabled"):
-        oauth.verify_access(ConnectedAccountId("account-1"))
+        _access_check(tmp_path, monkeypatch, google)
 
 
 @pytest.mark.parametrize(
@@ -428,63 +386,17 @@ def test_access_check_classifies_expired_and_unexpected_provider_failures(
     class ProviderFailure(Exception):
         resp = SimpleNamespace(status=status_code)
 
-    class StubCalendarRequest:
-        def execute(self) -> dict[str, Any]:
-            raise ProviderFailure
-
-    class StubCalendarList:
-        def list(self, *, pageToken: str | None = None) -> StubCalendarRequest:
-            assert pageToken is None
-            return StubCalendarRequest()
-
-    class StubCalendarService:
-        def calendarList(self) -> StubCalendarList:
-            return StubCalendarList()
-
-    database = tmp_path / "test.db"
-    initialize_database(database)
-    store = SqliteConnectedAccountStore(database, CredentialCipher(CredentialCipher.generate_key()))
-    add_user(database)
-    oauth = _oauth(database, store)
-    monkeypatch.setattr(oauth, "_credentials", lambda _: object())
-    monkeypatch.setattr(
-        "calendar_sync.infrastructure.google.oauth.build",
-        lambda *args, **kwargs: StubCalendarService(),
-    )
+    google = StubGoogleCalendar(refusal=ProviderFailure())
 
     with pytest.raises(AccountAccessCheckFailed, match=expected_detail):
-        oauth.verify_access(ConnectedAccountId("account-1"))
+        _access_check(tmp_path, monkeypatch, google)
 
 
 def test_access_check_rejects_an_account_without_visible_calendars(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    class StubCalendarRequest:
-        def execute(self) -> dict[str, Any]:
-            return {"items": []}
-
-    class StubCalendarList:
-        def list(self, *, pageToken: str | None = None) -> StubCalendarRequest:
-            assert pageToken is None
-            return StubCalendarRequest()
-
-    class StubCalendarService:
-        def calendarList(self) -> StubCalendarList:
-            return StubCalendarList()
-
-    database = tmp_path / "test.db"
-    initialize_database(database)
-    store = SqliteConnectedAccountStore(database, CredentialCipher(CredentialCipher.generate_key()))
-    add_user(database)
-    oauth = _oauth(database, store)
-    monkeypatch.setattr(oauth, "_credentials", lambda _: object())
-    monkeypatch.setattr(
-        "calendar_sync.infrastructure.google.oauth.build",
-        lambda *args, **kwargs: StubCalendarService(),
-    )
-
     with pytest.raises(AccountAccessCheckFailed, match="did not expose a calendar"):
-        oauth.verify_access(ConnectedAccountId("account-1"))
+        _access_check(tmp_path, monkeypatch, StubGoogleCalendar())
 
 
 @pytest.mark.parametrize(
@@ -519,11 +431,7 @@ def test_a_google_calendar_without_a_summary_is_labelled_by_its_id_but_unnamed()
 def test_a_user_disabled_during_the_token_exchange_connects_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    database = tmp_path / "test.db"
-    initialize_database(database)
-    store = SqliteConnectedAccountStore(database, CredentialCipher(CredentialCipher.generate_key()))
-    add_user(database)
-    oauth = _oauth(database, store)
+    database, store, oauth = _installed(tmp_path)
     SqliteAuthorizationStates(database).store("synthetic-state", USER, ProviderKind.GOOGLE)
 
     class StubCredentials:
@@ -543,19 +451,8 @@ def test_a_user_disabled_during_the_token_exchange_connects_nothing(
                     "UPDATE users SET state = 'disabled' WHERE id = ?", (USER.value,)
                 )
 
-    class StubCalendarRequest:
-        def execute(self) -> dict[str, Any]:
-            return {
-                "items": [{"id": "person@example.test", "summary": "Personal", "primary": True}]
-            }
-
     monkeypatch.setattr(oauth, "_flow", lambda _: StubFlow())
-    monkeypatch.setattr(
-        "calendar_sync.infrastructure.google.oauth.build",
-        lambda *args, **kwargs: SimpleNamespace(
-            calendarList=lambda: SimpleNamespace(list=lambda pageToken=None: StubCalendarRequest())
-        ),
-    )
+    _google_is(monkeypatch, StubGoogleCalendar(PERSONAL))
 
     with pytest.raises(AuthorizationFailed):
         oauth.complete("synthetic-state", "synthetic-code", USER)

@@ -7,11 +7,11 @@ import pytest
 
 from calendar_sync.application.identity.reset_admission import ResetNetworkThrottled
 from calendar_sync.infrastructure.identity_front_gate import MemoryIdentityFrontGate, client_network
-from tests.adapters.test_password_reset_store import ResetClock
+from tests.helpers import MovableClock
 
 
 def test_front_gate_capacity_refuses_without_eviction() -> None:
-    clock = ResetClock()
+    clock = MovableClock()
     gate = MemoryIdentityFrontGate(clock, capacity=2)
     for _ in range(20):
         gate.admit("192.0.2.1", "request")
@@ -25,7 +25,7 @@ def test_front_gate_capacity_refuses_without_eviction() -> None:
 
 
 def test_front_gate_concurrent_capacity() -> None:
-    gate = MemoryIdentityFrontGate(ResetClock(), capacity=10)
+    gate = MemoryIdentityFrontGate(MovableClock(), capacity=10)
 
     def admit(value: int) -> bool:
         try:
@@ -39,7 +39,7 @@ def test_front_gate_concurrent_capacity() -> None:
 
 
 def test_front_gate_default_capacity_is_ten_thousand() -> None:
-    gate = MemoryIdentityFrontGate(ResetClock())
+    gate = MemoryIdentityFrontGate(MovableClock())
     for value in range(10_000):
         gate.admit(f"2001:db8:{value:x}::", "request")
     with pytest.raises(ResetNetworkThrottled):
@@ -47,7 +47,7 @@ def test_front_gate_default_capacity_is_ten_thousand() -> None:
 
 
 def test_front_gate_boundaries_and_windows_are_independent() -> None:
-    clock = ResetClock()
+    clock = MovableClock()
     gate = MemoryIdentityFrontGate(clock)
     for _ in range(20):
         gate.admit("192.0.2.1", "request")
@@ -66,7 +66,7 @@ def test_front_gate_boundaries_and_windows_are_independent() -> None:
 
 
 def test_valid_token_checks_do_not_consume_invalid_budget() -> None:
-    gate = MemoryIdentityFrontGate(ResetClock())
+    gate = MemoryIdentityFrontGate(MovableClock())
     for _ in range(40):
         assert gate.check_token("192.0.2.1", lambda: True)
     for _ in range(20):
@@ -80,7 +80,7 @@ def test_ipv6_64_grouping() -> None:
     assert client_network("2001:db8:abcd:1234:ffff::2") == client_network("2001:db8:abcd:1234::1")
     assert client_network("2001:db8:abcd:1235::1") != client_network("2001:db8:abcd:1234::1")
     assert client_network("::ffff:192.0.2.1") == client_network("192.0.2.1")
-    gate = MemoryIdentityFrontGate(ResetClock())
+    gate = MemoryIdentityFrontGate(MovableClock())
     for value in range(20):
         gate.admit(f"2001:db8:abcd:1234::{value:x}", "request")
     with pytest.raises(ResetNetworkThrottled):
@@ -93,7 +93,7 @@ def test_malformed_clients_share_unknown_key(value: str) -> None:
 
 
 def test_token_callback_runs_outside_inventory_mutex() -> None:
-    gate = MemoryIdentityFrontGate(ResetClock())
+    gate = MemoryIdentityFrontGate(MovableClock())
     with ThreadPoolExecutor(max_workers=1) as pool:
 
         def callback() -> bool:
@@ -106,7 +106,7 @@ def test_token_callback_runs_outside_inventory_mutex() -> None:
 def test_concurrent_invalid_callbacks_admit_exactly_twenty() -> None:
     from threading import Barrier
 
-    gate = MemoryIdentityFrontGate(ResetClock())
+    gate = MemoryIdentityFrontGate(MovableClock())
     ready = Barrier(24)
 
     def callback() -> bool:

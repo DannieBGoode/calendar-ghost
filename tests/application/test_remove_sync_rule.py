@@ -51,8 +51,8 @@ from calendar_sync.infrastructure.persistence.memory import (
     InMemoryUserUnitOfWorkFactory,
 )
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
-from tests.application.test_execute_sync_rule import FakeCalendarProvider, FixedClock
-from tests.fake_calendar import FakeCalendars, enabled_rule_factory, sync_use_case
+from tests.application.test_execute_sync_rule import FakeCalendarProvider
+from tests.fake_calendar import FakeCalendars, FixedClock, enabled_rule_factory, sync_use_case
 from tests.helpers import NOW, endpoint, event, occurrence, rule, series, week_start
 from tests.identity_fakes import MemoryPlans, MemoryUsers
 from tests.plans import FREE, plans_on

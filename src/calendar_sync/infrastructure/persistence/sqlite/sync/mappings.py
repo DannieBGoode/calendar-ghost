@@ -303,20 +303,8 @@ def _mapping_from_row(row: sqlite3.Row) -> EventMapping:
     return EventMapping(
         id=EventMappingId(str(row["id"])),
         rule_id=SyncRuleId(str(row["rule_id"])),
-        source=EventRef(
-            CalendarEndpoint(
-                ConnectedAccountId(str(row["source_account_id"])),
-                CalendarId(str(row["source_calendar_id"])),
-            ),
-            EventId(str(row["source_event_id"])),
-        ),
-        destination=EventRef(
-            CalendarEndpoint(
-                ConnectedAccountId(str(row["destination_account_id"])),
-                CalendarId(str(row["destination_calendar_id"])),
-            ),
-            EventId(str(row["destination_event_id"])),
-        ),
+        source=_ref(row, "source"),
+        destination=_ref(row, "destination"),
         source_revision=str(row["source_revision"]),
         projection_fingerprint=ProjectionFingerprint(str(row["projection_fingerprint"])),
         occurrence=(

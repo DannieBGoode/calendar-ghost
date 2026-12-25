@@ -35,17 +35,13 @@ from tests.application.test_execute_sync_rule import FakeCalendarProvider
 from tests.fake_calendar import (
     WRITE_OPERATIONS,
     FakeCalendars,
+    FixedClock,
     ReaderOnlyCalendar,
     enabled_rule_factory,
     sync_use_case,
 )
 from tests.helpers import NOW, event, occurrence, rule, series, week_start
 from tests.users import memory_units
-
-
-class FixedClock:
-    def now(self) -> datetime:
-        return NOW
 
 
 def _preview(unit_of_work: UnitOfWorkFactory, provider: CalendarReader) -> PreviewSyncRule:

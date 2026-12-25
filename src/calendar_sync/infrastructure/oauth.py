@@ -12,9 +12,12 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import secrets
+from collections.abc import Mapping
 from dataclasses import dataclass
 from threading import Lock
+from typing import Any
 
 from calendar_sync.application.identity.errors import UserDisabled
 from calendar_sync.application.sync.account_ports import AuthorizedAccount
@@ -93,6 +96,20 @@ def pkce_challenge(verifier: str) -> str:
     """The S256 code challenge of a verifier (RFC 7636 section 4.2)."""
     digest = hashlib.sha256(verifier.encode()).digest()
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+
+def id_token_claims(id_token: object) -> Mapping[str, Any]:
+    """The claims of an ID token that came straight from the provider's token endpoint over TLS,
+    which OpenID Connect accepts in place of signature validation. They only label the account
+    and never authorize anything; an unreadable token claims nothing."""
+    if not isinstance(id_token, str):
+        return {}
+    try:
+        payload = id_token.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except (IndexError, ValueError):
+        return {}
+    return claims if isinstance(claims, dict) else {}
 
 
 class RefreshLocks:

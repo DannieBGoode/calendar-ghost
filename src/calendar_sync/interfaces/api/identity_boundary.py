@@ -3,50 +3,26 @@
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from calendar_sync.interfaces.api.identity_paths import (
+    email_change_api,
+    identity_api,
+    joining_api,
+    provider_api,
+    reset_api,
+)
 from calendar_sync.interfaces.api.problems import problem
 
 BODY_LIMIT = 8192
 PRIVATE_HEADERS = [(b"cache-control", b"no-store"), (b"referrer-policy", b"no-referrer")]
 
 
-def reset_api(path: str) -> bool:
-    return path == "/api/v1/password-resets" or path.startswith("/api/v1/password-resets/")
-
-
-def email_change_api(path: str) -> bool:
-    return path in {"/api/v1/account/email", "/api/v1/account/email-change"} or path.startswith(
-        "/api/v1/account/email-change/"
-    )
-
-
-def joining_api(path: str) -> bool:
-    return path == "/api/v1/registrations" or path.startswith(
-        ("/api/v1/registrations/", "/api/v1/invitations/")
-    )
-
-
-def provider_api(path: str) -> bool:
-    return (
-        path.startswith(
-            (
-                "/api/v1/sign-in/",
-                "/api/v1/account/sign-in-methods",
-                "/api/v1/settings/sign-in-providers",
-            )
-        )
-        or path == "/api/v1/account/password"
-    )
-
-
 def _private(path: str) -> bool:
     return (
-        provider_api(path)
-        or path in {"/api/v1/session", "/api/v1/setup/admin", "/sign-in", "/provider-link"}
-        or reset_api(path)
-        or email_change_api(path)
-        or joining_api(path)
+        identity_api(path)
         or path
         in {
+            "/sign-in",
+            "/provider-link",
             "/password-reset",
             "/forgot-password",
             "/email-change",

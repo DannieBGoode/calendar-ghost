@@ -9,7 +9,7 @@ from calendar_sync.application.identity.provider_sign_in_ports import (
     ProviderSignInRefused,
 )
 from calendar_sync.domain.access import UserId
-from calendar_sync.interfaces.api.dependencies import SESSION_COOKIE, current_user
+from calendar_sync.interfaces.api.dependencies import SESSION_COOKIE, client_address, current_user
 from calendar_sync.interfaces.api.oidc_schemas import (
     LinkedIdentityResponse,
     ProviderStartResponse,
@@ -19,7 +19,6 @@ from calendar_sync.interfaces.api.oidc_schemas import (
 from calendar_sync.interfaces.api.provider_boundary import (
     Services,
     browser_proof,
-    client,
     provider_errors,
     require_origin,
     resolve_owner,
@@ -55,7 +54,7 @@ def start(
         service = services.provider_sign_in
         require_origin(request, service)
         use = runtime(service)
-        use.limits.admit(client(request), "begin")
+        use.limits.admit(client_address(request), "begin")
         owner = resolve_owner(request, service)
         if owner is None or owner.user_id != user:
             raise ProviderSignInRefused

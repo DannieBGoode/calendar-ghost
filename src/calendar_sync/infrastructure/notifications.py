@@ -96,36 +96,33 @@ class OwnerNotifier:
         self._public_url = public_url
 
     def incident_opened(self, incident: IncidentReport, at: datetime) -> None:
-        user = self._users.get(self._owner)
-        if (
-            user is None
-            or user.email is None
-            or not user.notify_by_email
-            or user.state is not UserState.ACTIVE
-        ):
+        recipient = self._recipient()
+        if recipient is None:
             return
         notification = _notification(incident, at)
         if self._public_url is not None:
             notification = replace(notification, link=self._public_url + _step_path(incident))
         try:
-            self._server.send(user.email, notification)
+            self._server.send(recipient, notification)
         except Exception:
             logger.exception("Incident notification delivery failed")
 
     def plan_changed(self, notice: PlanNotice) -> None:
-        user = self._users.get(self._owner)
-        if (
-            user is None
-            or user.email is None
-            or not user.notify_by_email
-            or user.state is not UserState.ACTIVE
-        ):
+        recipient = self._recipient()
+        if recipient is None:
             return
         link = self._public_url + "/settings/account#your-plan" if self._public_url else None
         try:
-            self._server.send_plan(user.email, notice, link)
+            self._server.send_plan(recipient, notice, link)
         except Exception as error:
             logger.error("Plan notice delivery failed (%s)", type(error).__name__)
+
+    def _recipient(self) -> str | None:
+        """The owner's address, while they are active and want email."""
+        user = self._users.get(self._owner)
+        if user is None or not user.notify_by_email or user.state is not UserState.ACTIVE:
+            return None
+        return user.email
 
 
 class UserLookup(Protocol):
@@ -203,43 +200,37 @@ class SmtpServer:
     use_starttls: bool = True
 
     def send(self, recipient: str, incident: IncidentNotification) -> None:
-        message = EmailMessage()
-        message["Subject"] = f"Calendar Ghost incident: {incident.summary}"
-        message["From"] = self.sender
-        message["To"] = recipient
         rule = (f"Rule: {incident.rule_id}",) if incident.rule_id else ()
         next_step = (
             f"What to do next: {incident.link}"
             if incident.link
             else "Open Calendar Ghost Activity for current status."
         )
-        message.set_content(
-            "\n".join(
-                (
-                    incident.summary,
-                    "",
-                    *rule,
-                    f"Category: {incident.category}",
-                    f"Opened: {incident.occurred_at}",
-                    "",
-                    next_step,
-                )
+        body = "\n".join(
+            (
+                incident.summary,
+                "",
+                *rule,
+                f"Category: {incident.category}",
+                f"Opened: {incident.occurred_at}",
+                "",
+                next_step,
             )
         )
-        self._deliver(message)
+        self._deliver(recipient, f"Calendar Ghost incident: {incident.summary}", body)
 
     def send_plan(self, recipient: str, notice: PlanNotice, link: str | None) -> None:
-        message = EmailMessage()
-        message["Subject"] = "Calendar Ghost: your plan"
-        message["From"] = self.sender
-        message["To"] = recipient
         body = _plan_body(notice)
         if link is not None:
             body += "\n\n" + link
-        message.set_content(body)
-        self._deliver(message)
+        self._deliver(recipient, "Calendar Ghost: your plan", body)
 
-    def _deliver(self, message: EmailMessage) -> None:
+    def _deliver(self, recipient: str, subject: str, body: str) -> None:
+        message = EmailMessage()
+        message["Subject"] = subject
+        message["From"] = self.sender
+        message["To"] = recipient
+        message.set_content(body)
         with smtplib.SMTP(self.host, self.port, timeout=10) as smtp:
             if self.use_starttls:
                 smtp.starttls()

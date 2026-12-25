@@ -123,6 +123,7 @@ from calendar_sync.domain.plans import (
     PlanNameTaken,
     PlansNeedDefault,
 )
+from calendar_sync.interfaces.api.identity_paths import identity_api
 
 type ParamValue = str | int | None
 
@@ -379,22 +380,7 @@ async def _validation_problem(_request: Request, error: Exception) -> JSONRespon
     """FastAPI's list of errors stays the detail; params name the first one for the Web UI."""
     assert isinstance(error, RequestValidationError)
     errors = list(error.errors())
-    path = _request.url.path.rstrip("/")
-    if (
-        path.startswith(
-            (
-                "/api/v1/sign-in/",
-                "/api/v1/account/sign-in-methods",
-                "/api/v1/settings/sign-in-providers",
-            )
-        )
-        or path in {"/api/v1/account/password", "/api/v1/session", "/api/v1/setup/admin"}
-        or path.startswith("/api/v1/password-resets")
-        or path == "/api/v1/registrations"
-        or path.startswith(("/api/v1/registrations/", "/api/v1/invitations/"))
-        or path in {"/api/v1/account/email", "/api/v1/account/email-change"}
-        or path.startswith("/api/v1/account/email-change/")
-    ):
+    if identity_api(_request.url.path.rstrip("/")):
         # Never echo a body, token, password, email, or validator exception context.
         errors = [
             {key: value for key, value in item.items() if key in {"loc", "type", "msg"}}

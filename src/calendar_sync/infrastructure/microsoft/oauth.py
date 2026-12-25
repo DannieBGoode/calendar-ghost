@@ -9,7 +9,6 @@ refresh token on every use, so each refresh keeps the new one (ADR 0034).
 
 from __future__ import annotations
 
-import base64
 import json
 import logging
 from collections.abc import Mapping
@@ -56,6 +55,7 @@ from calendar_sync.infrastructure.oauth import (
     OAuthStates,
     RefreshLocks,
     connect_account,
+    id_token_claims,
     pkce_challenge,
     pkce_verifier,
 )
@@ -327,7 +327,7 @@ def _grants_calendars(scope: object) -> bool:
 def _account_address(me: Mapping[str, Any], id_token: object) -> str | None:
     """The account's address: Graph's `mail`, else its sign-in name, else the ID token's.
     Microsoft documents these as display values that may change (ADR 0034)."""
-    claims = _claims(id_token)
+    claims = id_token_claims(id_token)
     for candidate in (
         me.get("mail"),
         me.get("userPrincipalName"),
@@ -337,19 +337,6 @@ def _account_address(me: Mapping[str, Any], id_token: object) -> str | None:
         if (text := _text(candidate)) and "@" in text:
             return text.lower()
     return None
-
-
-def _claims(id_token: object) -> Mapping[str, Any]:
-    # The ID token arrives straight from the token endpoint over TLS, which OpenID Connect accepts
-    # in place of signature validation; its claims only name the account, never authorize it.
-    if not isinstance(id_token, str):
-        return {}
-    try:
-        payload = id_token.split(".")[1]
-        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except (IndexError, ValueError):
-        return {}
-    return claims if isinstance(claims, dict) else {}
 
 
 def _token_failure_kind(error: TokenRefusal) -> ProviderFailureKind:

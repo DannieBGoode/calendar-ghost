@@ -7,13 +7,13 @@ from typing import Protocol
 
 from calendar_sync.application.identity.credentials import CredentialChanges, CredentialSnapshot
 from calendar_sync.application.identity.email_change_admission import EmailChangeAdmission
-from calendar_sync.application.identity.errors import IncorrectCredentials, IncorrectPassword
+from calendar_sync.application.identity.errors import IncorrectCredentials
 from calendar_sync.application.identity.identity_email import (
     IdentityEmailReason,
     IdentityEmailSetup,
 )
 from calendar_sync.application.identity.ports import PasswordHasher, UserDirectory, UserQuery
-from calendar_sync.application.identity.sign_in import SetOwnEmail
+from calendar_sync.application.identity.sign_in import SetOwnEmail, confirmed_credential
 from calendar_sync.application.shared.errors import ApplicationError
 from calendar_sync.domain.access import User, UserId, UserState, email_address
 from calendar_sync.domain.email_changes import EmailChangeMode, email_change_mode
@@ -155,22 +155,6 @@ class DirectEmailChange:
             # Only the upgraded first administrator can have a missing email legitimately.
             raise EmailChangeUnavailable
         return self.change.execute(user_id, email, password)
-
-
-def confirmed_credential(
-    credentials: CredentialChanges, passwords: PasswordHasher, user_id: UserId, password: str | None
-) -> CredentialSnapshot:
-    expected = credentials.current(user_id)
-    if expected is None:
-        raise IncorrectCredentials("the signed-in User is no longer active")
-    if (
-        password is None
-        or len(password) > 1024
-        or expected.password_hash is None
-        or not passwords.verify(password, expected.password_hash)
-    ):
-        raise IncorrectPassword("that is not your current password")
-    return expected
 
 
 @dataclass(frozen=True, slots=True)

@@ -8,7 +8,6 @@ from calendar_sync.application.sync.errors import (
     NotACalendarChange,
     RemovalInterrupted,
     ReplacementInterrupted,
-    RuleNotFound,
 )
 from calendar_sync.application.sync.locking import RuleLocks, RuleWork
 from calendar_sync.application.sync.plan_ports import Allowances
@@ -16,6 +15,7 @@ from calendar_sync.application.sync.ports import UnitOfWork, UnitOfWorkFactory
 from calendar_sync.application.sync.record_ports import RulePreviewSummary
 from calendar_sync.application.sync.removal import RemovalResult, RemoveSyncRule
 from calendar_sync.application.sync.rule_insertion import insert_rule
+from calendar_sync.application.sync.rule_lookup import existing_rule
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.audit import AuditAction, AuditEntry, AuditOutcome
 from calendar_sync.domain.model import (
@@ -82,9 +82,7 @@ class EnableSyncRule:
 
     def execute(self, rule_id: SyncRuleId) -> SyncRule:
         with self.locks.for_writes(rule_id), self.unit_of_work() as uow:
-            rule = uow.rules.get(rule_id)
-            if rule is None:
-                raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+            rule = existing_rule(uow, rule_id)
             enabled = rule.enable()
             # Saved first: the save takes SQLite's writer lock, so no Start and no change of Plan
             # can commit between the limit read next and this unit's commit (ADR 0038). A read
@@ -128,9 +126,7 @@ def _transition(
     change: Callable[[SyncRule], SyncRule],
 ) -> SyncRule:
     with locks.for_writes(rule_id), unit_of_work() as uow:
-        rule = uow.rules.get(rule_id)
-        if rule is None:
-            raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+        rule = existing_rule(uow, rule_id)
         changed = change(rule)
         uow.rules.save(changed)
         uow.commit()
@@ -159,9 +155,7 @@ class ChangeSyncRulePolicy:
         # Waiting for any in-flight provider write means none happens under the old policy
         # once this returns; the run's next stop check then sees the paused rule.
         with self.locks.for_writes(rule_id), self.unit_of_work() as uow:
-            rule = uow.rules.get(rule_id)
-            if rule is None:
-                raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+            rule = existing_rule(uow, rule_id)
             changed = rule.change_policy(
                 replace(
                     rule.transformation,
@@ -258,9 +252,7 @@ class GetSyncRuleDetails:
 
     def execute(self, rule_id: SyncRuleId) -> SyncRuleDetails:
         with self.unit_of_work() as uow:
-            rule = uow.rules.get(rule_id)
-            if rule is None:
-                raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+            rule = existing_rule(uow, rule_id)
             can_start, rule_limit, held_rules = self._start_check(uow, rule)
             return SyncRuleDetails(
                 rule=rule,
@@ -320,9 +312,7 @@ class ReplaceSyncRuleCalendars:
         handling: ProjectionHandling,
     ) -> RuleReplacement:
         with self.unit_of_work() as uow:
-            current = uow.rules.get(rule_id)
-            if current is None:
-                raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+            current = existing_rule(uow, rule_id)
             duplicate = uow.rules.relationship_exists(source, destination)
         if (source, destination) == (current.source, current.destination):
             raise NotACalendarChange("the calendars are unchanged; edit the policy instead")

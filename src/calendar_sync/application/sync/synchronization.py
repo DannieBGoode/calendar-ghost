@@ -9,7 +9,6 @@ from calendar_sync.application.sync.change_feeds import ChangeFeedCursors
 from calendar_sync.application.sync.errors import (
     ProviderFailure,
     RuleNotExecutable,
-    RuleNotFound,
     UnsupportedProjection,
 )
 from calendar_sync.application.sync.event_sync import SynchronizeEvents
@@ -26,6 +25,7 @@ from calendar_sync.application.sync.planning import (
 from calendar_sync.application.sync.ports import UnitOfWork, UnitOfWorkFactory
 from calendar_sync.application.sync.provider_ports import CalendarProvider, ProviderChangeSet
 from calendar_sync.application.sync.resource_use import record_provider_calls
+from calendar_sync.application.sync.rule_lookup import existing_rule
 from calendar_sync.application.sync.run_log import UntalliedProviderCalls, failure_site
 from calendar_sync.application.sync.run_ports import (
     ProviderCallStats,
@@ -80,9 +80,7 @@ class SyncRunResult:
 
 
 def _executable_rule(uow: UnitOfWork, rule_id: SyncRuleId) -> SyncRule:
-    rule = uow.rules.get(rule_id)
-    if rule is None:
-        raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+    rule = existing_rule(uow, rule_id)
     if not rule.synchronizes:
         raise RuleNotExecutable(f"sync rule is {rule.state}, not enabled")
     # The scheduler lists rules before it runs them, so a User disabled since is caught here.

@@ -16,7 +16,7 @@ from calendar_sync.application.identity.provider_sign_in_ports import (
     ProviderFlows,
     ProviderSignInRefused,
 )
-from calendar_sync.application.identity.sign_in import _normal_email
+from calendar_sync.application.identity.sign_in import _normal_email, throttle_keys
 from calendar_sync.domain.access import UserState
 
 
@@ -36,7 +36,7 @@ class ConfirmProviderLink:
         self, browser: BrowserProof, pending: str, email: str, password: str, client: str
     ) -> Session:
         address = _normal_email(email)
-        keys = (f"email:{address or ''}", f"client:{client}")
+        keys = throttle_keys(address, client)
         wait = self.throttle.wait(keys)
         if wait > 0:
             raise SignInThrottled(wait)

@@ -21,7 +21,8 @@ from calendar_sync.infrastructure.persistence.registration_readiness import (
 )
 from calendar_sync.infrastructure.persistence.users import SqliteUserDirectory
 from tests.adapters.test_user_migration import database_at_version
-from tests.adapters.test_users_store import FIRST, NOW, MovableClock
+from tests.adapters.test_users_store import FIRST, NOW
+from tests.helpers import MovableClock
 
 
 @pytest.mark.parametrize(

@@ -24,6 +24,7 @@ from calendar_sync.domain.access import email_address
 from calendar_sync.domain.provider_identity import ProviderClaims
 from calendar_sync.infrastructure.persistence.provider_flow_records import (
     cancel_browser,
+    cancel_flows,
     claim_flow,
     context_json,
     flow_transaction,
@@ -195,14 +196,9 @@ class SqliteProviderFlows:
     def cancel(self, browser: BrowserProof) -> None:
         if not proof_valid(browser.value):
             return
-        hashed = token_hash(browser.value)
         with flow_transaction(self._database) as connection:
             connection.execute("BEGIN IMMEDIATE")
-            connection.execute("DELETE FROM provider_flows WHERE browser_hash = ?", (hashed,))
-            connection.execute("DELETE FROM provider_link_flows WHERE browser_hash = ?", (hashed,))
-            connection.execute(
-                "DELETE FROM provider_pending_links WHERE browser_hash = ?", (hashed,)
-            )
+            cancel_flows(connection, token_hash(browser.value))
 
     def purge(self, before: datetime, limit: int) -> int:
         remaining = min(max(0, limit), 250)

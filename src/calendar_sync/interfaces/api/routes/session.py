@@ -16,6 +16,7 @@ from calendar_sync.interfaces.api.dependencies import (
     SESSION_COOKIE,
     Identity,
     app_services,
+    client_address,
     set_session_cookie,
 )
 from calendar_sync.interfaces.api.problems import problem_from
@@ -60,19 +61,16 @@ router = APIRouter()
 def sign_in(
     payload: SignInRequest, request: Request, response: Response, services: Services
 ) -> SessionResponse:
-    client = request.client.host if request.client is not None else "unknown"
     try:
         session = services.identity.sign_in.execute(
-            payload.email, payload.password, client, browser_context(request)
+            payload.email, payload.password, client_address(request), browser_context(request)
         )
     except IncorrectCredentials as error:
         raise problem_from(status.HTTP_401_UNAUTHORIZED, error) from error
     except UserDisabled as error:
         raise problem_from(status.HTTP_403_FORBIDDEN, error) from error
     except SignInThrottled as error:
-        throttled = problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error)
-        throttled.headers = {"Retry-After": str(error.retry_after)}
-        raise throttled from error
+        raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
     answer = signed_in(services.identity.users.get(session.user_id), services)
     set_session_cookie(response, session.token, services.secure_cookies)
     return answer

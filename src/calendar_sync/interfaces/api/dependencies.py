@@ -13,7 +13,7 @@ from calendar_sync.application.identity.ports import (
     UserDirectory,
 )
 from calendar_sync.domain.access import User, UserId
-from calendar_sync.interfaces.access import StatusAccess, status_access
+from calendar_sync.interfaces.access import StatusAccess, StatusPrincipal, status_access
 from calendar_sync.interfaces.api.problems import ApiProblem, problem
 
 SESSION_COOKIE = "calendar_sync_session"
@@ -22,6 +22,11 @@ SESSION_COOKIE = "calendar_sync_session"
 def app_services(request: Request) -> object:
     """The composed services `create_app` installed; each router declares the part it reads."""
     return request.app.state.container
+
+
+def client_address(request: Request) -> str:
+    """Where a request came from, for the limits that count attempts by client."""
+    return request.client.host if request.client else "unknown"
 
 
 class Identity(Protocol):
@@ -80,12 +85,16 @@ def administrator(
     """The signed-in Installation Administrator; other Users are refused before anything is
     looked up, so an administrator route reveals nothing about what exists."""
     if not user.administers:
-        raise problem(
-            status.HTTP_403_FORBIDDEN,
-            "administrator_required",
-            "only an Installation Administrator may do this",
-        )
+        raise _administrator_required()
     return user_id
+
+
+def _administrator_required() -> ApiProblem:
+    return problem(
+        status.HTTP_403_FORBIDDEN,
+        "administrator_required",
+        "only an Installation Administrator may do this",
+    )
 
 
 def user_services(
@@ -111,25 +120,32 @@ def _unauthenticated() -> ApiProblem:
     )
 
 
-def status_reader(
-    services: Annotated[StatusReaderServices, Depends(app_services)],
-    authorization: Annotated[str | None, Header()] = None,
-    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
-) -> UserId:
-    """The User whose Installation Status a token or session may read."""
-    access = status_access(
-        services.token_authentication, services.identity.sessions, authorization, session
-    )
+def _granted(access: StatusPrincipal) -> UserId:
+    """The User a token or session may read for; refuses every other answer."""
     if access.result is StatusAccess.FORBIDDEN:
         raise problem(
             status.HTTP_403_FORBIDDEN, "insufficient_scope", "token lacks the required scope"
         )
     if access.result is not StatusAccess.GRANTED or access.user is None:
         raise _unauthenticated()
+    return access.user
+
+
+def status_reader(
+    services: Annotated[StatusReaderServices, Depends(app_services)],
+    authorization: Annotated[str | None, Header()] = None,
+    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+) -> UserId:
+    """The User whose Installation Status a token or session may read."""
+    user = _granted(
+        status_access(
+            services.token_authentication, services.identity.sessions, authorization, session
+        )
+    )
     if authorization is None:
         # A session reads status only once its User has added the email they must add first.
-        _require_email(services.identity.users.get(access.user))
-    return access.user
+        _require_email(services.identity.users.get(user))
+    return user
 
 
 def installation_reader(
@@ -139,28 +155,20 @@ def installation_reader(
 ) -> UserId:
     """An Installation Administrator reading Installation Health with a session or a token
     carrying installation:read. A token stops working here once its User stops administering."""
-    access = status_access(
-        services.token_authentication,
-        services.identity.sessions,
-        authorization,
-        session,
-        frozenset({IntegrationTokenScope.INSTALLATION_READ}),
-    )
-    if access.result is StatusAccess.FORBIDDEN:
-        raise problem(
-            status.HTTP_403_FORBIDDEN, "insufficient_scope", "token lacks the required scope"
+    user = _granted(
+        status_access(
+            services.token_authentication,
+            services.identity.sessions,
+            authorization,
+            session,
+            frozenset({IntegrationTokenScope.INSTALLATION_READ}),
         )
-    if access.result is not StatusAccess.GRANTED or access.user is None:
-        raise _unauthenticated()
-    reader = services.identity.users.get(access.user)
+    )
+    reader = services.identity.users.get(user)
     if authorization is None:
         _require_email(reader)
     if reader is None or not reader.administers:
-        raise problem(
-            status.HTTP_403_FORBIDDEN,
-            "administrator_required",
-            "only an Installation Administrator may do this",
-        )
+        raise _administrator_required()
     return reader.id
 
 

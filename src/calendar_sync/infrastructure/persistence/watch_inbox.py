@@ -21,6 +21,7 @@ from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.model import SyncRuleState
 from calendar_sync.domain.watches import DeliveryEvidence, RegistrationState, token_hash
 from calendar_sync.infrastructure.persistence.connections import BUSY_TIMEOUT_SECONDS, transaction
+from calendar_sync.infrastructure.persistence.sqlite.shared import optional_time
 from calendar_sync.infrastructure.persistence.watches import stored_time
 
 INBOX_LOCK_WAIT_SECONDS = 1.0
@@ -266,11 +267,7 @@ class SqliteDeliveryEvidenceLog:
                 found[provider] = DeliveryEvidence(
                     provider,
                     address,
-                    last_success_at=_moment(row["last_success_at"]),
-                    last_failure_at=_moment(row["last_failure_at"]),
+                    last_success_at=optional_time(row["last_success_at"]),
+                    last_failure_at=optional_time(row["last_failure_at"]),
                 )
         return found
-
-
-def _moment(value: object) -> datetime | None:
-    return None if value is None else datetime.fromisoformat(str(value))

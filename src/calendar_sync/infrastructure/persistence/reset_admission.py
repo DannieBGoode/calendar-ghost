@@ -1,6 +1,8 @@
 """Short, anonymous reset admission transactions, independent of account existence."""
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -13,7 +15,10 @@ from calendar_sync.application.identity.reset_admission import (
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import email_address
 from calendar_sync.infrastructure.identity_front_gate import client_network
-from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    sqlite_failures_as,
+    transaction,
+)
 from calendar_sync.infrastructure.persistence.identity_admission_counters import (
     HOUR,
     allowance_wait,
@@ -21,6 +26,15 @@ from calendar_sync.infrastructure.persistence.identity_admission_counters import
     network_wait,
 )
 from calendar_sync.infrastructure.security import ResetAdmissionDigests
+
+
+@contextmanager
+def _admission_transaction(database: Path) -> Iterator[sqlite3.Connection]:
+    with (
+        sqlite_failures_as(ResetAdmissionStorageUnavailable),
+        transaction(database, timeout=0.1) as connection,
+    ):
+        yield connection
 
 
 class SqliteResetAdmission:
@@ -36,39 +50,33 @@ class SqliteResetAdmission:
             self._network_digest(network),
             self._digests.digest("pair", normalized, client_network(network)),
         )
-        try:
-            with transaction(self._database, timeout=0.1) as connection:
-                connection.execute("BEGIN IMMEDIATE")
-                now = self._clock.now().timestamp()
-                _require_network(connection, "request", keys[1], now)
-                global_wait = allowance_wait(
-                    connection, "reset_request_attempts", "global", (), now, HOUR, 100
-                )
-                if global_wait:
-                    raise ResetGlobalThrottled(global_wait)
-                if not email_allowed(connection, keys, now):
-                    return False
-                connection.execute(
-                    "INSERT INTO reset_request_attempts "
-                    "(boundary, admitted_at, email_digest, network_digest, pair_digest) "
-                    "VALUES ('request', ?, ?, ?, ?)",
-                    (now, *keys),
-                )
-            return True
-        except sqlite3.Error:
-            raise ResetAdmissionStorageUnavailable from None
+        with _admission_transaction(self._database) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            now = self._clock.now().timestamp()
+            _require_network(connection, "request", keys[1], now)
+            global_wait = allowance_wait(
+                connection, "reset_request_attempts", "global", (), now, HOUR, 100
+            )
+            if global_wait:
+                raise ResetGlobalThrottled(global_wait)
+            if not email_allowed(connection, keys, now):
+                return False
+            connection.execute(
+                "INSERT INTO reset_request_attempts "
+                "(boundary, admitted_at, email_digest, network_digest, pair_digest) "
+                "VALUES ('request', ?, ?, ?, ?)",
+                (now, *keys),
+            )
+        return True
 
     def check_invalid(self, network: str) -> None:
-        try:
-            with transaction(self._database, timeout=0.1) as connection:
-                _require_network(
-                    connection,
-                    "invalid-token",
-                    self._network_digest(network),
-                    self._clock.now().timestamp(),
-                )
-        except sqlite3.Error:
-            raise ResetAdmissionStorageUnavailable from None
+        with _admission_transaction(self._database) as connection:
+            _require_network(
+                connection,
+                "invalid-token",
+                self._network_digest(network),
+                self._clock.now().timestamp(),
+            )
 
     def record_invalid(self, network: str) -> None:
         self._admit_boundary(network, "invalid-token")
@@ -78,20 +86,17 @@ class SqliteResetAdmission:
 
     def _admit_boundary(self, network: str, boundary: ResetBoundary) -> None:
         digest = self._network_digest(network)
-        try:
-            with transaction(self._database, timeout=0.1) as connection:
-                connection.execute("BEGIN IMMEDIATE")
-                now = self._clock.now().timestamp()
-                _require_network(connection, boundary, digest, now)
-                connection.execute(
-                    "INSERT INTO reset_request_attempts(boundary, network_digest, admitted_at) "
-                    "VALUES (?, ?, ?)",
-                    (boundary, digest, now),
-                )
-                if boundary == "invalid-token":
-                    _purge_attempts(connection, now, 500)
-        except sqlite3.Error:
-            raise ResetAdmissionStorageUnavailable from None
+        with _admission_transaction(self._database) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            now = self._clock.now().timestamp()
+            _require_network(connection, boundary, digest, now)
+            connection.execute(
+                "INSERT INTO reset_request_attempts(boundary, network_digest, admitted_at) "
+                "VALUES (?, ?, ?)",
+                (boundary, digest, now),
+            )
+            if boundary == "invalid-token":
+                _purge_attempts(connection, now, 500)
 
     def _network_digest(self, network: str) -> str:
         return self._digests.digest("network", client_network(network))
@@ -99,13 +104,10 @@ class SqliteResetAdmission:
     def purge(self, before: datetime, limit: int) -> int:
         if limit <= 0:
             return 0
-        try:
-            with transaction(self._database, timeout=0.1) as connection:
-                connection.execute("BEGIN IMMEDIATE")
-                cutoff = min(before, self._clock.now())
-                return _purge(connection, cutoff, min(limit, 500))
-        except sqlite3.Error:
-            raise ResetAdmissionStorageUnavailable from None
+        with _admission_transaction(self._database) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cutoff = min(before, self._clock.now())
+            return _purge(connection, cutoff, min(limit, 500))
 
 
 def _purge_attempts(connection: sqlite3.Connection, cutoff: float, limit: int) -> int:

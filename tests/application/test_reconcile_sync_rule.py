@@ -8,7 +8,6 @@ from calendar_sync.application.shared.ports import Clock
 from calendar_sync.application.sync.errors import ProviderFailure
 from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.application.sync.reconciliation import ReconcileSyncRule
-from calendar_sync.application.sync.synchronization import ExecuteSyncRule
 from calendar_sync.domain.audit import AuditAction, AuditOutcome
 from calendar_sync.domain.causes import Cause
 from calendar_sync.domain.model import (
@@ -34,7 +33,6 @@ from calendar_sync.domain.services import (
     EventProjector,
     ProjectionFingerprinter,
     ReconciliationService,
-    SyncDecisionService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
 from calendar_sync.infrastructure.persistence.memory import (
@@ -42,15 +40,16 @@ from calendar_sync.infrastructure.persistence.memory import (
 )
 from tests.application.test_execute_sync_rule import (
     FakeCalendarProvider,
-    FixedClock,
     ScriptedRunIds,
 )
 from tests.application.test_recurring_sync import _LiveLookupCalendars
 from tests.fake_calendar import (
     WRITE_OPERATIONS,
     FakeCalendars,
+    FixedClock,
     ReaderOnlyCalendar,
     enabled_rule_factory,
+    reconcile_use_case,
     sync_use_case,
 )
 from tests.helpers import NOW, endpoint, event, occurrence, rule, series, week_start
@@ -61,27 +60,9 @@ def test_reconciliation_independently_proves_managed_projection() -> None:
     unit_of_work = memory_units()
     unit_of_work.state.rules[rule().id] = rule()
     provider = FakeCalendarProvider(event())
-    projector = EventProjector()
-    fingerprinter = ProjectionFingerprinter()
-    ExecuteSyncRule(
-        unit_of_work,
-        provider,
-        SyncDecisionService(projector, fingerprinter),
-        fingerprinter,
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    sync_use_case(unit_of_work, provider).execute(rule().id)
 
-    report = ReconcileSyncRule(
-        unit_of_work,
-        provider,
-        projector,
-        ReconciliationService(fingerprinter),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(unit_of_work, provider).execute(rule().id)
 
     assert report.checked_mappings == 1
     assert report.is_consistent
@@ -91,17 +72,8 @@ def test_reconciliation_records_its_outcome() -> None:
     unit_of_work = memory_units()
     unit_of_work.state.rules[rule().id] = rule()
     provider = FakeCalendarProvider(event())
-    fingerprinter = ProjectionFingerprinter()
 
-    report = ReconcileSyncRule(
-        unit_of_work,
-        provider,
-        EventProjector(),
-        ReconciliationService(fingerprinter),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(unit_of_work, provider).execute(rule().id)
 
     outcome = unit_of_work.state.outcomes[(rule().id, RunKind.RECONCILIATION)]
     assert outcome.succeeded is True
@@ -121,15 +93,7 @@ def test_a_failed_reconciliation_records_why_the_provider_refused() -> None:
     provider.list_events = list_events  # type: ignore[method-assign,assignment]
 
     with pytest.raises(ProviderFailure):
-        ReconcileSyncRule(
-            unit_of_work,
-            provider,
-            EventProjector(),
-            ReconciliationService(ProjectionFingerprinter()),
-            FixedClock(),
-            UuidRunIdGenerator(),
-            locks=RuleLocks(),
-        ).execute(rule().id)
+        reconcile_use_case(unit_of_work, provider).execute(rule().id)
 
     outcome = unit_of_work.state.outcomes[(rule().id, RunKind.RECONCILIATION)]
     assert outcome.failure_cause is Cause.CALENDAR_NOT_FOUND
@@ -138,17 +102,8 @@ def test_a_failed_reconciliation_records_why_the_provider_refused() -> None:
 def test_reconciliation_waits_for_the_rule_lock_held_by_removal_or_sync() -> None:
     unit_of_work = memory_units()
     unit_of_work.state.rules[rule().id] = rule()
-    fingerprinter = ProjectionFingerprinter()
     locks = RuleLocks()
-    reconcile = ReconcileSyncRule(
-        unit_of_work,
-        FakeCalendarProvider(event()),
-        EventProjector(),
-        ReconciliationService(fingerprinter),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks,
-    )
+    reconcile = reconcile_use_case(unit_of_work, FakeCalendarProvider(event()), locks)
     held = locks.for_rule(rule().id)
     held.acquire()
     worker = Thread(target=reconcile.execute, args=(rule().id,))
@@ -174,15 +129,7 @@ def test_reconciliation_counts_occurrence_drift_in_the_recorded_outcome() -> Non
     assert edited is not None
     calendars.put(replace(edited, title="Edited"))
 
-    report = ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(factory, calendars).execute(rule().id)
 
     assert [(item.kind, item.source) for item in report.drift] == [
         (DriftKind.INCORRECT_PROJECTION, occurrence(master, 1).reference)
@@ -201,15 +148,7 @@ def test_reconciliation_reports_a_recorded_occurrence_deleted_in_the_destination
     destination = factory.state.mappings[(rule().id, master.reference)].destination
     calendars.cancel_occurrence(destination, week_start(1), master.reference, rule().id, "user")
 
-    report = ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(factory, calendars).execute(rule().id)
 
     assert [item.kind for item in report.drift] == [DriftKind.MISSING]
 
@@ -225,15 +164,7 @@ def test_reconciliation_reports_a_deleted_destination_series_without_failing() -
         del calendars.events[instance.reference]
     del calendars.events[destination]
 
-    report = ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(factory, calendars).execute(rule().id)
 
     assert DriftKind.MISSING in [item.kind for item in report.drift]
 
@@ -247,15 +178,7 @@ def test_reconciliation_accepts_a_dormant_series_whose_every_occurrence_is_cance
     calendars.report(calendars.put(occurrence(master, 0, status=EventStatus.CANCELLED)))
     use_case.execute(rule().id)
 
-    report = ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(factory, calendars).execute(rule().id)
 
     assert report.drift == ()
     assert report.checked_mappings == 1
@@ -271,15 +194,7 @@ def test_reconciliation_accepts_a_dormant_series_whose_every_occurrence_is_decli
     calendars.report(calendars.put(declined))
     use_case.execute(rule().id)
 
-    report = ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(factory, calendars).execute(rule().id)
 
     assert report.drift == ()
     assert report.checked_mappings == 1
@@ -297,15 +212,7 @@ def test_reconciliation_still_reports_a_deleted_live_series_beside_a_dormant_one
     deleted = factory.state.mappings[(rule().id, live.reference)].destination
     del calendars.events[deleted]
 
-    report = ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(factory, calendars).execute(rule().id)
 
     assert [(item.kind, item.source) for item in report.drift] == [
         (DriftKind.MISSING, live.reference)
@@ -320,15 +227,7 @@ def test_reconciliation_reports_a_projection_left_for_a_cancelled_source_as_drif
     sync_use_case(factory, calendars).execute(rule().id)
     calendars.put(replace(event(), status=EventStatus.CANCELLED, time=None))
 
-    report = ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(factory, calendars).execute(rule().id)
 
     # A verified cancellation authorizes the deletion a Sync Run would make; it is not a Conflict.
     assert [item.kind for item in report.drift] == [DriftKind.UNEXPECTED]
@@ -379,15 +278,7 @@ def test_reconciliation_of_a_projected_series_asks_for_no_live_lookup() -> None:
     sync_use_case(factory, calendars).execute(rule().id)
     calendars.live_lookups.clear()
 
-    ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    reconcile_use_case(factory, calendars).execute(rule().id)
 
     assert calendars.live_lookups == []
 
@@ -408,15 +299,7 @@ def test_reconciliation_under_an_all_day_exclusion_accepts_a_series_left_with_al
     calendars.report(calendars.put(occurrence(master, 1, all_day=True)))
     use_case.execute(rule().id)
 
-    report = ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(factory, calendars).execute(rule().id)
 
     assert report.drift == ()
     assert report.checked_mappings == 1
@@ -510,15 +393,7 @@ def test_reconciliation_runs_against_a_calendar_that_can_only_read() -> None:
     writes = list(calendars.writes)
     reader = ReaderOnlyCalendar(calendars)
 
-    report = ReconcileSyncRule(
-        factory,
-        reader,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    ).execute(rule().id)
+    report = reconcile_use_case(factory, reader).execute(rule().id)
 
     assert not any(hasattr(reader, name) for name in WRITE_OPERATIONS)
     assert [item.kind for item in report.drift] == [DriftKind.INCORRECT_PROJECTION]

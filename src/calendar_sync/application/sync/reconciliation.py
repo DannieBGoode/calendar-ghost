@@ -8,12 +8,13 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from calendar_sync.application.shared.ports import Clock
-from calendar_sync.application.sync.errors import ProviderFailure, RuleNotExecutable, RuleNotFound
+from calendar_sync.application.sync.errors import ProviderFailure, RuleNotExecutable
 from calendar_sync.application.sync.health_ports import FullPassRecords, RecoveryIncidents
 from calendar_sync.application.sync.locking import RuleLocks, RuleWork, RuleWorkKind
 from calendar_sync.application.sync.ports import UnitOfWorkFactory
 from calendar_sync.application.sync.provider_ports import CalendarReader
 from calendar_sync.application.sync.resource_use import record_provider_calls
+from calendar_sync.application.sync.rule_lookup import existing_rule
 from calendar_sync.application.sync.run_log import UntalliedProviderCalls, call_summary, duration
 from calendar_sync.application.sync.run_ports import (
     ProviderCallStats,
@@ -131,9 +132,7 @@ class ReconcileSyncRule:
         self, rule_id: SyncRuleId, run_id: str, already_blocked: AbstractSet[EventRef]
     ) -> ReconciliationReport:
         with self.unit_of_work() as uow:
-            rule = uow.rules.get(rule_id)
-            if rule is None:
-                raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+            rule = existing_rule(uow, rule_id)
             mappings = uow.mappings.for_rule(rule.id)
             recorded = {mapping.id: uow.occurrences.for_series(mapping.id) for mapping in mappings}
 

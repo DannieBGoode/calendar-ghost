@@ -12,17 +12,18 @@ from calendar_sync.application.identity.ports import Session
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.email_changes import SqliteEmailChangeProofs
 from calendar_sync.infrastructure.security import CredentialCipher, token_hash
-from tests.adapters.test_password_reset_store import ResetClock, _sqlite_identity
+from tests.adapters.test_password_reset_store import _sqlite_identity
 from tests.adapters.test_user_migration import LATEST_VERSION
 from tests.adapters.test_users_store import FIRST, SECOND, SequentialIds
 from tests.contracts.persistence import CredentialPersistenceHarness
+from tests.helpers import MovableClock
 
 
 def setup(
     tmp_path: Path,
 ) -> tuple[
     Path,
-    ResetClock,
+    MovableClock,
     CredentialPersistenceHarness,
     SqliteEmailChangeProofs,
     CredentialSnapshot,

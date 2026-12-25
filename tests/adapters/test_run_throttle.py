@@ -8,20 +8,13 @@ from threading import Barrier, Event, Thread
 from calendar_sync.application.sync.manual_runs import RunThrottle
 from calendar_sync.domain.access import UserId
 from calendar_sync.infrastructure.throttle import MemoryRunThrottle
+from tests.helpers import MovableClock
 
 NOW = datetime(2026, 10, 19, 9, 0, tzinfo=UTC)
 ALICE = UserId("alice")
 BOB = UserId("bob")
 WAIT = 0.5
 """How long a test gives a run that must wait to show that it does not go ahead."""
-
-
-@dataclass
-class MovableClock:
-    moment: datetime
-
-    def now(self) -> datetime:
-        return self.moment
 
 
 @dataclass

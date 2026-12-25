@@ -1,6 +1,5 @@
 """Every troubleshooting link the service hands out reaches a section of the guide."""
 
-import re
 from pathlib import Path
 
 import pytest
@@ -16,23 +15,11 @@ from calendar_sync.bootstrap.sync import calendar_providers
 from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.causes import Cause
 from calendar_sync.infrastructure.clock import SystemClock
+from tests.guide_anchors import github_anchor, guide_anchors
 
 GUIDE = Path(__file__).resolve().parents[1] / "docs" / "troubleshooting.md"
 # Every provider this release composes, as bootstrap describes it.
 GUIDES = calendar_providers(Settings(Path("unused.db")), None, SystemClock()).guides
-
-
-def github_anchor(heading: str) -> str:
-    """GitHub's anchor for a heading: lowercase, punctuation dropped, spaces as hyphens."""
-    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
-
-
-def guide_anchors() -> set[str]:
-    return {
-        github_anchor(line.lstrip("#"))
-        for line in GUIDE.read_text().splitlines()
-        if re.match(r"#{2,4} ", line)
-    }
 
 
 def test_the_anchor_rule_matches_githubs() -> None:
@@ -50,7 +37,7 @@ def test_every_section_a_provider_links_to_is_in_the_guide(guide: ProviderGuide)
     lifetime = [guide.grant_lifetime.anchor] if guide.grant_lifetime else []
     linked = {*guide.cause_anchors.values(), *lifetime, UNRECOGNIZED_ANCHOR}
 
-    assert linked <= guide_anchors(), linked - guide_anchors()
+    assert linked <= guide_anchors(GUIDE), linked - guide_anchors(GUIDE)
 
 
 @pytest.mark.parametrize("guide", GUIDES, ids=lambda guide: guide.kind.value)
@@ -82,4 +69,4 @@ def test_no_provider_sends_people_to_another_providers_section(guide: ProviderGu
 def test_every_section_an_instant_sync_hint_links_to_is_in_the_guide() -> None:
     linked = {PLAIN_HTTP_ANCHOR, NOT_ARRIVING_ANCHOR}
 
-    assert linked <= guide_anchors(), linked - guide_anchors()
+    assert linked <= guide_anchors(GUIDE), linked - guide_anchors(GUIDE)

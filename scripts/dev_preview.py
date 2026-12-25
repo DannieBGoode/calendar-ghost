@@ -809,34 +809,12 @@ def _seed_robin(adapters: Adapters, path: Path, now: datetime, scenario: Scenari
         adapters.passwords.hash(PREVIEW_PASSWORD),
     )
     authorized = (now - ROBIN_AUTHORIZED_BEFORE).isoformat()
-    opened = (now - timedelta(minutes=50)).isoformat()
     with closing(sqlite3.connect(path)) as connection, connection:
         # People is shown once someone else may join.
         connection.execute(
             "UPDATE installation_settings SET registration_policy = 'invitation_only'"
         )
-        connection.executemany(
-            """
-            INSERT INTO connected_accounts (
-                id, user_id, provider, display_name, email, encrypted_credentials,
-                state, created_at, updated_at, authorization_lapsed_at
-            ) VALUES (?, ?, ?, ?, ?, x'00', ?, ?, ?, ?)
-            """,
-            [
-                (
-                    account.id.value,
-                    ROBIN.value,
-                    account.provider.value,
-                    account.display_name,
-                    account.email,
-                    account.state.value,
-                    authorized,
-                    authorized,
-                    _stored_time(account.authorization_lapsed_at),
-                )
-                for account in _robin_accounts(now, lapsed)
-            ],
-        )
+        _insert_accounts(connection, ROBIN, _robin_accounts(now, lapsed), authorized)
     with adapters.unit_of_work(ROBIN)() as uow:
         uow.rules.add(
             ROBIN_RULE if cause is None else ROBIN_RULE.degrade(awaiting_reauthorization=True)
@@ -850,27 +828,8 @@ def _seed_robin(adapters: Adapters, path: Path, now: datetime, scenario: Scenari
     if lapsed is None or cause is None:
         return
     with closing(sqlite3.connect(path)) as connection, connection:
-        connection.execute(
-            """
-            INSERT INTO incidents (
-                id, deduplication_key, rule_id, account_id, category, state, summary,
-                opened_at, updated_at, message_code, message_params, cause, user_id, provider
-            ) VALUES (?, ?, NULL, ?, ?, 'open', ?, ?, ?, 'authorization_lapsed', ?, ?, ?, ?)
-            """,
-            (
-                f"authorization:{lapsed.value}",
-                f"authorization:{lapsed.value}",
-                lapsed.value,
-                _LAPSE_KINDS[cause],
-                _lapse_summary(cause, provider),
-                opened,
-                (now - timedelta(minutes=3)).isoformat(),
-                json.dumps({"kind": _LAPSE_KINDS[cause], "provider": provider.value}),
-                cause.value,
-                ROBIN.value,
-                provider.value,
-            ),
-        )
+        opened, updated = now - timedelta(minutes=50), now - timedelta(minutes=3)
+        _insert_lapse(connection, ROBIN, lapsed, cause, provider, opened, updated)
 
 
 # How a provider refuses for each Cause a preview lapse has, as the service records it.
@@ -888,6 +847,68 @@ def _lapse_summary(cause: Cause, provider: ProviderKind) -> str:
     if _LAPSE_KINDS[cause] is ProviderFailureKind.AUTHENTICATION:
         return f"Authorization for {calendar} expired"
     return f"Access to {calendar} was denied"
+
+
+def _insert_accounts(
+    connection: sqlite3.Connection,
+    owner: UserId,
+    accounts: Sequence[ConnectedAccount],
+    authorized: str,
+) -> None:
+    connection.executemany(
+        """
+        INSERT INTO connected_accounts (
+            id, user_id, provider, display_name, email, encrypted_credentials,
+            state, created_at, updated_at, authorization_lapsed_at
+        ) VALUES (?, ?, ?, ?, ?, x'00', ?, ?, ?, ?)
+        """,
+        [
+            (
+                account.id.value,
+                owner.value,
+                account.provider.value,
+                account.display_name,
+                account.email,
+                account.state.value,
+                authorized,
+                authorized,
+                _stored_time(account.authorization_lapsed_at),
+            )
+            for account in accounts
+        ],
+    )
+
+
+def _insert_lapse(
+    connection: sqlite3.Connection,
+    owner: UserId,
+    account: ConnectedAccountId,
+    cause: Cause,
+    provider: ProviderKind,
+    opened: datetime,
+    updated: datetime,
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO incidents (
+            id, deduplication_key, rule_id, account_id, category, state, summary,
+            opened_at, updated_at, message_code, message_params, cause, user_id, provider
+        ) VALUES (?, ?, NULL, ?, ?, 'open', ?, ?, ?, 'authorization_lapsed', ?, ?, ?, ?)
+        """,
+        (
+            f"authorization:{account.value}",
+            f"authorization:{account.value}",
+            account.value,
+            _LAPSE_KINDS[cause],
+            _lapse_summary(cause, provider),
+            opened.isoformat(),
+            updated.isoformat(),
+            json.dumps({"kind": _LAPSE_KINDS[cause], "provider": provider.value}),
+            cause.value,
+            owner.value,
+            provider.value,
+        ),
+    )
 
 
 PREVIEW_RULES = (
@@ -1056,28 +1077,8 @@ def _seed(adapters: Adapters, path: Path, user: UserId, now: datetime, scenario:
     rules = _scenario_rules(scenario)
     with closing(sqlite3.connect(path)) as connection, connection:
         # Records only, so the preview's accounts can be used by new rules; no credentials.
-        connection.executemany(
-            """
-            INSERT INTO connected_accounts (
-                id, user_id, provider, display_name, email, encrypted_credentials,
-                state, created_at, updated_at, authorization_lapsed_at
-            ) VALUES (?, ?, ?, ?, ?, x'00', ?, ?, ?, ?)
-            """,
-            [
-                (
-                    account.id.value,
-                    user.value,
-                    account.provider.value,
-                    account.display_name,
-                    account.email,
-                    account.state.value,
-                    _authorized_at(scenario, now),
-                    _authorized_at(scenario, now),
-                    _stored_time(account.authorization_lapsed_at),
-                )
-                for account in _scenario_accounts(scenario, now)
-            ],
-        )
+        accounts = _scenario_accounts(scenario, now)
+        _insert_accounts(connection, user, accounts, _authorized_at(scenario, now))
     with adapters.unit_of_work(user)() as uow:
         for rule in rules:
             uow.rules.add(rule)
@@ -1128,29 +1129,8 @@ def _seed(adapters: Adapters, path: Path, user: UserId, now: datetime, scenario:
             lapsed, cause = _lapsed_account(scenario), _LAPSE_CAUSES[scenario]
             provider = _lapsed_provider(scenario)
             # One Incident for the account, however many of its rules stopped.
-            connection.execute(
-                """
-                INSERT INTO incidents (
-                    id, deduplication_key, rule_id, account_id, category, state, summary,
-                    opened_at, updated_at, message_code, message_params, cause, user_id,
-                    provider
-                ) VALUES (?, ?, NULL, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    f"authorization:{lapsed.value}",
-                    f"authorization:{lapsed.value}",
-                    lapsed.value,
-                    _LAPSE_KINDS[cause],
-                    _lapse_summary(cause, provider),
-                    (now - timedelta(minutes=60)).isoformat(),
-                    (now - timedelta(minutes=2)).isoformat(),
-                    "authorization_lapsed",
-                    json.dumps({"kind": _LAPSE_KINDS[cause], "provider": provider.value}),
-                    cause.value,
-                    user.value,
-                    provider.value,
-                ),
-            )
+            opened, updated = now - timedelta(minutes=60), now - timedelta(minutes=2)
+            _insert_lapse(connection, user, lapsed, cause, provider, opened, updated)
         # Provider Incidents, worded as the service words them.
         provider_incidents = []
         if scenario in _LIMITED:

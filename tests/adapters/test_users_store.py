@@ -2,7 +2,7 @@
 
 import logging
 import sqlite3
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -45,6 +45,7 @@ from tests.adapters.test_user_migration import (
     database_at_version,
     seed_single_administrator,
 )
+from tests.helpers import MovableClock
 from tests.identity_fakes import MemoryPlans, MemoryRegistration, MemoryUsers
 from tests.plans import FAMILY, FREE, as_new, plans_on
 
@@ -55,14 +56,6 @@ FIRST = User(
 SECOND = User(
     UserId("second"), "second@example.test", Role.USER, UserState.ACTIVE, NOW + timedelta(1)
 )
-
-
-@dataclass
-class MovableClock:
-    moment: datetime
-
-    def now(self) -> datetime:
-        return self.moment
 
 
 def _users(tmp_path: Path) -> SqliteUserDirectory:

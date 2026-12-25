@@ -24,7 +24,8 @@ from calendar_sync.infrastructure.persistence.registration import (
 from calendar_sync.infrastructure.persistence.registration_proofs import SqliteRegistrationProofs
 from calendar_sync.infrastructure.persistence.users import SqliteUserDirectory
 from calendar_sync.infrastructure.security import token_hash
-from tests.adapters.test_users_store import FIRST, NOW, SECOND, MovableClock
+from tests.adapters.test_users_store import FIRST, NOW, SECOND
+from tests.helpers import MovableClock
 
 
 class RandomIds:

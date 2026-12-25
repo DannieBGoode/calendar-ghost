@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from calendar_sync.domain.watches import AVAILABILITY_ANCHORS
+from tests.guide_anchors import guide_anchors
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 GUIDE = REPOSITORY / "docs" / "instant-sync.md"
@@ -18,21 +19,8 @@ SECTIONS = {
 }
 
 
-def github_anchor(heading: str) -> str:
-    """GitHub's anchor for a heading: lowercase, punctuation dropped, spaces as hyphens."""
-    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
-
-
-def guide_anchors() -> set[str]:
-    return {
-        github_anchor(line.lstrip("#"))
-        for line in GUIDE.read_text().splitlines()
-        if re.match(r"#{2,4} ", line)
-    }
-
-
 def test_every_reason_instant_sync_is_unavailable_has_its_section() -> None:
-    assert not SECTIONS - guide_anchors()
+    assert not SECTIONS - guide_anchors(GUIDE)
 
 
 def test_the_api_links_only_to_sections_of_the_guide() -> None:

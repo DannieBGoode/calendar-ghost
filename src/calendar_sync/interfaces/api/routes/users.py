@@ -70,11 +70,12 @@ from calendar_sync.interfaces.api.dependencies import (
     Identity,
     administrator,
     app_services,
+    client_address,
     current_user,
     set_session_cookie,
 )
 from calendar_sync.interfaces.api.plan_payload import person_plan_overview_response
-from calendar_sync.interfaces.api.problems import ApiProblem, problem_from
+from calendar_sync.interfaces.api.problems import problem_from
 from calendar_sync.interfaces.api.routes.registration import RegistrationAvailability, unavailable
 from calendar_sync.interfaces.api.routes.session import SignedInAnswers, signed_in
 from calendar_sync.interfaces.api.schemas.identity import (
@@ -204,26 +205,16 @@ def revoke_invitation(invitation_id: str, services: Services, actor: Administrat
         raise problem_from(status.HTTP_404_NOT_FOUND, error) from error
 
 
-def _client(request: Request) -> str:
-    return request.client.host if request.client is not None else "unknown"
-
-
-def _throttled(error: LinkAttemptsThrottled) -> ApiProblem:
-    throttled = problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error)
-    throttled.headers = {"Retry-After": str(error.retry_after)}
-    return throttled
-
-
 @router.post("/api/v1/invitations/check", response_model=InvitationStatusResponse)
 def check_invitation(
     payload: LinkRequest, request: Request, services: Services
 ) -> InvitationStatusResponse:
     check = services.administration.check_invitation
     try:
-        acceptance = check.acceptance(payload.token, _client(request))
+        acceptance = check.acceptance(payload.token, client_address(request))
         return InvitationStatusResponse(usable=acceptance is not None, acceptance=acceptance)
     except LinkAttemptsThrottled as error:
-        raise _throttled(error) from error
+        raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
     except RegistrationStorageUnavailable as error:
         raise unavailable() from error
 
@@ -238,11 +229,11 @@ def accept_invitation(
             payload.token,
             payload.email,
             payload.password,
-            _client(request),
+            client_address(request),
             browser_context(request),
         )
     except LinkAttemptsThrottled as error:
-        raise _throttled(error) from error
+        raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
     except LinkUnusable as error:
         raise problem_from(status.HTTP_410_GONE, error) from error
     except InvitationVerificationRequired as error:

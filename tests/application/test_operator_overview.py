@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import pytest
 
@@ -50,6 +50,7 @@ from calendar_sync.infrastructure.persistence.memory import (
 from calendar_sync.infrastructure.persistence.memory_installation import (
     InMemoryInstallationUnitOfWorkFactory,
 )
+from tests.fake_calendar import FixedClock
 from tests.helpers import NOW, RecentSchedulerHeartbeat, endpoint, rule
 from tests.identity_fakes import BrokenAllowances, MemoryPlans, MemoryUsers
 from tests.plans import FAMILY as FAMILY_PLAN
@@ -57,11 +58,6 @@ from tests.plans import FREE, as_new, plans_on
 from tests.users import OTHER_USER, USER, memory_units, rule_accounts
 
 DAY = timedelta(days=1)
-
-
-class FixedClock:
-    def now(self) -> datetime:
-        return NOW
 
 
 FAMILY = endpoint("personal-account", "family@group.calendar.example")

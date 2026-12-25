@@ -38,24 +38,16 @@ from calendar_sync.domain.access import UserId
 from calendar_sync.domain.cadence import SCHEDULED_EVERY, SyncCadence
 from calendar_sync.domain.model import SyncRule, SyncRuleId, SyncRuleState
 from calendar_sync.domain.providers import ProviderFailureKind
-from tests.helpers import NOW, rule
+from tests.helpers import NOW, MovableClock, rule
 from tests.scheduled_fakes import RecordingHealth
 from tests.users import OTHER_USER, USER
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.moment = NOW
-
-    def now(self) -> datetime:
-        return self.moment
 
 
 @dataclass
 class Requests:
     """Every User's Instant Sync Requests, as the inbox raises them and runs acknowledge them."""
 
-    clock: Clock
+    clock: MovableClock
     pending: dict[tuple[UserId, SyncRuleId], PendingRequest] = field(default_factory=dict)
     acknowledging_fails: bool = False
 
@@ -189,7 +181,7 @@ class World:
     """An installation whose rules' Instant Sync Requests one dispatch runs."""
 
     def __init__(self, *owned: tuple[UserId, SyncRule]) -> None:
-        self.clock = Clock()
+        self.clock = MovableClock()
         self.requests = Requests(self.clock)
         self.installation = Installation(
             self.requests,

@@ -180,19 +180,7 @@ async def sync_now(rule_id: str, services: Services) -> SyncResultResponse:
         "rule_execution_unavailable",
         "configure a calendar provider and the installation master key before synchronizing",
     )
-    try:
-        result = await asyncio.to_thread(
-            services.admit_manual_run.execute, sync_now.execute, SyncRuleId(rule_id)
-        )
-    except ManualRunsThrottled as error:
-        raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
-    except RuleNotFound as error:
-        raise problem_from(status.HTTP_404_NOT_FOUND, error) from error
-    except RuleNotExecutable as error:
-        raise problem_from(status.HTTP_409_CONFLICT, error) from error
-    except ProviderFailure as error:
-        # The answer names the failure; lost authorization has already lapsed the account.
-        raise problem_from(status.HTTP_424_FAILED_DEPENDENCY, error) from error
+    result = await _manual_run(services, sync_now.execute, rule_id)
     return SyncResultResponse(
         rule_id=result.rule_id.value,
         created=result.created,
@@ -214,18 +202,7 @@ async def reconcile_now(rule_id: str, services: Services) -> ReconcileResultResp
         "rule_execution_unavailable",
         "configure a calendar provider and the installation master key before reconciling",
     )
-    try:
-        reconciled = await asyncio.to_thread(
-            services.admit_manual_run.execute, reconcile.execute, SyncRuleId(rule_id)
-        )
-    except ManualRunsThrottled as error:
-        raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
-    except RuleNotFound as error:
-        raise problem_from(status.HTTP_404_NOT_FOUND, error) from error
-    except RuleNotExecutable as error:
-        raise problem_from(status.HTTP_409_CONFLICT, error) from error
-    except ProviderFailure as error:
-        raise problem_from(status.HTTP_424_FAILED_DEPENDENCY, error) from error
+    reconciled = await _manual_run(services, reconcile.execute, rule_id)
     result, report = reconciled.sync, reconciled.report
     return ReconcileResultResponse(
         rule_id=result.rule_id.value,
@@ -255,19 +232,7 @@ async def preview_rule(rule_id: str, services: Services) -> RulePreviewResponse:
         "rule_execution_unavailable",
         "configure a calendar provider and the installation master key before previewing",
     )
-    try:
-        preview = await asyncio.to_thread(
-            services.admit_manual_run.execute, preview_sync_rule.execute, SyncRuleId(rule_id)
-        )
-    except ManualRunsThrottled as error:
-        raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
-    except RuleNotFound as error:
-        raise problem_from(status.HTTP_404_NOT_FOUND, error) from error
-    except RuleNotExecutable as error:
-        raise problem_from(status.HTTP_409_CONFLICT, error) from error
-    except ProviderFailure as error:
-        # The provider refused to list the source; a lapsed authorization is already recorded.
-        raise problem_from(status.HTTP_424_FAILED_DEPENDENCY, error) from error
+    preview = await _manual_run(services, preview_sync_rule.execute, rule_id)
     return RulePreviewResponse(
         rule_id=preview.rule_id.value,
         eligible_events=preview.eligible_events,
@@ -276,6 +241,21 @@ async def preview_rule(rule_id: str, services: Services) -> RulePreviewResponse:
         occurrence_changes=preview.occurrence_changes,
         items=[_preview_item(item) for item in preview.items],
     )
+
+
+async def _manual_run[T](services: RuleServices, run: Callable[[SyncRuleId], T], rule_id: str) -> T:
+    """Run what the User asked for now, or answer why it did not run."""
+    try:
+        return await asyncio.to_thread(services.admit_manual_run.execute, run, SyncRuleId(rule_id))
+    except ManualRunsThrottled as error:
+        raise problem_from(status.HTTP_429_TOO_MANY_REQUESTS, error) from error
+    except RuleNotFound as error:
+        raise problem_from(status.HTTP_404_NOT_FOUND, error) from error
+    except RuleNotExecutable as error:
+        raise problem_from(status.HTTP_409_CONFLICT, error) from error
+    except ProviderFailure as error:
+        # The answer names the failure; lost authorization has already lapsed the account.
+        raise problem_from(status.HTTP_424_FAILED_DEPENDENCY, error) from error
 
 
 def _preview_item(item: PreviewItem) -> PreviewItemResponse:

@@ -1,52 +1,25 @@
 """Public recovery is bounded before parsing, storage, and password hashing."""
 
-import asyncio
 import json
-from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Protocol
 from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
-from starlette.types import Message, Scope
 
 from calendar_sync.application.identity.ports import IssuedLink
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.container import Container, build_container
 from calendar_sync.domain.access import Role, UserId, UserState
 from calendar_sync.infrastructure.persistence.connections import transaction
-from calendar_sync.infrastructure.security import CredentialCipher
 from calendar_sync.interfaces.api.app import create_app
+from tests.identity_api import KEY, configured, private, streamed
 from tests.users import ADMIN_EMAIL, ADMIN_PASSWORD, OTHER_USER, add_user, session_for, sign_in
 
 REQUEST = "/api/v1/password-resets/request"
 CHECK = "/api/v1/password-resets/check"
 COMPLETE = "/api/v1/password-resets"
-KEY = CredentialCipher.generate_key()
-
-
-def configured(path: Path, **changes: object) -> Settings:
-    values: dict[str, Any] = {
-        "master_key": KEY,
-        "smtp_host": "smtp.example.test",
-        "smtp_sender": "ghost@example.test",
-        "public_url": "https://calendar.example.test",
-    }
-    values.update(changes)
-    return Settings(path, **values)
-
-
-class HasHeaders(Protocol):
-    @property
-    def headers(self) -> Mapping[str, str]: ...
-
-
-def private(response: HasHeaders) -> None:
-    headers = response.headers
-    assert headers["cache-control"] == "no-store"
-    assert headers["referrer-policy"] == "no-referrer"
 
 
 def issued(container: Container, path: Path) -> str:
@@ -195,39 +168,11 @@ def test_streamed_body_limit_precedes_parser(
     accepted: int,
 ) -> None:
     app = create_app(build_container(configured(tmp_path / "test.db")))
-    data = json.dumps(payload).encode().ljust(length)
-    headers = [(b"content-type", b"application/json")]
-    if content_length:
-        headers.append((b"content-length", content_length.encode()))
-    messages: list[Message] = []
-    pieces = [data[:100], data[100:8000], data[8000:]]
-
-    async def receive() -> Message:
-        chunk = pieces.pop(0)
-        return {"type": "http.request", "body": chunk, "more_body": bool(pieces)}
-
-    async def send(message: Message) -> None:
-        messages.append(message)
-
-    scope: Scope = {
-        "type": "http",
-        "asgi": {"version": "3.0"},
-        "http_version": "1.1",
-        "method": "POST",
-        "scheme": "http",
-        "path": target,
-        "raw_path": target.encode(),
-        "query_string": b"",
-        "root_path": "",
-        "headers": headers,
-        "client": ("192.0.2.1", 1234),
-        "server": ("test", 80),
-    }
-    asyncio.run(app(scope, receive, send))
-    assert messages[0]["status"] == (accepted if length == 8192 else 413)
-    response_headers = dict(messages[0]["headers"])
-    assert response_headers[b"cache-control"] == b"no-store"
-    assert response_headers[b"referrer-policy"] == b"no-referrer"
+    response = streamed(
+        app, "POST", target, json.dumps(payload).encode().ljust(length), content_length
+    )
+    assert response.status_code == (accepted if length == 8192 else 413)
+    private(response)
 
 
 @pytest.mark.parametrize("master_key", ["", KEY])

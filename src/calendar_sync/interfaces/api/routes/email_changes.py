@@ -25,6 +25,7 @@ from calendar_sync.domain.access import UserId
 from calendar_sync.interfaces.api.dependencies import (
     SESSION_COOKIE,
     app_services,
+    client_address,
     current_user,
 )
 from calendar_sync.interfaces.api.identity_schemas import (
@@ -72,7 +73,7 @@ router = APIRouter()
 
 
 def _network(request: Request, services: EmailChangeApiServices) -> str:
-    return services.reset_client_network(request.client.host if request.client else "unknown")
+    return services.reset_client_network(client_address(request))
 
 
 def email_change_failure(error: Exception) -> ApiProblem:

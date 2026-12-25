@@ -24,7 +24,8 @@ from calendar_sync.infrastructure.persistence.provider_sign_in_settings import (
 from calendar_sync.infrastructure.persistence.registration import SqlitePasswordResetLinks
 from calendar_sync.infrastructure.persistence.users import SqliteSessions, SqliteUserDirectory
 from calendar_sync.infrastructure.security import token_hash
-from tests.adapters.test_users_store import FIRST, NOW, SECOND, MovableClock, SequentialIds
+from tests.adapters.test_users_store import FIRST, NOW, SECOND, SequentialIds
+from tests.helpers import MovableClock
 
 AVAILABLE = (ProviderAvailability("alpha", True, None), ProviderAvailability("beta", True, None))
 

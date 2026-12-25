@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from calendar_sync.application.identity.administration import AdministratorRequired
 from calendar_sync.application.identity.credentials import CredentialSnapshot
 from calendar_sync.application.identity.errors import EmailTaken, SignInStorageUnavailable
 from calendar_sync.application.identity.ports import (
@@ -24,7 +25,11 @@ from calendar_sync.application.identity.ports import (
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.domain.access import Role, User, UserId, UserState, require_administrator_remains
 from calendar_sync.domain.plans import InvalidPlan, PlanKey
-from calendar_sync.infrastructure.persistence.connections import BUSY_TIMEOUT_SECONDS, transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    BUSY_TIMEOUT_SECONDS,
+    sqlite_failures_as,
+    transaction,
+)
 from calendar_sync.infrastructure.persistence.email_change_records import revoke_email_changes
 from calendar_sync.infrastructure.persistence.provider_flow_records import cancel_browser
 from calendar_sync.infrastructure.security import token_hash
@@ -45,11 +50,26 @@ _SORT_COLUMNS = {
 
 @contextmanager
 def _sign_in_transaction(database: Path, *, timeout: float) -> Iterator[sqlite3.Connection]:
-    try:
-        with transaction(database, timeout=timeout) as connection:
-            yield connection
-    except sqlite3.Error:
-        raise SignInStorageUnavailable from None
+    with (
+        sqlite_failures_as(SignInStorageUnavailable),
+        transaction(database, timeout=timeout) as connection,
+    ):
+        yield connection
+
+
+def active_administrator(connection: sqlite3.Connection, user_id: UserId) -> bool:
+    """Whether `user_id` may act as an Installation Administrator at this moment."""
+    row = connection.execute(
+        "SELECT 1 FROM users WHERE id = ? AND role = 'installation_administrator' "
+        "AND state = 'active'",
+        (user_id.value,),
+    ).fetchone()
+    return row is not None
+
+
+def require_active_administrator(connection: sqlite3.Connection, user_id: UserId) -> None:
+    if not active_administrator(connection, user_id):
+        raise AdministratorRequired("an active Installation Administrator is required")
 
 
 class SqliteUserDirectory:

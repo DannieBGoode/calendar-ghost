@@ -39,7 +39,7 @@ from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.application.sync.ports import UnitOfWorkFactory
 from calendar_sync.application.sync.run_ports import ProviderCallCounts, ScheduledRule
 from calendar_sync.application.sync.sync_run import SOURCE_CHANGE_RETENTION
-from calendar_sync.application.sync.synchronization import ExecuteSyncRule, SyncRunResult
+from calendar_sync.application.sync.synchronization import SyncRunResult
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.audit import AuditAction, AuditEntry, AuditOutcome
@@ -60,13 +60,7 @@ from calendar_sync.domain.model import (
 from calendar_sync.domain.plan_hold import PlanNotice, PlanNoticeKind
 from calendar_sync.domain.providers import ProviderFailureKind
 from calendar_sync.domain.runs import RuleRunOutcome, RunKind
-from calendar_sync.domain.services import (
-    EventProjector,
-    ProjectionFingerprinter,
-    SyncDecisionService,
-)
 from calendar_sync.infrastructure.clock import SystemClock
-from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
 from calendar_sync.infrastructure.persistence.accounts import SqliteConnectedAccountStore
 from calendar_sync.infrastructure.persistence.activity_queries import (
     SqliteOperationsQueries,
@@ -95,7 +89,7 @@ from calendar_sync.infrastructure.persistence.sqlite.sync.accounts import (
 from calendar_sync.infrastructure.persistence.sqlite.sync.rules import SqliteSyncRuleRepository
 from calendar_sync.infrastructure.scheduling import SchedulerWatch, SyncScheduler
 from calendar_sync.infrastructure.security import CredentialCipher
-from tests.fake_calendar import FakeCalendars, FixedClock
+from tests.fake_calendar import FakeCalendars, FixedClock, sync_use_case
 from tests.helpers import endpoint, event, rule
 from tests.scheduled_fakes import RecordingExecuteRule, RecordingHealth
 from tests.users import (
@@ -1501,16 +1495,7 @@ def test_a_queued_rule_does_not_run_once_its_user_is_disabled() -> None:
             database.database.disabled.add(OTHER_USER)
             return SyncRunResult(rule_id)
 
-    fingerprinter = ProjectionFingerprinter()
-    their_runs = ExecuteSyncRule(
-        database.for_user(OTHER_USER),
-        calendars,
-        SyncDecisionService(EventProjector(), fingerprinter),
-        fingerprinter,
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    )
+    their_runs = sync_use_case(database.for_user(OTHER_USER), calendars)
 
     def services_for(owner: UserId) -> ScheduledServices:
         runs = their_runs if owner == OTHER_USER else DisablingTheOtherUser()

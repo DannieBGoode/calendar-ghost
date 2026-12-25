@@ -4,6 +4,8 @@ import ipaddress
 import re
 import smtplib
 import ssl
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from email.headerregistry import Address
 from email.message import EmailMessage
@@ -54,6 +56,15 @@ def identity_origin(value: str) -> str | None:
     return f"{parts.scheme}://{host}{suffix}"
 
 
+@contextmanager
+def _delivery() -> Iterator[None]:
+    """Whatever fails, answer one error without a cause: SMTP text can quote the recipient."""
+    try:
+        yield
+    except Exception:
+        raise IdentityEmailDeliveryFailed() from None
+
+
 @dataclass(frozen=True, slots=True)
 class IdentitySmtp:
     host: str
@@ -65,85 +76,70 @@ class IdentitySmtp:
     origin: str
 
     def send_test(self, recipient: str) -> None:
-        try:
-            origin = self._origin()
+        with _delivery():
             self._send(
                 recipient,
                 "Calendar Ghost: test email",
                 "Calendar Ghost can send identity email with the current settings.\n\n"
-                f"Open Calendar Ghost: {origin}\n\n"
+                f"Open Calendar Ghost: {self._origin()}\n\n"
                 "This test does not change who can join.",
             )
-        except Exception:
-            raise IdentityEmailDeliveryFailed() from None
 
     def send_reset(self, recipient: str, token: str) -> None:
-        try:
-            origin = self._origin()
-            if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", token) is None:
-                raise IdentityEmailDeliveryFailed()
+        with _delivery():
             self._send(
                 recipient,
                 "Calendar Ghost: reset your password",
                 "A password reset was requested for your Calendar Ghost account.\n\n"
-                f"Reset your password: {origin}/password-reset#{token}\n\n"
+                f"Reset your password: {self._link('password-reset', token)}\n\n"
                 "This link expires in one hour and can be used once.\n"
                 "If you did not request this, you can ignore this email.",
             )
-        except Exception:
-            raise IdentityEmailDeliveryFailed() from None
 
     def send_registration(self, recipient: str, token: str) -> None:
-        try:
-            origin = self._origin()
-            if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", token) is None:
-                raise IdentityEmailDeliveryFailed()
+        with _delivery():
             self._send(
                 recipient,
                 "Calendar Ghost: verify your email",
                 "A request was made to join Calendar Ghost with this email address.\n\n"
-                f"Verify your email: {origin}/verify-email#{token}\n\n"
+                f"Verify your email: {self._link('verify-email', token)}\n\n"
                 "Use this link within 24 hours, before any Invitation expires. "
                 "If you did not request it, ignore this email.",
             )
-        except Exception:
-            raise IdentityEmailDeliveryFailed() from None
 
     def send_email_change(self, recipient: str, token: str) -> None:
-        try:
-            origin = self._origin()
-            if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", token) is None:
-                raise IdentityEmailDeliveryFailed()
+        with _delivery():
             self._send(
                 recipient,
                 "Calendar Ghost: verify your new email",
                 "An email change was requested for your Calendar Ghost account.\n\n"
-                f"Verify your new email: {origin}/email-change#{token}\n\n"
+                f"Verify your new email: {self._link('email-change', token)}\n\n"
                 "This link expires in 24 hours and can be used once.\n"
                 "Sign in and confirm your current password to finish the change.\n"
                 "If you did not request this, you can ignore this email.",
             )
-        except Exception:
-            raise IdentityEmailDeliveryFailed() from None
 
     def send_email_changed(self, recipient: str) -> None:
-        try:
-            origin = self._origin()
+        with _delivery():
             self._send(
                 recipient,
                 "Calendar Ghost: your email changed",
                 "Your Calendar Ghost sign-in email has changed.\n\n"
                 "If you did not make this change, contact your installation administrator.\n\n"
-                f"Open Calendar Ghost: {origin}",
+                f"Open Calendar Ghost: {self._origin()}",
             )
-        except Exception:
-            raise IdentityEmailDeliveryFailed() from None
 
     def _origin(self) -> str:
         origin = identity_origin(self.origin)
         if origin is None:
             raise IdentityEmailDeliveryFailed()
         return origin
+
+    def _link(self, page: str, token: str) -> str:
+        """A one-time link; its token is after the #, which browsers never send to a server."""
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", token) is None:
+            raise IdentityEmailDeliveryFailed()
+        return f"{self._origin()}/{page}#{token}"
 
     def _send(self, recipient: str, subject: str, body: str) -> None:
         if not self.use_starttls and not identity_loopback(self.host):

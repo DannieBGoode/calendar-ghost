@@ -22,7 +22,7 @@ from calendar_sync.application.identity.reset_admission import (
     ResetNetworkThrottled,
 )
 from calendar_sync.domain.access import InvalidEmail
-from calendar_sync.interfaces.api.dependencies import app_services
+from calendar_sync.interfaces.api.dependencies import app_services, client_address
 from calendar_sync.interfaces.api.problems import ApiProblem, problem_from
 from calendar_sync.interfaces.api.schemas.identity import (
     LinkStatusResponse,
@@ -59,7 +59,7 @@ router = APIRouter()
 
 
 def _network(request: Request, services: PasswordResetServices) -> str:
-    return services.reset_client_network(request.client.host if request.client else "unknown")
+    return services.reset_client_network(client_address(request))
 
 
 def _unavailable(error: Exception) -> ApiProblem:

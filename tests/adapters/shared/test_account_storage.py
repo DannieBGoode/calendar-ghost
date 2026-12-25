@@ -1,7 +1,6 @@
 """Connected Accounts and their encrypted credentials, stored alike for every provider."""
 
 import sqlite3
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from importlib.resources import files
 from pathlib import Path
@@ -20,6 +19,7 @@ from calendar_sync.infrastructure.persistence.authorization_states import (
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.security import CredentialCipher, InvalidMasterKey
 from tests.adapters.test_user_migration import LATEST_VERSION
+from tests.helpers import MovableClock
 from tests.users import USER, add_user
 
 
@@ -194,14 +194,6 @@ def test_authorized_at_follows_connection_and_reauthorization_only(tmp_path: Pat
 
 
 STORED = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
-
-
-@dataclass
-class MovableClock:
-    moment: datetime
-
-    def now(self) -> datetime:
-        return self.moment
 
 
 def _states(tmp_path: Path) -> tuple[SqliteAuthorizationStates, MovableClock]:

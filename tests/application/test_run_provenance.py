@@ -11,7 +11,7 @@ from calendar_sync.application.sync.change_feeds import ChangeFeeds, run_reason
 from calendar_sync.application.sync.errors import ProviderFailure
 from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.application.sync.provider_ports import ProviderChangeSet
-from calendar_sync.application.sync.reconciliation import ReconcileNow, ReconcileSyncRule
+from calendar_sync.application.sync.reconciliation import ReconcileNow
 from calendar_sync.application.sync.sync_run import SyncRunContext
 from calendar_sync.application.sync.synchronization import ExecuteSyncRule
 from calendar_sync.domain.audit import AuditAction, AuditEntry, FoundBy, RunReason
@@ -31,13 +31,17 @@ from calendar_sync.domain.runs import RunOrigin
 from calendar_sync.domain.services import (
     EventProjector,
     ProjectionFingerprinter,
-    ReconciliationService,
     SyncDecisionService,
 )
 from calendar_sync.infrastructure.identifiers import UuidRunIdGenerator
 from calendar_sync.infrastructure.persistence.memory import InMemoryUserUnitOfWorkFactory
 from tests.application.test_recurring_sync import _FailingExceptionListing
-from tests.fake_calendar import FakeCalendars, FixedClock, enabled_rule_factory, sync_use_case
+from tests.fake_calendar import (
+    FakeCalendars,
+    enabled_rule_factory,
+    reconcile_use_case,
+    sync_use_case,
+)
 from tests.helpers import NOW, event, occurrence, rule, series, week_start
 
 EMPTY = ProviderChangeSet((), "cursor", complete=False)
@@ -154,15 +158,7 @@ def test_a_rejected_source_cursor_relists() -> None:
 def _reconcile_now(
     factory: InMemoryUserUnitOfWorkFactory, calendars: FakeCalendars
 ) -> ReconcileNow:
-    reconcile = ReconcileSyncRule(
-        factory,
-        calendars,
-        EventProjector(),
-        ReconciliationService(ProjectionFingerprinter()),
-        FixedClock(),
-        UuidRunIdGenerator(),
-        locks=RuleLocks(),
-    )
+    reconcile = reconcile_use_case(factory, calendars)
     return ReconcileNow(sync_use_case(factory, calendars), reconcile)
 
 

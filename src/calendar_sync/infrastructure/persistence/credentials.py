@@ -13,6 +13,7 @@ from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.infrastructure.persistence.email_change_records import (
     current_request,
     revoke_email_changes,
+    session_matches,
 )
 from calendar_sync.infrastructure.persistence.users import _taken_or
 from calendar_sync.infrastructure.security import token_hash
@@ -45,17 +46,10 @@ class SqliteCredentialChanges:
     def change_password(self, expected: CredentialSnapshot, hashed: str, keep: str | None) -> bool:
         with transaction(self._database_path) as connection:
             connection.execute("BEGIN IMMEDIATE")
-            now = self._clock.now().isoformat()
-            if (
-                keep is not None
-                and connection.execute(
-                    "SELECT 1 FROM user_sessions "
-                    "WHERE token_hash = ? AND user_id = ? AND expires_at > ?",
-                    (token_hash(keep), expected.user_id.value, now),
-                ).fetchone()
-                is None
-            ):
+            at = self._clock.now()
+            if keep is not None and not session_matches(connection, expected.user_id, keep, at):
                 return False
+            now = at.isoformat()
             changed = connection.execute(
                 "UPDATE users SET password_hash = ?, credential_revision = credential_revision + 1 "
                 "WHERE id = ? AND credential_revision = ? "

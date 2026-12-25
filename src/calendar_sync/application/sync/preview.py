@@ -7,13 +7,14 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from calendar_sync.application.shared.ports import Clock
-from calendar_sync.application.sync.errors import ProviderFailure, RuleNotExecutable, RuleNotFound
+from calendar_sync.application.sync.errors import ProviderFailure, RuleNotExecutable
 from calendar_sync.application.sync.health_ports import RecoveryIncidents
 from calendar_sync.application.sync.locking import RuleLocks, RuleWork, RuleWorkKind
 from calendar_sync.application.sync.planning import EventPlanner, decided_before_its_occurrences
 from calendar_sync.application.sync.ports import UnitOfWork, UnitOfWorkFactory
 from calendar_sync.application.sync.provider_ports import CalendarReader
 from calendar_sync.application.sync.record_ports import RulePreviewSummary
+from calendar_sync.application.sync.rule_lookup import existing_rule
 from calendar_sync.application.sync.sync_run import UNRECORDED_REASONS
 from calendar_sync.domain.model import (
     CalendarEvent,
@@ -236,9 +237,7 @@ class PreviewSyncRule:
 
     def _previewable_rule(self, rule_id: SyncRuleId) -> SyncRule:
         with self.unit_of_work() as uow:
-            rule = uow.rules.get(rule_id)
-        if rule is None:
-            raise RuleNotFound(f"sync rule {rule_id.value} does not exist")
+            rule = existing_rule(uow, rule_id)
         if not rule.can_preview:
             raise RuleNotExecutable(f"sync rule cannot preview from state {rule.state}")
         return rule

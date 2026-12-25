@@ -16,7 +16,7 @@ from calendar_sync.domain.provider_identity import ProviderClaims, ProviderIdent
 from calendar_sync.infrastructure.persistence.connections import transaction
 from calendar_sync.interfaces.api.app import create_app
 from calendar_sync.interfaces.api.sign_in_cookies import BROWSER_COOKIE, PENDING_COOKIE
-from tests.adapters.test_password_reset_api import configured, private
+from tests.identity_api import configured, private
 from tests.users import ADMIN_EMAIL, ADMIN_PASSWORD, sign_in
 
 ORIGIN = "https://calendar.example.test"

@@ -12,7 +12,11 @@ from calendar_sync.application.identity.provider_sign_in_ports import (
     ProviderSignInRefused,
     ProviderSignInResult,
 )
-from calendar_sync.interfaces.api.dependencies import app_services, set_session_cookie
+from calendar_sync.interfaces.api.dependencies import (
+    app_services,
+    client_address,
+    set_session_cookie,
+)
 from calendar_sync.interfaces.api.oidc_schemas import (
     AvailableProvidersResponse,
     ConfirmProviderRequest,
@@ -24,7 +28,6 @@ from calendar_sync.interfaces.api.oidc_schemas import (
 from calendar_sync.interfaces.api.provider_boundary import (
     ProviderApiServices,
     browser_proof,
-    client,
     provider_errors,
     require_anonymous,
     require_origin,
@@ -81,7 +84,7 @@ def start(
         service = services.provider_sign_in
         require_origin(request, service)
         use = runtime(service)
-        use.limits.admit(client(request), "begin")
+        use.limits.admit(client_address(request), "begin")
         require_anonymous(request, service)
         proof = browser_proof(request, fresh=True)
         invitation = (
@@ -107,7 +110,7 @@ def _callback(request: Request, slug: str, services: Services) -> ProviderSignIn
         raise ProviderSignInRefused
     service = services.provider_sign_in
     use = runtime(service)
-    use.limits.admit(client(request), "callback")
+    use.limits.admit(client_address(request), "callback")
     callback = ProviderCallback(
         slug, state, code, browser_proof(request), resolve_owner(request, service)
     )
@@ -178,14 +181,14 @@ def confirm(
         service = services.provider_sign_in
         require_origin(request, service)
         use = runtime(service)
-        use.limits.admit(client(request), "confirmation")
+        use.limits.admit(client_address(request), "confirmation")
         require_anonymous(request, service)
         session = use.confirm.execute(
             browser_proof(request),
             cookie_proof(request, PENDING_COOKIE) or "",
             payload.email,
             payload.password,
-            client(request),
+            client_address(request),
         )
         answers = services.registrations.answers
         user = answers.get(session.user_id)

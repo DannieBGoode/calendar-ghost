@@ -10,7 +10,10 @@ from calendar_sync.application.identity.registration_ports import (
 )
 from calendar_sync.domain.access import RegistrationPolicy
 from calendar_sync.domain.registration import may_request_registration
-from calendar_sync.infrastructure.persistence.connections import transaction
+from calendar_sync.infrastructure.persistence.connections import (
+    sqlite_failures_as,
+    transaction,
+)
 
 
 def readiness_status(
@@ -34,11 +37,11 @@ class SqliteRegistrationReadiness:
         self._setup = setup
 
     def status(self) -> OpenRegistrationStatus:
-        try:
-            with transaction(self._database, timeout=0.1) as connection:
-                return readiness_status(connection, self._setup.fingerprint)
-        except sqlite3.Error:
-            raise RegistrationStorageUnavailable from None
+        with (
+            sqlite_failures_as(RegistrationStorageUnavailable),
+            transaction(self._database, timeout=0.1) as connection,
+        ):
+            return readiness_status(connection, self._setup.fingerprint)
 
     def public_available(self) -> bool:
         try:

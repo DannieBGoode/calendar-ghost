@@ -125,10 +125,6 @@ def runtime(services: ProviderServices) -> ProviderRuntime:
     return services.runtime
 
 
-def client(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
 @contextmanager
 def provider_errors() -> Iterator[None]:
     try:

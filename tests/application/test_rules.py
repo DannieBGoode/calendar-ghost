@@ -35,7 +35,7 @@ from calendar_sync.domain.model import (
     UnansweredInvitationPolicy,
 )
 from calendar_sync.domain.runs import RuleRunOutcome, RunKind
-from tests.application.test_execute_sync_rule import FixedClock
+from tests.fake_calendar import FixedClock
 from tests.helpers import rule
 from tests.identity_fakes import MemoryPlans
 from tests.users import USER, memory_units

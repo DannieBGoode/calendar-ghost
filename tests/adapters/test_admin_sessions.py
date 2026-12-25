@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -9,19 +8,12 @@ from calendar_sync.application.identity.ports import Session
 from calendar_sync.domain.access import UserId
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.persistence.users import SESSION_LIFETIME, SqliteSessions
+from tests.helpers import MovableClock
 from tests.users import OTHER_USER, USER, add_user
 
 SIGNED_IN = datetime(2026, 9, 30, 12, 0, tzinfo=UTC)
 UNUSABLE = "scrypt$unusable"
 """The password hash `add_user` stores."""
-
-
-@dataclass
-class MovableClock:
-    moment: datetime
-
-    def now(self) -> datetime:
-        return self.moment
 
 
 def _start(sessions: SqliteSessions, user: UserId) -> Session:

@@ -40,7 +40,7 @@ from calendar_sync.infrastructure.microsoft.watches import (
 from calendar_sync.infrastructure.provider_calls import ContextProviderCallStats
 from tests.adapters.microsoft.test_calendar_provider_contract import MAILBOXES, IssuedTokens
 from tests.fake_microsoft_graph_api import FakeCalendar, FakeMicrosoftGraph, Refusal, graph_error
-from tests.helpers import NOW, endpoint
+from tests.helpers import NOW, MovableClock, endpoint
 
 ACCOUNT = ConnectedAccountId("personal-account")
 MAILBOX = MAILBOXES["personal-account"][0]
@@ -55,16 +55,8 @@ TOKEN = "synthetic-client-state"
 UNTIL = NOW + timedelta(days=3)
 
 
-@dataclass
-class MovingClock:
-    moment: datetime = NOW
-
-    def now(self) -> datetime:
-        return self.moment
-
-
 def outlook(
-    clock: MovingClock | None = None,
+    clock: MovableClock | None = None,
 ) -> tuple[OutlookCalendarWatcher, FakeMicrosoftGraph]:
     graph = FakeMicrosoftGraph()
     tokens = {}
@@ -80,7 +72,7 @@ def outlook(
         )
         tokens[account] = graph.issue(address)["access_token"]
     watcher = OutlookCalendarWatcher(
-        IssuedTokens(tokens), GraphHttp(graph.client()), clock or MovingClock()
+        IssuedTokens(tokens), GraphHttp(graph.client()), clock or MovableClock()
     )
     return watcher, graph
 
@@ -135,7 +127,7 @@ def test_a_calendar_that_is_gone_cannot_be_watched() -> None:
 
 
 def test_who_owns_a_calendar_is_read_once_per_upkeep_cycle() -> None:
-    clock = MovingClock()
+    clock = MovableClock()
     watcher, graph = outlook(clock)
 
     watcher.scope(OWN)
@@ -408,7 +400,7 @@ class UnavailableTokens:
 def test_an_account_without_credentials_is_unavailable_in_every_call(gone: Exception) -> None:
     graph = FakeMicrosoftGraph()
     watcher = OutlookCalendarWatcher(
-        UnavailableTokens(gone), GraphHttp(graph.client()), MovingClock()
+        UnavailableTokens(gone), GraphHttp(graph.client()), MovableClock()
     )
     calls = (
         lambda: watcher.scope(OWN),

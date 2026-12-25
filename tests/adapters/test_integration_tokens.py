@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -15,17 +14,10 @@ from calendar_sync.infrastructure.identifiers import UuidIdGenerator
 from calendar_sync.infrastructure.integration_tokens import SqliteIntegrationTokens
 from calendar_sync.infrastructure.persistence.migrations import initialize_database
 from calendar_sync.infrastructure.security import token_hash
+from tests.helpers import MovableClock
 from tests.users import OTHER_USER, USER, add_user
 
 ISSUED = datetime(2026, 10, 3, 9, 0, tzinfo=UTC)
-
-
-@dataclass
-class MovableClock:
-    moment: datetime
-
-    def now(self) -> datetime:
-        return self.moment
 
 
 def _tokens(tmp_path: Path) -> tuple[SqliteIntegrationTokens, MovableClock, Path]:

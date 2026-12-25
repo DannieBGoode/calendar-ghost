@@ -42,6 +42,7 @@ from calendar_sync.domain.incidents import AccountAuthorization, IncidentCategor
 from calendar_sync.domain.model import ConnectedAccountId, SyncAction, SyncReason
 from calendar_sync.infrastructure.persistence.connections import open_connection
 from calendar_sync.infrastructure.persistence.source_changes import open_change_values
+from calendar_sync.infrastructure.persistence.sqlite.shared import optional_time
 from calendar_sync.infrastructure.security import HistoryCipher
 
 # A synchronization block. Recurring exclusions were recorded as conflicts before reason codes
@@ -451,7 +452,7 @@ def operations_of(
                 # `SqliteOperationsQueries`, so both readers assess the same ones.
                 open_incidents=len(incidents[user]),
                 held_open_incidents=held_incidents[user],
-                last_synced_at=_optional_time(last_synced.get(user)),
+                last_synced_at=optional_time(last_synced.get(user)),
                 open_blocks=tuple(blocks.get(user, ())),
                 accounts=tuple(accounts[user]),
             ),
@@ -492,10 +493,6 @@ def _open_blocks_of(
     ):
         found.setdefault(row["user_id"], []).append(OpenBlock(int(row["id"]), str(row["rule_id"])))
     return found
-
-
-def _optional_time(value: object) -> datetime | None:
-    return None if value is None else datetime.fromisoformat(str(value))
 
 
 _INCIDENT_COLUMNS = """id, rule_id, account_id, category, state, summary, opened_at, updated_at,
@@ -548,7 +545,7 @@ def _incident_summary(row: sqlite3.Row) -> IncidentSummary:
         summary=row["summary"],
         opened_at=datetime.fromisoformat(row["opened_at"]),
         updated_at=datetime.fromisoformat(row["updated_at"]),
-        resolved_at=_optional_time(row["resolved_at"]),
+        resolved_at=optional_time(row["resolved_at"]),
         resolution=row["resolution"],
         account_id=row["account_id"],
         message=_incident_message(row["message_code"], row["message_params"]),
