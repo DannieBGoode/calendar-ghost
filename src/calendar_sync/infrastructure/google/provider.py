@@ -29,6 +29,7 @@ from calendar_sync.infrastructure.clock import SystemClock
 from calendar_sync.infrastructure.google.causes import (
     QUOTA_REASONS,
     RATE_LIMIT_REASONS,
+    UnusableAnswer,
     cause_of,
     grant_refused,
     http_reasons,
@@ -41,6 +42,7 @@ from calendar_sync.infrastructure.google.client import (
     EventsQuery,
     GoogleRequest,
     InstancesQuery,
+    Page,
 )
 from calendar_sync.infrastructure.google.guide import GOOGLE
 from calendar_sync.infrastructure.google.translation import (
@@ -101,7 +103,7 @@ class GoogleCalendarProvider:
             events_api = self._service(source.connected_account_id).events()
             while True:
                 response = self._call("events.list", events_api.list(**parameters))
-                items.extend(to_domain_event(item, source) for item in response.get("items", []))
+                items.extend(to_domain_event(item, source) for item in events_of(response))
                 page_token = response.get("nextPageToken")
                 if not page_token:
                     next_cursor = response.get("nextSyncToken")
@@ -277,7 +279,7 @@ class GoogleCalendarProvider:
             items: list[CalendarEvent] = []
             while True:
                 response = self._call("events.list", events_api.list(**parameters))
-                items.extend(to_domain_event(item, calendar) for item in response.get("items", []))
+                items.extend(to_domain_event(item, calendar) for item in events_of(response))
                 page_token = response.get("nextPageToken")
                 if not page_token:
                     return tuple(items)
@@ -300,7 +302,7 @@ class GoogleCalendarProvider:
             events_api = self._service(series.calendar.connected_account_id).events()
             for _ in range(OCCURRENCE_PAGE_LIMIT):
                 response = self._call("events.instances", events_api.instances(**parameters))
-                for item in response.get("items", []):
+                for item in events_of(response):
                     candidate = to_domain_event(item, series.calendar)
                     # Never trust a positional result: the instance must name the requested start.
                     if (
@@ -353,7 +355,7 @@ class GoogleCalendarProvider:
             events_api = self._service(series.calendar.connected_account_id).events()
             for _ in range(OCCURRENCE_PAGE_LIMIT):
                 response = self._call("events.instances", events_api.instances(**parameters))
-                for item in response.get("items", []):
+                for item in events_of(response):
                     candidate = to_domain_event(item, series.calendar)
                     identity = candidate.occurrence
                     # Never trust a positional result: the instance must name its series and start.
@@ -398,9 +400,7 @@ class GoogleCalendarProvider:
                 response = self._call("events.instances", events_api.instances(**parameters))
                 # showDeleted=False should omit cancelled instances; the status is checked anyway,
                 # because counting one as live would recreate a series that can only be cancelled.
-                instances = (
-                    to_domain_event(item, series.calendar) for item in response.get("items", [])
-                )
+                instances = (to_domain_event(item, series.calendar) for item in events_of(response))
                 if any(
                     policy.projects(instance)
                     and (not_ended_before is None or not instance.ended_before(not_ended_before))
@@ -442,7 +442,7 @@ class GoogleCalendarProvider:
             events_api = self._service(series.calendar.connected_account_id).events()
             for _ in range(OCCURRENCE_PAGE_LIMIT):
                 response = self._call("events.instances", events_api.instances(**parameters))
-                for item in response.get("items", []):
+                for item in events_of(response):
                     instance = to_domain_event(item, series.calendar)
                     if instance.is_exception_of(master) and instance.occurrence_reaches(
                         not_ended_before
@@ -585,6 +585,17 @@ def _owned(origin: ManagedOrigin | None, rule_id: SyncRuleId, source: EventRef) 
     return origin is not None and origin.rule_id == rule_id and origin.source == source
 
 
+def events_of(page: Page) -> list[dict[str, object]]:
+    """A listing page's events. Without a list, only a page that says it lists events is an empty
+    one; any other proves nothing, so no occurrence missing from it is ever read as cancelled."""
+    items = page.get("items")
+    if isinstance(items, list):
+        return items
+    if page.get("kind") == "calendar#events":
+        return []
+    raise UnusableAnswer
+
+
 # Google answers these with success alone, so an empty body is their whole answer.
 ANSWERED_WITHOUT_BODY = frozenset({"events.delete", "channels.stop"})
 
@@ -703,12 +714,14 @@ OCCURRENCE_PAGE_LIMIT = 20
 # Guest names and visibility are used by the optional guest list in a Details Projection. The
 # calendar's own attendee entry carries its Invitation Response (ADR 0018).
 OCCURRENCE_EXCEPTION_FIELDS = (
-    "items(id,etag,updated,status,start,end,summary,description,location,recurringEventId,"
+    "kind,items(id,etag,updated,status,start,end,summary,description,location,recurringEventId,"
     "originalStartTime,extendedProperties,htmlLink,attendees(email,displayName,self,responseStatus,organizer,additionalGuests),"
     "attendeesOmitted,guestsCanSeeOtherGuests,conferenceData(entryPoints(uri)),hangoutLink),nextPageToken"
 )
 # What deciding whether a rule projects an instance reads: its time and its own answer (ADR 0018).
-LIVE_OCCURRENCE_FIELDS = "items(id,status,start,end,attendees(self,responseStatus)),nextPageToken"
+LIVE_OCCURRENCE_FIELDS = (
+    "kind,items(id,status,start,end,attendees(self,responseStatus)),nextPageToken"
+)
 # How far past the latest requested start a series listing reaches, for occurrences moved later.
 OCCURRENCE_LISTING_MARGIN = timedelta(days=31)
 # Answers meaning Google cannot expand this series, rather than that the request failed.

@@ -135,7 +135,10 @@ class GoogleOAuthService:
             calendars = self._calendar_items(service)
         except Exception as error:
             status = status_code(error)
-            if status in {401, 403} and cause_of(error, status) not in _NOT_THE_PERSON:
+            cause = cause_of(error, status)
+            # The person cannot fix every Cause, so whoever runs the installation finds it here.
+            logger.warning("account could not be connected provider=google cause=%s", cause.value)
+            if status in {401, 403} and cause not in _NOT_THE_PERSON:
                 raise CalendarPermissionRequired(
                     "Google Calendar permission is required to connect this account"
                 ) from error
@@ -225,11 +228,11 @@ class GoogleOAuthService:
         """
         with self._refresh_locks.of(account_id):
             stored = self._accounts.credential_json(account_id)
-            credentials: Credentials = Credentials.from_authorized_user_info(  # type: ignore[no-untyped-call]
+            credentials: Credentials = _Credentials.from_authorized_user_info(  # type: ignore[no-untyped-call]
                 json.loads(stored), scopes=CALENDAR_SCOPES
             )
             if not credentials.valid:
-                _refresh(credentials)
+                credentials.refresh(Request())  # type: ignore[no-untyped-call]
                 record_token_refresh()
                 refreshed = credentials.to_json()  # type: ignore[no-untyped-call]
                 kept = self._accounts.replace_credentials(account_id, stored, refreshed)
@@ -268,7 +271,7 @@ class GoogleOAuthService:
         page_token: str | None = None
         while True:
             response = json_answer(service.calendarList().list(pageToken=page_token).execute())
-            items.extend(response.get("items", []))
+            items.extend(item for item in response.get("items", []) if isinstance(item, dict))
             page_token = response.get("nextPageToken")
             if not page_token:
                 return items
@@ -280,12 +283,16 @@ class GoogleOAuthService:
             )
 
 
-def _refresh(credentials: Credentials) -> None:
-    try:
-        credentials.refresh(Request())  # type: ignore[no-untyped-call]
-    except (AttributeError, KeyError, TypeError, ValueError) as error:
-        # How google-auth fails on an answer that is not the JSON it reads.
-        raise UnusableAnswer from error
+class _Credentials(Credentials):
+    """Credentials whose refresh fails as Google's answers do, also when googleapiclient starts it
+    because a request was answered 401."""
+
+    def refresh(self, request: object) -> None:
+        try:
+            super().refresh(request)  # type: ignore[no-untyped-call]
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
+            # How google-auth fails on an answer that is not the JSON it reads.
+            raise UnusableAnswer from error
 
 
 def _calendar_client(credentials: Credentials) -> CalendarClient:

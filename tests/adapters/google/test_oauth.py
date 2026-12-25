@@ -328,16 +328,21 @@ def test_oauth_completion_rejects_a_grant_without_all_calendar_scopes(
 
 
 @pytest.mark.parametrize(
-    ("reason", "expected"),
+    ("reason", "expected", "cause"),
     [
-        ("insufficientPermissions", CalendarPermissionRequired),
+        ("insufficientPermissions", CalendarPermissionRequired, "access_revoked"),
         # The person granted every permission: ticking the boxes again would change nothing.
-        ("accessNotConfigured", AuthorizationFailed),
-        ("rateLimitExceeded", AuthorizationFailed),
+        ("accessNotConfigured", AuthorizationFailed, "api_disabled"),
+        ("rateLimitExceeded", AuthorizationFailed, "rate_limited"),
     ],
 )
 def test_connecting_asks_for_permission_only_when_the_person_refused_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str, expected: type[Exception]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    reason: str,
+    expected: type[Exception],
+    cause: str,
 ) -> None:
     class Refused(Exception):
         resp = SimpleNamespace(status=403)
@@ -353,6 +358,7 @@ def test_connecting_asks_for_permission_only_when_the_person_refused_it(
         )
 
     assert type(raised.value) is expected
+    assert f"cause={cause}" in caplog.text
 
 
 def test_access_check_verifies_calendar_list_and_event_permissions(

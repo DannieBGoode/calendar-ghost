@@ -713,7 +713,7 @@ def test_has_live_occurrences_asks_for_the_fields_a_rule_decides_by() -> None:
     provider.has_live_occurrences(SERIES, TransformationPolicy())
 
     fields = events_api.instances.call_args.kwargs["fields"]
-    assert fields == "items(id,status,start,end,attendees(self,responseStatus)),nextPageToken"
+    assert fields == "kind,items(id,status,start,end,attendees(self,responseStatus)),nextPageToken"
 
 
 def test_has_live_occurrences_skips_instances_the_rule_excludes_by_their_answer() -> None:
@@ -1153,3 +1153,10 @@ def test_a_failure_says_when_its_request_read_the_accounts_credentials() -> None
 
     # Read at the first tick; the failure was built at the second.
     assert failure.value.attempted_at == NOW + timedelta(seconds=1)
+
+
+def test_a_page_google_names_a_listing_is_empty_without_items() -> None:
+    events_api = MagicMock()
+    events_api.list.return_value = request_returning({"kind": "calendar#events"})
+
+    assert provider_with_events_api(events_api).find_projection(DESTINATION, "key") is None

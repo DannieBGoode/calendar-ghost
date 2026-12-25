@@ -4,9 +4,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import httplib2  # type: ignore[import-untyped]
 import pytest
 from google.auth.exceptions import RefreshError
 from google.oauth2.credentials import Credentials
+from google_auth_httplib2 import AuthorizedHttp  # type: ignore[import-untyped]
 
 from calendar_sync.application.sync.errors import (
     AccountAccessCheckFailed,
@@ -317,6 +319,38 @@ def test_only_an_oauth_error_from_the_token_endpoint_ends_an_accounts_access(
     assert (checked.value.kind, checked.value.cause) == expected
     assert (synchronized.value.kind, synchronized.value.cause) == expected
     assert built == []
+
+
+def test_a_refresh_googleapiclient_starts_itself_fails_like_any_other(
+    tmp_path: Path, built: list[Credentials]
+) -> None:
+    """It refreshes a token that has not expired when Google answers a request with 401."""
+    store = _store(tmp_path)
+    account = store.for_user(USER).save(
+        "Work",
+        "work@example.test",
+        _stored("current-token", datetime.now(UTC) + timedelta(hours=1)),
+        provider=ProviderKind.GOOGLE,
+    )
+    _oauth(tmp_path, store).service_for(account.id)
+    page = SimpleNamespace(status=200, headers={}, data=b"<html>Sign in to the network</html>")
+    http = AuthorizedHttp(
+        built[0],
+        http=SimpleNamespace(request=lambda *_, **__: (httplib2.Response({"status": 401}), b"")),
+    )
+    # The token endpoint's answer to the refresh the client starts.
+    http._request = lambda *_, **__: page
+
+    def list_events(**_: object) -> object:
+        return SimpleNamespace(execute=lambda: http.request("https://www.googleapis.com/"))
+
+    client = SimpleNamespace(events=lambda: SimpleNamespace(list=list_events))
+    with pytest.raises(ProviderFailure) as failed:
+        GoogleCalendarProvider(lambda _account: client).find_projection(
+            CalendarEndpoint(account.id, CalendarId("work-calendar")), "operation-key"
+        )
+
+    assert (failed.value.kind, failed.value.cause) == TRY_AGAIN
 
 
 def test_an_access_check_of_a_disconnected_account_still_says_it_is_disconnected(

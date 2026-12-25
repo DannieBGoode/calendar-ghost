@@ -201,9 +201,12 @@ def test_an_error_inside_calendar_ghost_is_no_refusal_and_has_no_cause(error: Ex
     assert str(failure) == type(error).__name__
 
 
-@pytest.mark.parametrize("answer", ["<html>Sign in to the network</html>", "", []])
-def test_a_success_without_googles_json_is_tried_again(answer: object) -> None:
-    """googleapiclient hands over the body of an answer that is no JSON as text."""
+@pytest.mark.parametrize(
+    "answer", ["<html>Sign in to the network</html>", "", [], {}, {"items": None}]
+)
+def test_a_success_without_googles_listing_is_tried_again(answer: object) -> None:
+    """googleapiclient hands over the body of an answer that is no JSON as text. Read as an empty
+    listing, it would cancel occurrences that take place."""
     failure = _failure_when(MagicMock(return_value=answer))
 
     assert (failure.kind, failure.cause) == (ProviderFailureKind.TEMPORARY, Cause.TEMPORARY)
