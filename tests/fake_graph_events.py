@@ -391,7 +391,8 @@ class FakeGraphEvents:
         override = series.exceptions.get(day, {})
         start = self._slot_start(series, day)
         length = _utc(series.fields["end"]) - _utc(series.fields["start"])
-        all_day = bool(series.fields.get("isAllDay"))
+        # One occurrence of a timed series can be all-day, and the reverse.
+        all_day = bool(override.get("isAllDay", series.fields.get("isAllDay")))
         own_start = _utc(override["start"]) if "start" in override else start
         own_end = _utc(override["end"]) if "end" in override else start + length
         # An occurrence changes with its series, as its attendees and other fields do.
@@ -417,16 +418,14 @@ class FakeGraphEvents:
         }
         if all_day:
             # An all-day occurrence reads by its own dates, wherever its series' zone is.
-            span = date.fromisoformat(series.fields["end"]["dateTime"][:10]) - date.fromisoformat(
-                series.fields["start"]["dateTime"][:10]
+            own = override if "start" in override else series.fields
+            first, last = (
+                date.fromisoformat(str(own[edge]["dateTime"])[:10]) for edge in ("start", "end")
             )
-            own = (
-                date.fromisoformat(str(override["start"]["dateTime"])[:10])
-                if "start" in override
-                else day
-            )
-            answer["start"] = {"dateTime": f"{own}T00:00:00.0000000", "timeZone": "UTC"}
-            answer["end"] = {"dateTime": f"{own + span}T00:00:00.0000000", "timeZone": "UTC"}
+            starts = first if "start" in override else day
+            ends = starts + (last - first)
+            answer["start"] = {"dateTime": f"{starts}T00:00:00.0000000", "timeZone": "UTC"}
+            answer["end"] = {"dateTime": f"{ends}T00:00:00.0000000", "timeZone": "UTC"}
         properties = override.get("singleValueExtendedProperties")
         if expand and properties:
             answer["singleValueExtendedProperties"] = properties

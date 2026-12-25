@@ -61,7 +61,6 @@ from calendar_sync.infrastructure.microsoft.translation import (
     EventBody,
     GraphTranslationError,
     Series,
-    all_day_series_zone,
     cancelled_occurrence,
     cancelled_occurrence_reference,
     exceptions_have_attendees,
@@ -652,7 +651,6 @@ class OutlookCalendarProvider:
         """A series' occurrences and exceptions from `after` to `before`, cancelled ones never
         among them, and whether the listing was answered in full."""
         token = self._token(series.calendar.connected_account_id)
-        zone = _series_zone(master)
         found: dict[EventRef, CalendarEvent] = {}
         for start, end in _spans(master, after, before):
             params = {"$select": SELECT, "$expand": EXPAND, **instances_window(start, end)}
@@ -665,7 +663,7 @@ class OutlookCalendarProvider:
                         # Its series would miss it and read it as cancelled, though it takes place.
                         raise GraphTranslationError("Graph listed an occurrence it did not name")
                     # An occurrence across two windows' boundary is listed by both.
-                    event = to_domain_event(each, series.calendar, series_zone=zone)
+                    event = to_domain_event(each, series.calendar, series=master)
                     found[event.reference] = event
                 if count >= PAGE_LIMIT and "@odata.nextLink" in page:
                     # Pages beyond the limit were not read, so the listing proves nothing absent.
@@ -936,17 +934,6 @@ def _calendar_path(calendar: CalendarEndpoint) -> str:
 
 def _event_path(reference: EventRef) -> str:
     return f"{_calendar_path(reference.calendar)}/events/{reference.event_id.value}"
-
-
-def _series_zone(item: Mapping[str, object]) -> str | None:
-    """The IANA zone that names the series' occurrences: a timed one's own, and for an all-day
-    one the zone its days fall in."""
-    if item.get("isAllDay"):
-        return all_day_series_zone(item)
-    shape = series_of(item)
-    return (
-        str(shape.start.tzinfo) if shape is not None and isinstance(shape.start, datetime) else None
-    )
 
 
 def _event_start(event: CalendarEvent) -> datetime:

@@ -204,8 +204,9 @@ which for a multi-day occurrence is days after its last day begins, or for an en
 2039, after which time zone data repeats each zone's yearly rule. A series no
 Windows zone keeps exactly is unsupported, a Conflict, rather than written in a zone or in UTC that
 would shift its occurrences. Single events and occurrences are written in UTC. An all-day event is
-read by its dates and written from midnight to midnight with `isAllDay`, so it stays all-day; an
-all-day occurrence is named by its date in its series' own zone.
+read by its dates and written from midnight to midnight with `isAllDay`, so it stays all-day. An
+occurrence is named as its series counts: by its date in the series' own zone for an all-day series,
+and by its instant for a timed one, also when it was itself made all-day or given a time.
 
 ### No mail, ever
 
@@ -337,6 +338,8 @@ account types are called verified:
     `changeKey` of each of its occurrences. A personal account on 2026-10-12: `PATCH` of a master
     and of an occurrence answered 412 for an older version; `DELETE` ignored `If-Match`; changing
     a master changed every occurrence's `changeKey`.
+17. That one occurrence of a timed series can be made all-day with `PATCH`, and keeps the
+    `originalStart` of its slot.
 
 ## Alternatives considered
 

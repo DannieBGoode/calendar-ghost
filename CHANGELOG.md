@@ -189,6 +189,9 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
   reason that names Outlook, and one without a usable token or link is retried. An occurrence
   Outlook lists without its original start, or a Google page without its events, no longer reads as
   cancelled.
+- One occurrence of an Outlook series made all-day, or given a time in an all-day series, keeps its
+  place. Before, its copy in Google was deleted, and with Outlook as the destination the whole
+  series was deleted and created again on every run.
 - Deleting your own account answers with the same private, never-cached headers as sign-in, and a
   refused request no longer repeats the password it was sent.
 - **Settings → Administration → Identity email** always shows when email was verified once a test is

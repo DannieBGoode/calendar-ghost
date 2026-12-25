@@ -126,19 +126,22 @@ def property_filter(property_id: str, value: str) -> str:
 
 
 def to_domain_event(
-    item: Mapping[str, object], endpoint: CalendarEndpoint, *, series_zone: str | None = None
+    item: Mapping[str, object],
+    endpoint: CalendarEndpoint,
+    *,
+    series: Mapping[str, object] | None = None,
 ) -> CalendarEvent:
-    """One Graph event; `series_zone` is the IANA zone of the series an occurrence belongs to,
-    when the caller read its master. GraphTranslationError when no Calendar Event can hold it."""
+    """One Graph event; `series` is the master an occurrence belongs to, when the caller read it.
+    GraphTranslationError when no Calendar Event can hold it."""
     try:
-        return _event(item, endpoint, series_zone)
+        return _event(item, endpoint, series)
     except DomainValidationError as error:
         # Such as an all-day event that ends on the day it starts.
         raise GraphTranslationError("Graph answered an event that cannot exist") from error
 
 
 def _event(
-    item: Mapping[str, object], endpoint: CalendarEndpoint, series_zone: str | None
+    item: Mapping[str, object], endpoint: CalendarEndpoint, series: Mapping[str, object] | None
 ) -> CalendarEvent:
     event_id = _required(item, "id")
     cancelled = item.get("isCancelled") is True
@@ -153,7 +156,7 @@ def _event(
         description=_description(item),
         location=_location(item.get("location")),
         recurrence=recurrence,
-        occurrence=_occurrence(item, series_zone),
+        occurrence=_occurrence(item, series),
         managed_origin=_origin(item),
         web_link=_web_link(item.get("webLink")),
         guests=guests,
@@ -314,25 +317,30 @@ def _moment(text: str) -> datetime:
         raise GraphTranslationError("Graph answered a date this release cannot read") from error
 
 
-def _occurrence(item: Mapping[str, object], series_zone: str | None) -> OccurrenceIdentity | None:
+def _occurrence(
+    item: Mapping[str, object], series: Mapping[str, object] | None
+) -> OccurrenceIdentity | None:
     if item.get("type") not in OCCURRENCE_TYPES:
         return None
-    series = item.get("seriesMasterId")
+    series_id = item.get("seriesMasterId")
     original = item.get("originalStart")
-    if not isinstance(series, str) or not isinstance(original, str):
+    if not isinstance(series_id, str) or not isinstance(original, str):
         # Graph leaves the original start out of an answer nothing was selected for, as to a write.
         return None
     moment = _moment(original)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
-    if item.get("isAllDay"):
-        # An all-day occurrence begins at midnight in its series' zone, which only its master
-        # tells; its own `originalStartTimeZone` is the zone it was created in. Without the
+    # An occurrence is named as its series counts, by date or by instant (ADR 0011), though it may
+    # itself have been made all-day, or given a time.
+    if (series or item).get("isAllDay"):
+        # An all-day series' occurrence begins at midnight in the series' zone, which only its
+        # master tells; its own `originalStartTimeZone` is the zone it was created in. Without the
         # series' zone it cannot be named.
-        if series_zone is None:
+        zone = all_day_series_zone(series) if series else None
+        if zone is None:
             return None
-        return OccurrenceIdentity(EventId(series), moment.astimezone(ZoneInfo(series_zone)).date())
-    return OccurrenceIdentity(EventId(series), occurrence_start(moment))
+        return OccurrenceIdentity(EventId(series_id), moment.astimezone(ZoneInfo(zone)).date())
+    return OccurrenceIdentity(EventId(series_id), occurrence_start(moment))
 
 
 def _origin_record(item: Mapping[str, object]) -> Mapping[str, object]:

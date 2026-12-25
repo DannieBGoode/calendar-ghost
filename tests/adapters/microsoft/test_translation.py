@@ -211,7 +211,9 @@ def test_an_all_day_occurrence_starts_on_its_date_in_the_series_zone() -> None:
         end={"dateTime": "2026-10-20T00:00:00.0000000", "timeZone": "UTC"},
     )
 
-    event = to_domain_event(occurrence, CALENDAR, series_zone="Europe/Paris")
+    paris = {"range": {"recurrenceTimeZone": "Romance Standard Time"}}
+
+    event = to_domain_event(occurrence, CALENDAR, series={"isAllDay": True, "recurrence": paris})
     # Its own `originalStartTimeZone` is only where it was created, so it never names its date.
     unnamed = to_domain_event(occurrence, CALENDAR)
 

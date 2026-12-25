@@ -8,7 +8,13 @@ from datetime import date, timedelta
 import pytest
 
 from calendar_sync.application.sync.errors import ProviderFailure
-from calendar_sync.domain.model import EventId, EventRef, EventStatus, TransformationPolicy
+from calendar_sync.domain.model import (
+    EventId,
+    EventRef,
+    EventStatus,
+    TimedInterval,
+    TransformationPolicy,
+)
 from calendar_sync.domain.providers import ProviderFailureKind
 from tests.adapters.microsoft.test_calendar_provider_contract import MAILBOXES, outlook
 from tests.fake_microsoft_graph_api import FakeMicrosoftGraph
@@ -67,6 +73,29 @@ def test_a_listing_reports_no_occurrence_of_an_all_day_series_in_paris_cancelled
     series = _weekly_all_day_in_paris(graph)
 
     assert provider.occurrence_exceptions(series, NOW) == ()
+
+
+def test_an_occurrence_given_a_time_keeps_its_date_in_the_series() -> None:
+    provider, graph = outlook()
+    series = _weekly_all_day_in_paris(graph)
+    second = MONDAY + timedelta(days=7)
+    graph.events._patch(
+        MAILBOX,
+        "personal-calendar",
+        f"{series.event_id.value}.occ.{second.isoformat()}",
+        {
+            "isAllDay": False,
+            "start": {"dateTime": f"{second}T09:00:00", "timeZone": "UTC"},
+            "end": {"dateTime": f"{second}T10:00:00", "timeZone": "UTC"},
+        },
+    )
+
+    (moved,) = provider.occurrence_exceptions(series, NOW)
+
+    assert moved.status is EventStatus.CONFIRMED
+    assert isinstance(moved.time, TimedInterval)
+    assert moved.occurrence is not None
+    assert moved.occurrence.original_start == second
 
 
 def test_no_occurrence_of_an_all_day_series_in_a_custom_zone_is_inferred_cancelled() -> None:
