@@ -182,6 +182,10 @@ class NoticeReader(Protocol):
         ...
 
 
+NoticeReaders = Mapping[str, tuple[ProviderKind, NoticeReader]]
+"""Each provider's notice reader, by the slug in its notice address."""
+
+
 class CalendarWatchRepository(Protocol):
     """One User's Calendar Watches and their registrations.
 

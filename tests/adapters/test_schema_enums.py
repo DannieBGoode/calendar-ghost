@@ -9,18 +9,23 @@ from typing import Literal, get_args, get_origin
 
 import pytest
 
+from calendar_sync.application.identity.identity_email import EmailTestState, IdentityEmailReason
 from calendar_sync.application.identity.ports import IntegrationTokenScope
+from calendar_sync.application.operations.installation_health import InstallationIncidentKind
 from calendar_sync.application.operations.installation_hints import HintKind
 from calendar_sync.application.operations.status import ProblemKind, RuleSide, StatusVerdict
 from calendar_sync.application.sync.locking import RuleWorkKind
+from calendar_sync.domain.access import RegistrationPolicy, Role, UserState
 from calendar_sync.domain.audit import FoundBy, RunReason
 from calendar_sync.domain.causes import Cause
 from calendar_sync.domain.changes import ComparisonKind
 from calendar_sync.domain.incidents import IncidentCategory, IncidentResolution, IncidentStep
 from calendar_sync.domain.model import (
+    InvitationResponse,
     ProjectionContent,
     ProjectionHandling,
     RuleStopCause,
+    SyncAction,
     TentativeEventPolicy,
     UnansweredInvitationPolicy,
 )
@@ -33,26 +38,34 @@ MIRRORS: dict[str, type[StrEnum]] = {
     "AllowanceBasisValue": AllowanceBasis,
     "CauseValue": Cause,
     "EffectiveCadenceValue": CadenceReason,
+    "EmailTestStateValue": EmailTestState,
     "FoundByValue": FoundBy,
     "HintKindValue": HintKind,
+    "IdentityEmailReasonValue": IdentityEmailReason,
     "IncidentCategoryValue": IncidentCategory,
     "IncidentResolutionValue": IncidentResolution,
     "IncidentStepValue": IncidentStep,
+    "InstallationIncidentKindValue": InstallationIncidentKind,
     "InstantSyncAvailabilityValue": Availability,
+    "InvitationResponseValue": InvitationResponse,
     "LimitedResourceValue": LimitedResource,
     "PrivacyPolicy": ProjectionContent,
     "ProblemKindValue": ProblemKind,
     "ProjectionChoice": ProjectionHandling,
+    "RegistrationPolicyValue": RegistrationPolicy,
+    "RoleValue": Role,
     "RunReasonValue": RunReason,
     "RuleStopCauseValue": RuleStopCause,
     "RulePlaceValue": RulePlace,
     "RuleSideValue": RuleSide,
     "SourceComparisonValue": ComparisonKind,
     "StatusVerdictValue": StatusVerdict,
+    "SyncActionValue": SyncAction,
     "SyncIntervalValue": SyncInterval,
     "TentativeChoice": TentativeEventPolicy,
     "TokenScope": IntegrationTokenScope,
     "UnansweredChoice": UnansweredInvitationPolicy,
+    "UserStateValue": UserState,
     "WorkKind": RuleWorkKind,
 }
 

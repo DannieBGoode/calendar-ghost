@@ -35,6 +35,7 @@ from calendar_sync.application.sync.provider_descriptors import (
 from calendar_sync.domain.access import UserId
 from calendar_sync.domain.model import ConnectedAccountId
 from calendar_sync.interfaces.api.dependencies import (
+    CurrentUser,
     app_services,
     available,
     current_user,
@@ -97,7 +98,6 @@ class AuthorizationServices(Protocol):
 
 Services = Annotated[AccountServices, Depends(user_services)]
 Installation = Annotated[AuthorizationServices, Depends(app_services)]
-SignedIn = Annotated[UserId, Depends(current_user)]
 Browser = Annotated[UserId | None, Depends(session_user)]
 router = APIRouter()
 
@@ -141,7 +141,7 @@ def _provider(installation: AuthorizationServices, slug: str) -> ProviderDescrip
 
 @router.get("/api/v1/oauth/{slug}/start")
 def start_oauth(
-    slug: str, installation: Installation, user: SignedIn, account: str | None = None
+    slug: str, installation: Installation, user: CurrentUser, account: str | None = None
 ) -> RedirectResponse:
     """Start the provider's consent for the signed-in User; reauthorizing a known `account`
     suggests its email to the provider."""

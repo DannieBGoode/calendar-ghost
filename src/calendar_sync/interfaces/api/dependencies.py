@@ -17,6 +17,7 @@ from calendar_sync.interfaces.access import StatusAccess, StatusPrincipal, statu
 from calendar_sync.interfaces.api.problems import ApiProblem, problem
 
 SESSION_COOKIE = "calendar_sync_session"
+SessionCookie = Annotated[str | None, Cookie(alias=SESSION_COOKIE)]
 
 
 def app_services(request: Request) -> object:
@@ -47,7 +48,7 @@ class UserScopedServices(Protocol):
 
 def signed_in_user(
     services: Annotated[SessionServices, Depends(app_services)],
-    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+    session: SessionCookie = None,
 ) -> User:
     """The signed-in User, even before they add the email they must add first."""
     identity = services.identity
@@ -60,7 +61,7 @@ def signed_in_user(
 
 def session_user(
     services: Annotated[SessionServices, Depends(app_services)],
-    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+    session: SessionCookie = None,
 ) -> UserId | None:
     """The User this browser is signed in as, or None; for a route that answers a redirect
     rather than a 401, such as the OAuth callback a provider sends the browser to."""
@@ -73,6 +74,9 @@ def current_user(user: Annotated[User, Depends(signed_in_user)]) -> UserId:
     return user.id
 
 
+CurrentUser = Annotated[UserId, Depends(current_user)]
+
+
 def _require_email(user: User | None) -> None:
     if user is not None and user.needs_email:
         raise problem(status.HTTP_403_FORBIDDEN, "email_required", "add your email to continue")
@@ -80,13 +84,16 @@ def _require_email(user: User | None) -> None:
 
 def administrator(
     user: Annotated[User, Depends(signed_in_user)],
-    user_id: Annotated[UserId, Depends(current_user)],
+    user_id: CurrentUser,
 ) -> UserId:
     """The signed-in Installation Administrator; other Users are refused before anything is
     looked up, so an administrator route reveals nothing about what exists."""
     if not user.administers:
         raise _administrator_required()
     return user_id
+
+
+Administrator = Annotated[UserId, Depends(administrator)]
 
 
 def _administrator_required() -> ApiProblem:
@@ -99,7 +106,7 @@ def _administrator_required() -> ApiProblem:
 
 def user_services(
     services: Annotated[UserScopedServices, Depends(app_services)],
-    user: Annotated[UserId, Depends(current_user)],
+    user: CurrentUser,
 ) -> object:
     """The signed-in User's use cases, which see only that User's records (ADR 0029)."""
     return services.for_user(user)
@@ -134,7 +141,7 @@ def _granted(access: StatusPrincipal) -> UserId:
 def status_reader(
     services: Annotated[StatusReaderServices, Depends(app_services)],
     authorization: Annotated[str | None, Header()] = None,
-    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+    session: SessionCookie = None,
 ) -> UserId:
     """The User whose Installation Status a token or session may read."""
     user = _granted(
@@ -151,7 +158,7 @@ def status_reader(
 def installation_reader(
     services: Annotated[StatusReaderServices, Depends(app_services)],
     authorization: Annotated[str | None, Header()] = None,
-    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+    session: SessionCookie = None,
 ) -> UserId:
     """An Installation Administrator reading Installation Health with a session or a token
     carrying installation:read. A token stops working here once its User stops administering."""

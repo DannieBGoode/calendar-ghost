@@ -4,9 +4,11 @@ import sqlite3
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
 
-from calendar_sync.application.identity.provider_sign_in_ports import ProviderSignInThrottled
+from calendar_sync.application.identity.provider_sign_in_ports import (
+    ProviderSignInBoundary,
+    ProviderSignInThrottled,
+)
 from calendar_sync.application.identity.reset_admission import ResetBoundary, ResetNetworkThrottled
 from calendar_sync.application.shared.ports import Clock
 from calendar_sync.infrastructure.identity_front_gate import MemoryIdentityFrontGate, client_network
@@ -14,13 +16,12 @@ from calendar_sync.infrastructure.persistence.identity_admission_counters import
 from calendar_sync.infrastructure.persistence.provider_flow_records import flow_transaction
 from calendar_sync.infrastructure.security import ProviderSignInSecrets
 
-Boundary = Literal["begin", "callback", "confirmation"]
-_FRONT: dict[Boundary, ResetBoundary] = {
+_FRONT: dict[ProviderSignInBoundary, ResetBoundary] = {
     "begin": "request",
     "callback": "invalid-token",
     "confirmation": "completion",
 }
-_LIMITS: dict[Boundary, int] = {"begin": 20, "callback": 20, "confirmation": 10}
+_LIMITS: dict[ProviderSignInBoundary, int] = {"begin": 20, "callback": 20, "confirmation": 10}
 
 
 class SqliteProviderSignInLimits:
@@ -31,7 +32,7 @@ class SqliteProviderSignInLimits:
         self._secrets = ProviderSignInSecrets(master_key)
         self._gate = MemoryIdentityFrontGate(clock, capacity=capacity)
 
-    def admit(self, client: str, boundary: Boundary) -> None:
+    def admit(self, client: str, boundary: ProviderSignInBoundary) -> None:
         try:
             self._gate.admit(client, _FRONT[boundary])
         except ResetNetworkThrottled as error:

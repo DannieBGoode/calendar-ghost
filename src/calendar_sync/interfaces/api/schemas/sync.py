@@ -1,21 +1,22 @@
 from __future__ import annotations
 
-from typing import (
-    Literal,
-)
-
 from pydantic import (
     BaseModel,
     Field,
 )
 
+from calendar_sync.application.sync.preview import (
+    PreviewItemKind,
+)
 from calendar_sync.interfaces.api.schemas.shared import (
     ApiResponse,
     CauseValue,
     EffectiveCadenceValue,
+    InvitationResponseValue,
     PrivacyPolicy,
     ProjectionChoice,
     RuleStopCauseValue,
+    SyncActionValue,
     TentativeChoice,
     UnansweredChoice,
     WorkKind,
@@ -129,7 +130,7 @@ class PreviewItemResponse(ApiResponse):
     """One source event and what the rule would do with it; shown once, never stored."""
 
     source_event_id: str
-    kind: Literal["single", "series", "occurrence"]
+    kind: PreviewItemKind
     title: str
     starts_at: str | None
     """A timed event's start, as an ISO 8601 instant; None for an all-day or cancelled event."""
@@ -145,9 +146,9 @@ class PreviewItemResponse(ApiResponse):
     original_start: str | None
     """An occurrence's regular start in its series: an instant, or a date for an all-day series."""
     cancelled: bool
-    response: Literal["accepted", "tentative", "declined", "needs_action"]
+    response: InvitationResponseValue
     birthday: bool
-    planned_action: Literal["create", "update", "delete", "ignore", "conflict"]
+    planned_action: SyncActionValue
     reason: str
     projection: PreviewProjectionResponse | None
     """None when the destination would hold nothing for this event."""
@@ -165,7 +166,7 @@ class RulePreviewResponse(ApiResponse):
 class RuleWorkResponse(ApiResponse):
     kind: WorkKind
     started_at: str
-    handling: Literal["delete", "detach"] | None
+    handling: ProjectionChoice | None
     total: int | None
     done: int
     # Reconcile Now's part running now: its full pass ("sync"), then the check.

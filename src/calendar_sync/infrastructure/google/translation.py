@@ -15,6 +15,7 @@ from calendar_sync.domain.model import (
     EventProjection,
     EventRef,
     EventStatus,
+    EventTime,
     InvitationResponse,
     ManagedOrigin,
     OccurrenceIdentity,
@@ -189,9 +190,7 @@ def private_properties(payload: Mapping[str, Any]) -> Mapping[str, Any]:
     return extended.get("private", {}) if isinstance(extended, Mapping) else {}
 
 
-def _parse_time(
-    payload: Mapping[str, Any], *, allow_missing: bool = False
-) -> TimedInterval | AllDayRange | None:
+def _parse_time(payload: Mapping[str, Any], *, allow_missing: bool = False) -> EventTime | None:
     start = payload.get("start")
     end = payload.get("end")
     if not isinstance(start, Mapping) or not isinstance(end, Mapping):

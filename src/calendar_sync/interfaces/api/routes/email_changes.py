@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from typing import Annotated, Protocol
 
-from fastapi import APIRouter, Cookie, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from calendar_sync.application.identity.email_change_admission import (
     EmailChangeStorageUnavailable,
@@ -21,12 +21,11 @@ from calendar_sync.application.identity.email_changes import (
     ShowEmailChange,
 )
 from calendar_sync.application.identity.errors import IncorrectCredentials, IncorrectPassword
-from calendar_sync.domain.access import UserId
 from calendar_sync.interfaces.api.dependencies import (
-    SESSION_COOKIE,
+    CurrentUser,
+    SessionCookie,
     app_services,
     client_address,
-    current_user,
 )
 from calendar_sync.interfaces.api.identity_schemas import (
     ConfirmEmailChangeRequest,
@@ -67,8 +66,6 @@ class EmailChangeApiServices(Protocol):
 
 
 Services = Annotated[EmailChangeApiServices, Depends(app_services)]
-CurrentUser = Annotated[UserId, Depends(current_user)]
-Session = Annotated[str | None, Cookie(alias=SESSION_COOKIE)]
 router = APIRouter()
 
 
@@ -111,7 +108,7 @@ def request_email_change(
     request: Request,
     services: Services,
     user: CurrentUser,
-    session: Session = None,
+    session: SessionCookie = None,
 ) -> EmailChangeAcceptedResponse:
     try:
         services.identity_email.email_changes.request.execute(
@@ -160,7 +157,7 @@ def confirm_email_change(
     request: Request,
     services: Services,
     user: CurrentUser,
-    session: Session = None,
+    session: SessionCookie = None,
 ) -> None:
     try:
         services.identity_email.email_changes.confirm.execute(

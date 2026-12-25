@@ -71,6 +71,7 @@ from calendar_sync.domain.model import (
     EventMapping,
     EventMappingId,
     EventRef,
+    EventTime,
     OccurrenceMapping,
     OccurrenceMappingId,
     OccurrenceStart,
@@ -230,7 +231,7 @@ def _block(
 def _skip(
     source_event_id: str,
     reason: SyncReason,
-    time: TimedInterval | AllDayRange | None = None,
+    time: EventTime | None = None,
 ) -> AuditEntry:
     return AuditEntry(
         occurred_at=NOW,

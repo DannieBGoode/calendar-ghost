@@ -7,7 +7,6 @@ notices, so it shows no registration. Nothing here logs a token, handle, registr
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Annotated, Protocol
 
@@ -19,10 +18,9 @@ from calendar_sync.application.operations.ports import InboxBusy, WatchNoticeInb
 from calendar_sync.application.sync.watch_ports import (
     NOTICE_PATH,
     MalformedNotice,
-    NoticeReader,
+    NoticeReaders,
     NoticeRequest,
 )
-from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.errors import DomainValidationError
 from calendar_sync.domain.watches import WatchRegistrationId
 from calendar_sync.interfaces.api.dependencies import app_services
@@ -42,7 +40,7 @@ class NoticeServices(Protocol):
     @property
     def watch_inbox(self) -> WatchNoticeInbox | None: ...
     @property
-    def notice_readers(self) -> Mapping[str, tuple[ProviderKind, NoticeReader]]: ...
+    def notice_readers(self) -> NoticeReaders: ...
     @property
     def instant_dispatcher(self) -> Waking | None: ...
     @property

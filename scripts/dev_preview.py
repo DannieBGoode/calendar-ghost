@@ -87,6 +87,7 @@ from calendar_sync.domain.model import (
     EventId,
     EventRef,
     EventStatus,
+    EventTime,
     InvitationResponse,
     OccurrenceIdentity,
     Recurrence,
@@ -405,7 +406,7 @@ class PreviewCalendar:
         if synthetic is None:
             return None
         starts = self.today + timedelta(days=synthetic.day)
-        time: TimedInterval | AllDayRange
+        time: EventTime
         if synthetic.hour is None:
             time = AllDayRange(starts.date(), (starts + timedelta(days=1)).date())
         else:

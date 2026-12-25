@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from calendar_sync.application.identity.plans import (
@@ -29,14 +29,13 @@ from calendar_sync.application.sync.accounts import (
 )
 from calendar_sync.application.sync.provider_descriptors import ProviderDirectory
 from calendar_sync.application.sync.watch_ports import (
-    NoticeReader,
+    NoticeReaders,
     SyncCadencePolicy,
 )
 from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.shared import UserServices
 from calendar_sync.domain.access import UserId
-from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.infrastructure.notifications import (
     IncidentNotifier,
     NotificationChannel,
@@ -101,10 +100,7 @@ def _instant_sync(
     )
 
 
-def _notice_readers(
-    providers: ProviderDirectory,
-) -> Mapping[str, tuple[ProviderKind, NoticeReader]]:
-    """Each provider's notice reader, by the slug in its notice address."""
+def _notice_readers(providers: ProviderDirectory) -> NoticeReaders:
     return {
         descriptor.guide.slug: (descriptor.kind, descriptor.notice_reader)
         for descriptor in providers.descriptors

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated, Protocol
 
-from fastapi import APIRouter, Cookie, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 
 from calendar_sync.application.identity.errors import (
     IncorrectCredentials,
@@ -15,6 +15,7 @@ from calendar_sync.domain.watches import AVAILABILITY_ANCHORS, Availability
 from calendar_sync.interfaces.api.dependencies import (
     SESSION_COOKIE,
     Identity,
+    SessionCookie,
     app_services,
     client_address,
     set_session_cookie,
@@ -79,7 +80,7 @@ def sign_in(
 @router.get("/api/v1/session", response_model=SessionResponse)
 def session_status(
     services: Services,
-    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+    session: SessionCookie = None,
 ) -> SessionResponse:
     user_id = services.identity.sessions.user_of(session)
     user = services.identity.users.get(user_id) if user_id is not None else None
@@ -90,7 +91,7 @@ def session_status(
 def sign_out(
     response: Response,
     services: Services,
-    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+    session: SessionCookie = None,
 ) -> None:
     services.identity.sessions.end(session)
     response.delete_cookie(SESSION_COOKIE, path="/")

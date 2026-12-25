@@ -27,6 +27,7 @@ from calendar_sync.domain.model import (
     EventProjection,
     EventRef,
     EventStatus,
+    EventTime,
     InvitationResponse,
     ManagedOrigin,
     OccurrenceIdentity,
@@ -244,7 +245,7 @@ def _local_start(item: Mapping[str, Any], zone: str | None) -> datetime | date:
     return start.astimezone(ZoneInfo(zone)) if zone else start
 
 
-def _time(item: Mapping[str, Any], zone: str | None) -> TimedInterval | AllDayRange | None:
+def _time(item: Mapping[str, Any], zone: str | None) -> EventTime | None:
     start, end = item.get("start"), item.get("end")
     if not isinstance(start, Mapping) or not isinstance(end, Mapping):
         if item.get("isCancelled") is True:

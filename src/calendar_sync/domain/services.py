@@ -8,13 +8,13 @@ from datetime import UTC, date, datetime
 from calendar_sync.domain.errors import DomainValidationError, OwnershipNotEstablished
 from calendar_sync.domain.guests import with_guest_list
 from calendar_sync.domain.model import (
-    AllDayRange,
     CalendarEvent,
     DriftKind,
     EventMapping,
     EventProjection,
     EventRef,
     EventStatus,
+    EventTime,
     NoProjectionExpected,
     OccurrenceCheck,
     OccurrenceMapping,
@@ -121,7 +121,7 @@ class ProjectionFingerprinter:
         return ProjectionFingerprint(hashlib.sha256(encoded.encode()).hexdigest())
 
     @staticmethod
-    def _serialize_time(value: TimedInterval | AllDayRange, *, recurring: bool) -> dict[str, str]:
+    def _serialize_time(value: EventTime, *, recurring: bool) -> dict[str, str]:
         if isinstance(value, TimedInterval):
             serialized = {
                 "kind": "timed",

@@ -209,7 +209,8 @@ class ProviderSignInDescriptor:
     authorization: ProviderAuthorization | None
 
 
+ProviderSignInBoundary = Literal["begin", "callback", "confirmation"]
+
+
 class ProviderSignInLimits(Protocol):
-    def admit(
-        self, client: str, boundary: Literal["begin", "callback", "confirmation"]
-    ) -> None: ...
+    def admit(self, client: str, boundary: ProviderSignInBoundary) -> None: ...

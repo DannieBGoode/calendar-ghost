@@ -1,18 +1,54 @@
 from __future__ import annotations
 
 from typing import (
+    Annotated,
     Literal,
 )
 
 from pydantic import (
     BaseModel,
     ConfigDict,
+    Field,
 )
 
 from calendar_sync.application.operations.ports import (
     IncidentResolutionValue,
     IncidentState,
 )
+
+LinkToken = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[\x00-\x7f]+$")]
+"""The secret of an identity link, as its page sends it back. Hide it: Field(repr=False)."""
+
+
+RoleValue = Literal["installation_administrator", "user"]
+
+
+UserStateValue = Literal["active", "disabled"]
+
+
+RegistrationPolicyValue = Literal["only_me", "invitation_only", "open"]
+
+
+IdentityEmailReasonValue = Literal[
+    "smtp_missing",
+    "smtp_security",
+    "origin_missing",
+    "origin_invalid",
+    "origin_insecure",
+    "master_key_missing",
+]
+"""Why Identity Email is not configured."""
+
+
+EmailTestStateValue = Literal["idle", "queued", "sending", "accepted", "failed"]
+
+
+InvitationResponseValue = Literal["accepted", "tentative", "declined", "needs_action"]
+"""What the calendar's owner answered to an event."""
+
+
+SyncActionValue = Literal["create", "update", "delete", "ignore", "conflict"]
+
 
 ProjectionChoice = Literal["delete", "detach"]
 
@@ -89,6 +125,9 @@ RuleSideValue = Literal["source", "destination"]
 HintKindValue = Literal[
     "shared_cause", "testing_mode", "unrecognized", "plain_http_address", "notices_not_arriving"
 ]
+
+
+InstallationIncidentKindValue = Literal["scheduler_stalled", "client_secret_expiring"]
 
 
 InstantSyncAvailabilityValue = Literal[

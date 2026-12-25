@@ -38,7 +38,7 @@ from calendar_sync.domain.plans import (
     PlanNameTaken,
     PlansNeedDefault,
 )
-from calendar_sync.interfaces.api.dependencies import administrator, app_services, user_services
+from calendar_sync.interfaces.api.dependencies import Administrator, app_services, user_services
 from calendar_sync.interfaces.api.plan_payload import (
     named_plan,
     own_plan_response,
@@ -94,7 +94,6 @@ class OwnPlanServices(Protocol):
 
 Services = Annotated[PlansApiServices, Depends(app_services)]
 OwnServices = Annotated[OwnPlanServices, Depends(user_services)]
-Administrator = Annotated[UserId, Depends(administrator)]
 router = APIRouter()
 
 

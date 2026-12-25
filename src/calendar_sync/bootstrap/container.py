@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -28,7 +28,7 @@ from calendar_sync.application.sync.account_ports import AccountCalendars
 from calendar_sync.application.sync.locking import RuleLocks
 from calendar_sync.application.sync.plan_holds import SettleLocks
 from calendar_sync.application.sync.provider_descriptors import ProviderDirectory
-from calendar_sync.application.sync.watch_ports import NoticeReader, PlanCadence
+from calendar_sync.application.sync.watch_ports import NoticeReaders, PlanCadence
 from calendar_sync.bootstrap.adapters import Adapters
 from calendar_sync.bootstrap.config import Settings
 from calendar_sync.bootstrap.identity import (
@@ -68,7 +68,6 @@ from calendar_sync.bootstrap.shared import (
 )
 from calendar_sync.bootstrap.sync import _compose_user, _no_provider, calendar_providers
 from calendar_sync.domain.access import UserId
-from calendar_sync.domain.accounts import ProviderKind
 from calendar_sync.domain.cadence import SCHEDULED_EVERY
 from calendar_sync.infrastructure.clock import SystemClock
 from calendar_sync.infrastructure.identifiers import UuidIdGenerator, UuidRunIdGenerator
@@ -156,8 +155,7 @@ class Container:
     watch_inbox: WatchNoticeInbox | None
     """Records Watch Notices; None unless the installation can offer Instant Sync, so the notice
     route answers as for an unknown path."""
-    notice_readers: Mapping[str, tuple[ProviderKind, NoticeReader]]
-    """Each provider's notice reader, by the slug in its notice address."""
+    notice_readers: NoticeReaders
     instant_sync_status: InstantSyncStatus
     instant_sync_address: str | None
     """The public https address providers deliver Watch Notices to; None when there is none."""

@@ -67,11 +67,11 @@ from calendar_sync.domain.access import (
 from calendar_sync.domain.errors import DomainValidationError
 from calendar_sync.domain.plans import PlanKey
 from calendar_sync.interfaces.api.dependencies import (
+    Administrator,
+    CurrentUser,
     Identity,
-    administrator,
     app_services,
     client_address,
-    current_user,
     set_session_cookie,
 )
 from calendar_sync.interfaces.api.plan_payload import person_plan_overview_response
@@ -142,8 +142,6 @@ class AdministrationServices(SignedInAnswers, Protocol):
 
 
 Services = Annotated[AdministrationServices, Depends(app_services)]
-Administrator = Annotated[UserId, Depends(administrator)]
-SignedIn = Annotated[UserId, Depends(current_user)]
 router = APIRouter()
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -274,7 +272,7 @@ def users(
 
 @router.get("/api/v1/users/{user_id}/overview", response_model=UserOverviewResponse)
 def user_overview(
-    user_id: str, services: Services, actor: SignedIn, response: Response
+    user_id: str, services: Services, actor: CurrentUser, response: Response
 ) -> UserOverviewResponse:
     """What the Operator Overview shows about one User, for an Installation Administrator.
     Anyone else, and an unknown identifier, is answered 404, so nothing is revealed."""

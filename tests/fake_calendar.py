@@ -29,6 +29,7 @@ from calendar_sync.domain.model import (
     EventProjection,
     EventRef,
     EventStatus,
+    EventTime,
     ManagedOrigin,
     OccurrenceIdentity,
     OccurrenceStart,
@@ -223,7 +224,7 @@ class FakeCalendars:
     ) -> CalendarEvent:
         if isinstance(master.time, TimedInterval):
             assert isinstance(start, datetime)
-            time: TimedInterval | AllDayRange = TimedInterval(
+            time: EventTime = TimedInterval(
                 start, start + (master.time.ends_at - master.time.starts_at)
             )
         else:
