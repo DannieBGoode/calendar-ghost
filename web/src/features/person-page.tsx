@@ -24,7 +24,7 @@ import { peopleReturnSearch, usePersonCommands } from "@/lib/use-people"
 /**
  * One person under People, for an Installation Administrator: who they are, what the Operator
  * Overview shows about them, which they also see in their own Settings, and the same actions as
- * their row. Their calendars, Google accounts, and events are never shown.
+ * their row. Their calendar names, account emails, and events are never shown.
  */
 export function PersonView({
   personId,

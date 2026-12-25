@@ -79,7 +79,7 @@ describe("nextOccurrence", () => {
       "FREQ=YEARLY;INTERVAL=4",
     ]
     for (const rule of rules) {
-      // A COUNT far beyond the dates asked for makes it walk from the first date, as before.
+      // A COUNT far beyond the dates asked for makes it walk from the first date.
       const walked = nextOccurrence(readRepeat([`RRULE:${rule};COUNT=100000`]), longAgo, from, "Europe/Madrid")
       expect(nextOccurrence(readRepeat([`RRULE:${rule}`]), longAgo, from, "Europe/Madrid")).toEqual(walked)
     }

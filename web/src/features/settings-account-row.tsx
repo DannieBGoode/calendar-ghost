@@ -271,7 +271,7 @@ function DisconnectConfirmation({
   const { t } = useI18n()
   const { disconnect } = commands
   // Its rules stop and need a preview; while more rules count than the plan allows, the plan may
-  // not let them start again (decision 4).
+  // not let them start again (ADR 0038).
   const mayNotRestart = usePlanWarning() && account.rule_count > 0
   return (
     <div

@@ -228,7 +228,7 @@ export type IssuedIntegrationToken = Schemas["IssuedIntegrationTokenResponse"]
 /** What a token may read: its User's Installation Status, and for an administrator's, Installation Health. */
 export type IntegrationScope = IntegrationToken["scopes"][number]
 
-/** Who may become a User: Only Me, the default, or Invitation Only. */
+/** Who may become a User: Only Me, the default, Invitation Only, or Open. */
 export type Registration = Schemas["RegistrationResponse"]
 export type RegistrationPolicy = Schemas["RegistrationRequest"]["policy"]
 /** Every Plan, whether Plans limit people, the Default Plan, and the sync intervals offered now. */

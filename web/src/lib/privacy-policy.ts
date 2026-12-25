@@ -2,7 +2,7 @@ import type { I18n } from "@/i18n/translator"
 import type { RulePolicyPayload } from "@/lib/api"
 
 /**
- * The title `domain/services.py` writes to every Busy-Only projection. Google Calendar receives it
+ * The title `domain/services.py` writes to every Busy-Only projection. The destination receives it
  * in English whatever the UI language, so it is a message parameter, never translated.
  */
 export const BUSY_TITLE = "Busy"

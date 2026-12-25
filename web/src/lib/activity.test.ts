@@ -255,9 +255,9 @@ describe("activity presentation", () => {
 })
 
 describe("event time ranges", () => {
-  // Pinned against the code before Activity was translated; ICU may use a narrow no-break space.
   const now = new Date(2026, 8, 28, 12, 0)
   const at = (month: number, day: number, hour: number, minute = 0) => new Date(2026, month, day, hour, minute).toISOString()
+  // ICU may use a narrow no-break space.
   const range = (event: { all_day: boolean; starts: string; ends: string }, from = now) =>
     formatEventTime(i18n, event, from).replace(/\s/g, " ")
 

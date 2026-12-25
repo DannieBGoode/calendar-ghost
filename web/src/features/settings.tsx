@@ -81,7 +81,7 @@ type SettingsArrival = {
   limit: number
 }
 
-/** What brought the administrator here, read once; returning ends the authorization attempt. */
+/** What brought the User here, read once; returning ends the authorization attempt. */
 function useSettingsArrival(): SettingsArrival {
   const [arrival] = useState(() => {
     const params = new URLSearchParams(window.location.search)

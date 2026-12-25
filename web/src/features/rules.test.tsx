@@ -75,7 +75,7 @@ const FIXTURE_TEXT = [
   "AB",
   "AC",
   "AD",
-  // The literal title domain/services.py writes to Google Calendar for a Busy-Only tentative
+  // The literal title domain/services.py writes to the destination for a Busy-Only tentative
   // event; it is data passed as a message parameter, never translated.
   "Busy (tentative)",
 ]

@@ -1,6 +1,6 @@
 import { REPO_URL } from "../links"
 
-/** The steps that are true today: there is no published image yet (see the spec). */
+/** Builds the image from source, since none is published. */
 export const SELF_HOST_COMMANDS = [
   `git clone ${REPO_URL}.git && cd calendar-ghost`,
   "cp .env.example .env",

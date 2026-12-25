@@ -512,14 +512,12 @@ describe("RulePreviewView", () => {
 
     expect(container.querySelector("[role=alert]")?.textContent).toContain("Reauthorize account")
     expect(button("Start syncing to Work").getAttribute("aria-disabled")).toBe("true")
-    // Regression: ISSUE-002, a failed preview still said it was reading the calendar.
-    // Found by /qa on 2026-10-13
+    // Regression: a failed preview still said it was reading the calendar.
     expect(container.textContent).not.toContain("Reading Family")
   })
 
   it("names the Earlier group in separate phrases for screen readers", async () => {
-    // Regression: ISSUE-005, the toggle's name ran its parts together ("Oct 7 1 event 1 to add").
-    // Found by /qa on 2026-10-13
+    // Regression: the toggle's name ran its parts together ("Oct 7 1 event 1 to add").
     const lastWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6, 19)
     const past = { ...preview.items[0], source_event_id: "book-club", title: "Book club", starts_at: lastWeek.toISOString(), ends_at: lastWeek.toISOString() }
     mockFetch(jsonResponse({ ...preview, items: [past, ...preview.items] }))
@@ -566,7 +564,6 @@ describe("RulePreviewView", () => {
 
   // Regression: a retry of a failed first read hid its panel behind the placeholder rows, and a
   // press of the panel's waiting Refresh left focus on a button that then went away.
-  // Found by /qa on 2026-10-15
   it("keeps a failed first read's panel while Refresh retries it", async () => {
     mockFetch(jsonResponse({ detail: "down", code: "provider_failed", params: { kind: "unavailable", provider: "google" } }, 503))
     await renderPreview(testI18n())

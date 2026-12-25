@@ -138,7 +138,7 @@ const FIXTURE_TEXT = [
   "DC",
   "PC",
   testI18n().format.dateTime(justNow),
-  // The literal titles domain/services.py writes to Google Calendar for tentative events; they are
+  // The literal titles domain/services.py writes to the destination for tentative events; they are
   // data passed as message parameters, never translated.
   "Busy (tentative)",
   "Maybe:",

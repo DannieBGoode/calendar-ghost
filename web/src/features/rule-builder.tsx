@@ -138,7 +138,7 @@ function BuilderActions({ ready, saving, onCancel }: { ready: boolean; saving: b
   )
 }
 
-/** The chosen accounts. Until the administrator picks, they default to the first two accounts. */
+/** The chosen accounts. Until the User picks, they default to the first two accounts. */
 function useDraftAccounts(accounts: ConnectedAccount[]) {
   const [sourceAccount, setSourceAccount] = useState("")
   const [destinationAccount, setDestinationAccount] = useState("")

@@ -58,7 +58,7 @@ export function RuleRemoval({
   const finish = async (outcome: RemovalOutcome) => {
     // Update the cached list first so the removed rule never flashes back into view.
     queryClient.setQueryData<RuleSummary[]>(["rules"], (rules) => rules?.filter((rule) => rule.id !== detail.id))
-    // The removal outlives this view; only take the administrator to the rules list if they
+    // The removal outlives this view; only take the User to the rules list if they
     // are still watching it. Activity keeps the outcome either way.
     if (isViewingRule(detail.id)) onRemoved(outcome)
     await leave()

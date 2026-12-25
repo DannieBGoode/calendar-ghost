@@ -5,8 +5,8 @@ import { providerDisplayName } from "@/lib/providers"
 type SummarizedAccount = { state: string; rule_count: number; authorization_lapsed_at?: string | null }
 
 /**
- * Whether the account's rules wait on Reauthorization: it was disconnected, or Google stopped
- * accepting it while it stayed connected (Lapsed Authorization).
+ * Whether the account's rules wait on Reauthorization: it was disconnected, or its
+ * provider stopped accepting it while it stayed connected (Lapsed Authorization).
  */
 export function needsReauthorization(account: SummarizedAccount): boolean {
   return account.state !== "connected" || Boolean(account.authorization_lapsed_at)

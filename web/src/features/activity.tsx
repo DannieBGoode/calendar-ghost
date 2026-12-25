@@ -101,7 +101,7 @@ function useRuleContext(): RuleContext {
   const i18n = useI18n()
   const rules = useQuery({ queryKey: ["rules"], queryFn: api.rules })
   const accounts = useQuery({ queryKey: ["accounts"], queryFn: api.accounts })
-  // Shares the Rules view cache so calendars show their names rather than Google identifiers.
+  // Shares the Rules view cache so calendars show their names rather than identifiers.
   const connectedAccountIds = (accounts.data ?? [])
     .filter((account) => account.state === "connected")
     .map((account) => account.id)

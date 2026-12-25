@@ -23,7 +23,7 @@ describe("formatters", () => {
   })
 
   it("joins lists in the UI language, whatever the browser's region", () => {
-    // en-GB would drop the serial comma; the English UI keeps it, as it did before translation.
+    // en-GB would drop the serial comma; the English UI keeps it.
     const british = testI18n({ formatLocale: "en-GB" }).format
     expect(british.list(["Title", "description", "location"])).toBe("Title, description, and location")
     expect(british.unitList(["a@example.test", "b@example.test"])).toBe("a@example.test, b@example.test")

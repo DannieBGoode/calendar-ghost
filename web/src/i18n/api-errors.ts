@@ -60,7 +60,7 @@ function serverMessage(i18n: I18n, error: ApiError): string | null {
   return specific ?? coded(i18n, `common.apiError.${error.code}`, params)
 }
 
-/** What to tell the administrator about a failed request: the code's message, else the server's detail. */
+/** What to tell the User about a failed request: the code's message, else the server's detail. */
 export function apiErrorMessage(i18n: I18n, error: unknown): string {
   if (error instanceof UnreadableResponseError) return i18n.t("common.apiError.unreadableResponse")
   if (error instanceof ApiError) return serverMessage(i18n, error) ?? error.detail ?? i18n.t("common.apiError.generic")

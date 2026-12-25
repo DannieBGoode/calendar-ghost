@@ -39,7 +39,7 @@ export function useIntegrationTokens() {
     mutationFn: (token: IntegrationToken) => api.revokeIntegrationToken(token.id),
     onSuccess: async (_result, token) => {
       setRevoking(null)
-      // The plaintext token lives only in this component's state, shown once; if the admin
+      // The plaintext token lives only in this component's state, shown once; if the User
       // revokes it right away, stop showing a secret that no longer works.
       setIssued((current) => (current?.id === token.id ? null : current))
       setMessage(t("settings.integrations.status.revoked", { name: token.name }))

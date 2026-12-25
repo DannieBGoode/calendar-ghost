@@ -17,9 +17,8 @@ export type ShowPeople = (filter: PeopleFilter) => void
 
 /**
  * The Plans tab's status card, first: whether Plans are on, one sentence on what they do now or,
- * while off, would do, and the switch, which applies at once and keeps the default. While its change
- * is on its way, the switch keeps focus and shows the state asked for; a refusal shows under it and
- * takes focus. Then, once a Plan exists, the facts. Opening a drawer leaves this card unchanged.
+ * while off, would do, and the switch, which applies at once and keeps the default. Then, once a
+ * Plan exists, the facts. Opening a drawer leaves this card unchanged.
  */
 export function PlansStatus({
   overview,

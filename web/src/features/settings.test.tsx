@@ -174,7 +174,7 @@ const FIXTURE_TEXT = [
   REDIRECT_URI,
   "http://localhost:18000",
   ...dateWords(),
-  // Integration Token names and the issued token are administrator data and a server secret.
+  // Integration Token names and the issued token are the User's data and a server secret.
   ...pseudoTokens.map((token) => token.name),
   issued.name,
   issued.token,

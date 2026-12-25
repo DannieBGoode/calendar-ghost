@@ -53,8 +53,7 @@ function regionOf(tag: string): string | null {
 }
 
 /**
- * The tag dates and numbers use, so they follow the browser's region as they did before the UI
- * was translatable:
+ * The tag dates and numbers use, so they follow the browser's region whatever the UI language:
  * - the first browser tag in the UI language, so an English UI in an en-GB browser keeps day-month
  *   dates and a 24-hour clock;
  * - otherwise the UI language in the first browser tag's region, so an English UI in a de-DE

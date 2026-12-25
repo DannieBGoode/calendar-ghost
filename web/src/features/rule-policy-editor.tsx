@@ -126,7 +126,7 @@ function policySaveLabel(current: RulePolicyPayload, next: RulePolicyPayload) {
 
 /**
  * Beside Save, while more rules count than the User's plan allows: a policy change stops the
- * rule until it is previewed again, and the plan may then not let it start (decision 4). Only an
+ * rule until it is previewed again, and the plan may then not let it start (ADR 0038). Only an
  * enabled or stopped rule can count, so a paused or new one gets no note.
  */
 function PlanRestartNote({ state }: { state: RuleDetail["state"] }) {

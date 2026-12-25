@@ -4588,7 +4588,7 @@ p {
   margin-top: 1rem;
 }
 
-/* The account a stopped rule, Activity, or Google's return pointed to. */
+/* The account a stopped rule, Activity, or a provider's return pointed to. */
 .account-item[data-focused] {
   margin-inline: -0.75rem;
   padding-inline: 0.75rem;

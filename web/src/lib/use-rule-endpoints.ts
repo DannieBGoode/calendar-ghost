@@ -9,7 +9,7 @@ import { calendarsQuery } from "@/lib/use-rule-calendars"
 export type RuleEndpoints = {
   source: { account: ConnectedAccount | undefined; calendars: DiscoveredCalendar[] | undefined; name: string }
   destination: { account: ConnectedAccount | undefined; calendars: DiscoveredCalendar[] | undefined; name: string }
-  /** Accounts of the rule to reauthorize: disconnected, or no longer accepted by Google. */
+  /** Accounts of the rule to reauthorize: disconnected, or no longer accepted by their provider. */
   unauthorized: ConnectedAccount[]
 }
 

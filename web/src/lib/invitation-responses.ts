@@ -14,7 +14,7 @@ export const UNANSWERED_OPTIONS: { value: UnansweredInvitations; labelKey: Messa
   { value: "wait", labelKey: "rules.invitations.unanswered.wait" },
 ]
 
-// The literal English text domain/services.py's _tentative_title writes into Google Calendar
+// The literal English text domain/services.py's _tentative_title writes to the destination
 // (busy_title defaults to "Busy" and is not configurable from this UI). Translators must not
 // rewrite these: they describe what the destination event will actually say, so they are message
 // parameters, not translatable text.

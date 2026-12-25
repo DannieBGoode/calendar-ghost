@@ -29,7 +29,7 @@ export function useRuleCalendars(detail: RuleDetail | undefined, accounts: Conne
   )
 
   // Wait for calendar names so the focused heading never announces placeholder names; names
-  // recorded when Google last listed the calendars serve until it answers again.
+  // recorded when the provider last listed the calendars serve until it answers again.
   const namesRecorded = Boolean(detail?.source.calendar_name && detail.destination.calendar_name)
   const namesReady = namesRecorded || calendarQueries.every((query) => !query.isPending)
   return { calendarsByAccount, namesReady }

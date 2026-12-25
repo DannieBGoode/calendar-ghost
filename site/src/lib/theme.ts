@@ -25,7 +25,7 @@ function browserStorage(): ThemeStorage | null {
   }
 }
 
-/** A saved choice, or null for none (which includes the old "device" value): follow the device. */
+/** A saved choice, or null for anything else, such as "device": follow the device. */
 export function parseThemePreference(value: unknown): ThemePreference | null {
   return value === "light" || value === "dark" ? value : null
 }

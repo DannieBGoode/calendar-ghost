@@ -45,7 +45,7 @@ export function CalendarReplacement({
   const firstField = useRef<HTMLSelectElement>(null)
   const [open, setOpen] = useState(false)
   useDisclosureFocus(open, firstField, toggle)
-  // Only the administrator's edits are state; an untouched field follows the rule as it loads.
+  // Only the User's edits are state; an untouched field follows the rule as it loads.
   const [edits, setEdits] = useState<Partial<EndpointDraft>>({})
   const draft = endpointDraft(detail, edits)
   const [handling, setHandling] = useState<ProjectionHandling>("delete")

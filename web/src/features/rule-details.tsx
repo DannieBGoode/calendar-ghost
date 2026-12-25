@@ -194,7 +194,7 @@ function RuleDetailsPage({
   const sourceAccount = accountsById.get(detail.source.connected_account_id)
   const destinationAccount = accountsById.get(detail.destination.connected_account_id)
   const destinationConnected = destinationAccount?.state === "connected"
-  // The account to reauthorize first: disconnected, or no longer accepted by Google.
+  // The account to reauthorize first: disconnected, or no longer accepted by its provider.
   const unauthorized = [sourceAccount, destinationAccount].find(
     (account): account is ConnectedAccount => account !== undefined && needsReauthorization(account),
   )

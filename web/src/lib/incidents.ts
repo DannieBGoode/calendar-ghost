@@ -4,7 +4,7 @@ import type { CalendarProvider, Incident } from "@/lib/api"
 import { causeOf, howToFixUrl, isAdministratorCause, type Cause } from "@/lib/causes"
 import { providerOf, providerWords } from "@/lib/providers"
 
-/** What the administrator can do to fix an open incident, if anything. */
+/** What the reader can do to fix an open incident, if anything. */
 type IncidentAction =
   | { kind: "settings"; label: string; accountId: string | null }
   | { kind: "rule"; ruleId: string; label: string }
