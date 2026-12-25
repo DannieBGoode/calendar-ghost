@@ -28,7 +28,9 @@ def test_an_iana_name_reads_as_itself() -> None:
     assert iana_zone("Europe/Madrid") == "Europe/Madrid"
 
 
-@pytest.mark.parametrize("name", ["tzone://Microsoft/Custom", "Mars Standard Time", "", None])
+@pytest.mark.parametrize(
+    "name", ["tzone://Microsoft/Custom", "Mars Standard Time", "America", "", None]
+)
 def test_a_zone_neither_table_knows_is_unrecognized(name: str | None) -> None:
     assert iana_zone(name) is None
 

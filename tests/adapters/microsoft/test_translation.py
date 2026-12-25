@@ -25,6 +25,7 @@ from calendar_sync.infrastructure.microsoft.translation import (
     OPERATION_PROPERTY,
     ORIGIN_PROPERTY,
     RULE_PROPERTY,
+    GraphTranslationError,
     cancelled_occurrence,
     cancelled_occurrence_reference,
     occurrence_body,
@@ -76,6 +77,58 @@ def weekly(**range_: Any) -> dict[str, Any]:
             **range_,
         },
     }
+
+
+def relative_monthly(**pattern: Any) -> dict[str, Any]:
+    return {
+        "pattern": {
+            "type": "relativeMonthly",
+            "interval": 1,
+            "daysOfWeek": ["monday"],
+            "index": "second",
+            **pattern,
+        },
+        "range": weekly()["range"],
+    }
+
+
+UNREADABLE = "private-marker"
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"start": {"dateTime": UNREADABLE, "timeZone": "UTC"}},
+        {"end": {"dateTime": UNREADABLE, "timeZone": "UTC"}},
+        {"isAllDay": True, "start": {"dateTime": UNREADABLE, "timeZone": "UTC"}},
+        {"type": "occurrence", "seriesMasterId": "series-1", "originalStart": UNREADABLE},
+        {"type": "seriesMaster", "recurrence": weekly(startDate=UNREADABLE)},
+        {"type": "seriesMaster", "recurrence": weekly(startDate=None)},
+        {"type": "seriesMaster", "recurrence": weekly(type="endDate", endDate=UNREADABLE)},
+        {"type": "seriesMaster", "recurrence": relative_monthly(index=UNREADABLE)},
+        {
+            "isAllDay": True,
+            "start": {"dateTime": "2026-10-12T00:00:00.0000000", "timeZone": "UTC"},
+            "end": {"dateTime": "2026-10-12T00:00:00.0000000", "timeZone": "UTC"},
+        },
+    ],
+    ids=[
+        "start",
+        "end",
+        "all-day",
+        "original start",
+        "series start",
+        "no series start",
+        "series end",
+        "weekday position",
+        "all-day without a day",
+    ],
+)
+def test_an_event_this_release_cannot_read_is_untranslatable(fields: dict[str, Any]) -> None:
+    with pytest.raises(GraphTranslationError) as failed:
+        to_domain_event(item(**fields), CALENDAR)
+
+    assert UNREADABLE not in str(failed.value)
 
 
 def test_a_single_event_reads_with_its_content_and_utc_times() -> None:

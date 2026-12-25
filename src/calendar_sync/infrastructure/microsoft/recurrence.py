@@ -94,24 +94,30 @@ def from_graph(recurrence: Mapping[str, object]) -> SeriesRule:
         raise UnsupportedRecurrence("Graph answered a pattern type this release does not know")
     days = pattern.get("daysOfWeek") or []
     first = pattern.get("firstDayOfWeek")
+    index = str(pattern.get("index") or "first")
+    if kind in {"relativeMonthly", "relativeYearly"} and index not in POSITIONS:
+        raise UnsupportedRecurrence("Graph answered a weekday position this release does not know")
     read = Pattern(
         str(kind),
         _number(pattern.get("interval"), 1),
         tuple(DAYS.index(day) for day in days if day in DAYS),
         _number(pattern.get("dayOfMonth"), 0),
         _number(pattern.get("month"), 0),
-        str(pattern.get("index") or "first"),
+        index,
         DAYS.index(first) if first in DAYS else MONDAY,
     )
-    start = date.fromisoformat(str(range_.get("startDate")))
+    start = _day(range_.get("startDate"))
     range_kind = range_.get("type")
-    end = (
-        date.fromisoformat(str(range_.get("endDate")))
-        if range_kind == "endDate" and range_.get("endDate")
-        else None
-    )
+    end = _day(range_.get("endDate")) if range_kind == "endDate" and range_.get("endDate") else None
     count = _number(range_.get("numberOfOccurrences"), 0) if range_kind == "numbered" else 0
     return SeriesRule(_normalized(read), RecurrenceRange(start, end, count))
+
+
+def _day(value: object) -> date:
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError as error:
+        raise UnsupportedRecurrence("Graph answered a date this release cannot read") from error
 
 
 def to_graph(rule: SeriesRule, zone: str) -> dict[str, dict[str, object]]:

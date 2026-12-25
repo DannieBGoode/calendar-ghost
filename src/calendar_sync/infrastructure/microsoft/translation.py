@@ -16,6 +16,7 @@ from typing import Literal, TypedDict
 from zoneinfo import ZoneInfo
 
 from calendar_sync.application.sync.errors import UnsupportedProjection
+from calendar_sync.domain.errors import DomainValidationError
 from calendar_sync.domain.guests import Guest
 from calendar_sync.domain.model import (
     AllDayRange,
@@ -128,7 +129,17 @@ def to_domain_event(
     item: Mapping[str, object], endpoint: CalendarEndpoint, *, series_zone: str | None = None
 ) -> CalendarEvent:
     """One Graph event; `series_zone` is the IANA zone of the series an occurrence belongs to,
-    when the caller read its master."""
+    when the caller read its master. GraphTranslationError when no Calendar Event can hold it."""
+    try:
+        return _event(item, endpoint, series_zone)
+    except DomainValidationError as error:
+        # Such as an all-day event that ends on the day it starts.
+        raise GraphTranslationError("Graph answered an event that cannot exist") from error
+
+
+def _event(
+    item: Mapping[str, object], endpoint: CalendarEndpoint, series_zone: str | None
+) -> CalendarEvent:
     event_id = _required(item, "id")
     cancelled = item.get("isCancelled") is True
     recurrence, zone = _recurrence(item)
@@ -285,7 +296,7 @@ def _instant(value: object) -> datetime:
         raise GraphTranslationError("Graph time is missing")
     text = str(value["dateTime"]).removesuffix("Z")
     whole, _, fraction = text.partition(".")
-    moment = datetime.fromisoformat(whole + ("." + fraction[:6] if fraction else ""))
+    moment = _moment(whole + ("." + fraction[:6] if fraction else ""))
     zone = iana_zone(_optional(value.get("timeZone")))
     return moment.replace(tzinfo=ZoneInfo(zone) if zone else UTC).astimezone(UTC)
 
@@ -293,7 +304,14 @@ def _instant(value: object) -> datetime:
 def _date(value: object) -> date:
     if not isinstance(value, Mapping) or not isinstance(value.get("dateTime"), str):
         raise GraphTranslationError("Graph date is missing")
-    return date.fromisoformat(str(value["dateTime"])[:10])
+    return _moment(str(value["dateTime"])[:10]).date()
+
+
+def _moment(text: str) -> datetime:
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError as error:
+        raise GraphTranslationError("Graph answered a date this release cannot read") from error
 
 
 def _occurrence(item: Mapping[str, object], series_zone: str | None) -> OccurrenceIdentity | None:
@@ -303,7 +321,7 @@ def _occurrence(item: Mapping[str, object], series_zone: str | None) -> Occurren
     original = item.get("originalStart")
     if not isinstance(series, str) or not isinstance(original, str):
         return None
-    moment = datetime.fromisoformat(original.replace("Z", "+00:00"))
+    moment = _moment(original)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
     if item.get("isAllDay"):

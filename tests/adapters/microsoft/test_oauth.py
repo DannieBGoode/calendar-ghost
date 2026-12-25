@@ -339,6 +339,38 @@ def test_calendars_are_listed_with_what_the_account_may_do_with_them(
     )
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(200, content=b"<html>private-marker</html>"),
+        httpx.Response(200, json=["private-marker"]),
+        httpx.Response(200, json={"token_type": "Bearer"}),
+    ],
+    ids=["no JSON", "no object", "no token"],
+)
+def test_a_refresh_answered_without_a_token_is_retried_and_keeps_the_account(
+    installation: Installation, answer: httpx.Response
+) -> None:
+    """Microsoft refused nothing, so the grant still holds and no one is asked to authorize."""
+    _connect(installation)
+    (account,) = installation.store.for_user(USER).list()
+    before = installation.store.credential_json(account.id)
+    installation.clock.moment = NOW + timedelta(hours=2)
+    serve = installation.graph.handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return answer if request.url.path.endswith("/token") else serve(request)
+
+    installation.graph.handle = handle  # type: ignore[method-assign]
+
+    with pytest.raises(AccountAccessCheckFailed) as failed:
+        installation.oauth.verify_access(account.id)
+
+    assert failed.value.kind is ProviderFailureKind.TEMPORARY
+    assert "private-marker" not in str(failed.value)
+    assert installation.store.credential_json(account.id) == before
+
+
 def test_an_expired_access_token_is_refreshed_once_and_the_rotated_one_kept(
     installation: Installation,
 ) -> None:

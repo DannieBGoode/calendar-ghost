@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from calendar_sync.application.sync.errors import UnsupportedProjection
+from calendar_sync.application.sync.errors import ProviderFailure, UnsupportedProjection
 from calendar_sync.domain.model import (
     EventId,
     EventProjection,
@@ -26,6 +26,7 @@ from calendar_sync.domain.model import (
     SyncRuleId,
     TimedInterval,
 )
+from calendar_sync.domain.providers import ProviderFailureKind
 from tests.adapters.microsoft.test_calendar_provider_contract import outlook
 from tests.fake_microsoft_graph_api import FakeMicrosoftGraph
 from tests.helpers import endpoint
@@ -108,6 +109,27 @@ def test_an_update_after_outlook_changed_the_event_is_written_to_its_new_version
     provider.update_projection(destination, source, RULE, moved, "key-2")
 
     assert [method for method, _, _ in graph.events.writes] == ["POST", "PATCH"]
+
+
+def test_an_update_answered_without_a_readable_event_names_the_account() -> None:
+    provider, graph = outlook()
+    destination, source = _created(provider)
+    serve = graph.handle
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "PATCH":
+            return httpx.Response(200, json={"id": destination.event_id.value})
+        return serve(request)
+
+    graph.handle = handle  # type: ignore[method-assign]
+    later = MONDAY + timedelta(hours=2)
+    moved = EventProjection(TimedInterval(later, later + timedelta(hours=1)), "Busy")
+
+    with pytest.raises(ProviderFailure) as failed:
+        provider.update_projection(destination, source, RULE, moved, "key-2")
+
+    assert failed.value.kind is ProviderFailureKind.PERMANENT
+    assert failed.value.account_id == DESTINATION.connected_account_id
 
 
 def test_a_deletion_racing_an_invitation_is_not_stopped_by_graph() -> None:

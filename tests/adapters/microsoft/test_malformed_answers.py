@@ -12,6 +12,7 @@ from calendar_sync.application.sync.errors import ProviderFailure
 from calendar_sync.domain.model import EventId, EventRef
 from calendar_sync.domain.providers import ProviderFailureKind
 from tests.adapters.microsoft.test_calendar_provider_contract import MAILBOXES, outlook
+from tests.adapters.microsoft.test_translation import item
 from tests.fake_microsoft_graph_api import FakeMicrosoftGraph
 from tests.helpers import NOW, endpoint
 
@@ -132,3 +133,45 @@ def test_an_event_answered_without_a_json_body_fails_for_now() -> None:
         provider.get_event(series)
 
     assert failed.value.kind is ProviderFailureKind.TEMPORARY
+
+
+def _unreadable(failed: ProviderFailure) -> bool:
+    """Whether the failure stops the rule and names the account, without what Graph answered."""
+    return (failed.kind, failed.account_id, failed.cause) == (
+        ProviderFailureKind.PERMANENT,
+        SOURCE.connected_account_id,
+        None,
+    ) and "private-marker" not in str(failed)
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        {"dateTime": "private-marker", "timeZone": "UTC"},
+        {"dateTime": "2026-10-12T06:00:00", "timeZone": "UTC"},
+    ],
+    ids=["no date", "before its start"],
+)
+def test_a_listed_event_with_an_impossible_end_names_the_calendar_that_has_it(
+    end: dict[str, str],
+) -> None:
+    provider, graph = outlook()
+    page = {"value": [item(end=end)]}
+    _answer_once(graph, "/personal-calendar/events", lambda: httpx.Response(200, json=page))
+
+    with pytest.raises(ProviderFailure) as failed:
+        provider.changes(SOURCE, None, NOW)
+
+    assert _unreadable(failed.value)
+
+
+def test_a_next_page_that_is_no_address_fails_for_now() -> None:
+    provider, graph = outlook()
+    page = {"value": [], "@odata.nextLink": "https://graph.microsoft.com:private-marker/next"}
+    _answer_once(graph, "/personal-calendar/events", lambda: httpx.Response(200, json=page))
+
+    with pytest.raises(ProviderFailure) as failed:
+        provider.changes(SOURCE, None, NOW)
+
+    assert failed.value.kind is ProviderFailureKind.TEMPORARY
+    assert "private-marker" not in str(failed.value)

@@ -264,7 +264,7 @@ class OutlookCalendarProvider:
         masters: dict[str, Mapping[str, object]],
     ) -> None:
         if item.get("type") == "seriesMaster":
-            masters[str(item["id"])] = item
+            masters[_required_id(item)] = item
         elif item.get("type") not in OCCURRENCE_TYPES:
             event = to_domain_event(item, calendar)
             reported[event.reference.event_id.value] = event
@@ -370,9 +370,9 @@ class OutlookCalendarProvider:
             # Graph answers without extended properties, and a repeated `transactionId` with the
             # event it stored then, which may have changed since: it is read back as it is now.
             stored = self._read(destination, _required_id(created))
-        if stored is None:
-            raise self._unproven("Outlook did not answer the event it created")
-        event = to_domain_event(stored, destination)
+            if stored is None:
+                raise self._unproven("Outlook did not answer the event it created")
+            event = to_domain_event(stored, destination)
         if not _owned(event.managed_origin, rule_id, source):
             raise _mismatch("Outlook event does not carry compatible ownership metadata")
         return CreatedProjection(event)
@@ -396,8 +396,7 @@ class OutlookCalendarProvider:
                 body["recurrence"] = None
             return existing, body
 
-        updated, body = self._patch_as_read(destination.calendar.connected_account_id, read)
-        return _written(updated, body, destination.calendar)
+        return self._patch_as_read(destination.calendar, read)
 
     def delete_projection(
         self,
@@ -697,13 +696,11 @@ class OutlookCalendarProvider:
                 )
             return instance, body
 
-        calendar = destination_series.calendar
-        written, _ = self._patch_as_read(calendar.connected_account_id, read)
-        return _written(written, body, calendar)
+        return self._patch_as_read(destination_series.calendar, read)
 
     def _patch_as_read(
-        self, account: ConnectedAccountId, read: Callable[[], tuple[CalendarEvent, EventBody]]
-    ) -> tuple[Mapping[str, object], EventBody]:
+        self, calendar: CalendarEndpoint, read: Callable[[], tuple[CalendarEvent, EventBody]]
+    ) -> CalendarEvent:
         """PATCH the version of an item `read` found writable, with its guest checks.
 
         Someone may invite guests, or Outlook change the item itself, as it does shortly after
@@ -711,6 +708,7 @@ class OutlookCalendarProvider:
         with 412 and emails nobody. The item is read again, with every check, and that version
         written once more: one that now has guests is refused for that reason (ADR 0034).
         """
+        account = calendar.connected_account_id
         for again in (True, False):
             item, body = read()
             with self._refusals(account, event_scoped=True):
@@ -732,7 +730,7 @@ class OutlookCalendarProvider:
                     if again and error.status == PRECONDITION_FAILED:
                         continue
                     raise
-                return answer, body
+                return _written(answer, body, calendar)
         raise AssertionError("the second attempt answers or raises")
 
     def cancel_occurrence(
@@ -1017,7 +1015,11 @@ def _reaches(item: Mapping[str, object], not_ended_before: datetime) -> bool:
     end = item.get("end")
     if not isinstance(end, Mapping) or not isinstance(end.get("dateTime"), str):
         return True
-    text = str(end["dateTime"])[:19]
+    try:
+        ends = datetime.fromisoformat(str(end["dateTime"])[:19]).replace(tzinfo=UTC)
+    except ValueError:
+        # Translating the event says what is wrong with it.
+        return True
     if item.get("isAllDay"):
-        return datetime.fromisoformat(text[:10]).date() >= not_ended_before.date()
-    return datetime.fromisoformat(text).replace(tzinfo=UTC) >= not_ended_before
+        return ends.date() >= not_ended_before.date()
+    return ends >= not_ended_before

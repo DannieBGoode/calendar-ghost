@@ -270,9 +270,13 @@ class MicrosoftOAuthService:
             raise TokenRefusal(None) from error
         if response.status_code != 200:
             raise token_refusal(response)
-        body = response.json()
+        try:
+            body = response.json()
+        except ValueError as error:
+            raise TokenRefusal(None) from error
         if not isinstance(body, dict) or not isinstance(body.get("access_token"), str):
-            raise TokenRefusal(response.status_code)
+            # A success without a token refuses nothing, so the grant holds and it is tried again.
+            raise TokenRefusal(None)
         return body
 
     def _credentials(self, tokens: Mapping[str, object]) -> Json:

@@ -155,7 +155,8 @@ class GraphHttp:
                 timeout=TIMEOUT_SECONDS,
             )
             status = response.status_code
-        except httpx.HTTPError as error:
+        except (httpx.HTTPError, httpx.InvalidURL) as error:
+            # Graph's own next page and changes links can be the URL that is not valid.
             raise GraphRefusal(None) from error
         finally:
             record_call(
